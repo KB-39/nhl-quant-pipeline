@@ -3,7 +3,7 @@ from __future__ import annotations
 import json
 import re
 import unicodedata
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, Dict, List, Tuple
 
 import numpy as np
 import pandas as pd
@@ -17,7 +17,6 @@ AVG_B2B_BACKUP_PENALTY = 0.12
 
 
 def _norm_name(name: Any) -> str:
-    """Fold accents/hyphens and normalize goalie name for reliable cross-source matching."""
     if name is None:
         return ""
     s = str(name).strip()
@@ -40,9 +39,6 @@ def _short_goalie_name(full_name: str) -> str:
     return str(full_name).strip()
 
 
-# =============================================================================
-# TIER 1: DAILYFACEOFF __NEXT_DATA__ SCRAPER (NON-FATAL)
-# =============================================================================
 def _walk_json_for_matchups(node: Any, out: List[Dict[str, Any]]) -> None:
     if isinstance(node, dict):
         keys_l = {str(k).lower(): k for k in node.keys()}
@@ -69,10 +65,6 @@ def _norm_dfo_status(raw_status: Any, confirmed_flag: Any = None) -> str:
 
 
 def fetch_dailyfaceoff_goalies() -> Dict[str, Dict[str, str]]:
-    """
-    Attempt non-fatal fetch of DailyFaceoff starting goalies via embedded __NEXT_DATA__.
-    Returns dict keyed by canonical team abbr -> {'name': str, 'status': str, 'source': 'DFO'}.
-    """
     result: Dict[str, Dict[str, str]] = {}
     try:
         resp = requests.get(
@@ -102,7 +94,6 @@ def fetch_dailyfaceoff_goalies() -> Dict[str, Dict[str, str]]:
         _walk_json_for_matchups(payload, matchups)
 
         for m_obj in matchups:
-            # Resolve home/away team codes
             h_team = config.normalize_team(
                 abbr=m_obj.get("homeTeamSlug") or m_obj.get("homeTeamAbbreviation"),
                 name=m_obj.get("homeTeamName") or m_obj.get("homeTeamSlug"),
@@ -152,11 +143,7 @@ def fetch_dailyfaceoff_goalies() -> Dict[str, Dict[str, str]]:
     return result
 
 
-# =============================================================================
-# GOALIE SKILL PROFILING (MONEYPUCK GSAx/60 + TRAILING BOXSCORE SV%)
-# =============================================================================
 def _load_moneypuck_goalie_map() -> Dict[Tuple[str, str], Dict[str, float]]:
-    """Load shrunk GSAx/60 & SV% keyed by (team, normalized_name), preferring 2026 over 2025."""
     out: Dict[Tuple[str, str], Dict[str, float]] = {}
     if not config.MONEYPUCK_GOALIES_CSV.exists():
         return out
@@ -167,7 +154,6 @@ def _load_moneypuck_goalie_map() -> Dict[Tuple[str, str], Dict[str, float]]:
     if df.empty:
         return out
 
-    # Sort ascending by season so 2026 blends/overwrites cleanly while storing 2025 fallback
     df = df.sort_values(["mp_season", "icetime"], ascending=[True, True])
     for _, r in df.iterrows():
         team = str(r.get("team_norm") or "")
@@ -180,7 +166,6 @@ def _load_moneypuck_goalie_map() -> Dict[Tuple[str, str], Dict[str, float]]:
         szn = int(r.get("mp_season", 2026))
         prev = out.get((team, n_norm))
         if prev is not None and szn == 2026 and ice < 24000.0:
-            # Blend early/light 2026 workload 75/25 with 2025 prior
             w = float(np.clip(ice / 24000.0, 0.25, 1.0))
             gsax60 = w * gsax60 + (1.0 - w) * prev["gsax_60"]
             sv = w * sv + (1.0 - w) * prev["mp_sv_pct"]
@@ -195,12 +180,6 @@ def _load_moneypuck_goalie_map() -> Dict[Tuple[str, str], Dict[str, float]]:
 def _load_team_goalie_history(
     slate_dt: pd.Timestamp,
 ) -> Tuple[Dict[str, List[Dict[str, Any]]], Dict[str, Dict[str, float]]]:
-    """
-    From player_gamelogs_2026.csv strictly prior to slate_dt, compute:
-      1. Ranked goalies per team (recent 45d workload, trailing 15-start SV%).
-      2. Each team's recent 10-game goalie baseline (weighted average SV% & GSAx/60)
-         so live starter adjustments never double-count team SV% already in RidgeCV!
-    """
     ranked_by_team: Dict[str, List[Dict[str, Any]]] = {}
     team_baseline: Dict[str, Dict[str, float]] = {}
 
@@ -237,11 +216,10 @@ def _load_team_goalie_history(
             tail = agrp.sort_values("dt").tail(config.PLAYER_IMPACT_WINDOW)
             sa = float(tail["goalie_sa"].sum())
             saves = float(tail["goalie_saves"].sum())
-            shrunk_sv = (250.0 * LEAGUE_AVG_SV_PCT + saves) / (250.0 + max(sa, 0.0))
+            shrunk_sv = (400.0 * LEAGUE_AVG_SV_PCT + saves) / (400.0 + max(sa, 0.0))
             full_name = str(tail.iloc[-1]["player_name"]).strip()
             n_norm = _norm_name(full_name)
 
-            # Match MoneyPuck GSAx/60 by exact normalized name, then last name on team
             mp_info = mp_map.get((t_str, n_norm))
             if mp_info is None:
                 ln = _last_name(n_norm)
@@ -268,7 +246,6 @@ def _load_team_goalie_history(
         goalies_list.sort(key=lambda x: (x["total_sa"], x["gp"]), reverse=True)
         ranked_by_team[t_str] = goalies_list
 
-        # Team's recent 10-game goalie baseline weighted by actual starts/shots
         last10_games = sorted(tgrp["game_id"].unique())[-10:]
         t10 = tgrp[tgrp["game_id"].isin(last10_games)]
         tot_sa_10 = float(t10["goalie_sa"].sum())
@@ -303,7 +280,6 @@ def _lookup_goalie_profile(
     ranked_goalies: List[Dict[str, Any]],
     mp_map: Dict[Tuple[str, str], Dict[str, float]],
 ) -> Dict[str, Any]:
-    """Resolve goalie skill profile from logs or MoneyPuck."""
     if goalie_id:
         for g in ranked_goalies:
             if g["athlete_id"] == str(goalie_id):
@@ -341,7 +317,7 @@ def _lookup_goalie_profile(
         "name": goalie_name or "Projected Starter",
         "name_norm": n_norm,
         "sv_pct": LEAGUE_AVG_SV_PCT - 0.004,
-        "gsax_60": -0.10,
+        "gsax_60": -0.08,
         "last_dt": pd.NaT,
         "last_toi": 0.0,
     }
@@ -353,20 +329,11 @@ def resolve_slate_goalies(
     inj_report: Dict[str, Dict[str, Any]],
     use_dailyfaceoff: bool = True,
 ) -> Dict[str, Dict[str, Any]]:
-    """
-    Resolve starting goalies & zero-double-counting goal adjustments for every team
-    in slate_df via 3-tier waterfall:
-      Tier 1: DailyFaceoff (Confirmed/Likely)
-      Tier 2: ESPN competitors[].probables (Confirmed/Probable)
-      Tier 3: player_gamelogs_2026.csv healthy #1 Starter or B2B #2 Backup
-    Returns dict keyed by team -> goalie info + 'goalie_ga_adj' (added to opponent expected goals).
-    """
     slate_dt = pd.to_datetime(slate_date_et)
     ranked_by_team, team_baseline = _load_team_goalie_history(slate_dt)
     mp_map = _load_moneypuck_goalie_map()
     dfo_map = fetch_dailyfaceoff_goalies() if use_dailyfaceoff else {}
 
-    # Build map of injured Out/IR goalies per team from inj_report
     out_goalies_by_team: Dict[str, set] = {}
     for team, rep in (inj_report or {}).items():
         s = set()
@@ -403,23 +370,19 @@ def resolve_slate_goalies(
             chosen_status = "Projected"
             chosen_source = "Logs"
 
-            # Tier 1: DailyFaceoff Confirmed or Likely
             if dfo_entry and dfo_entry["status"] in ("Confirmed", "Likely"):
                 chosen_name = dfo_entry["name"]
                 chosen_status = dfo_entry["status"]
                 chosen_source = "DailyFaceoff"
-            # Tier 2: ESPN Probables
             elif espn_name:
                 chosen_name = espn_name
                 chosen_id = espn_id
                 chosen_status = espn_status
                 chosen_source = "ESPN"
-            # Tier 2b: DailyFaceoff Unconfirmed over raw log guess
             elif dfo_entry and dfo_entry.get("name"):
                 chosen_name = dfo_entry["name"]
                 chosen_status = "Probable"
                 chosen_source = "DailyFaceoff"
-            # Tier 3: Empirical #1 Starter vs B2B #2 Backup
             elif pool:
                 played_yesterday = False
                 if starter_1 and pd.notna(starter_1.get("last_dt")):
@@ -440,25 +403,22 @@ def resolve_slate_goalies(
             prof = _lookup_goalie_profile(team, chosen_name, chosen_id, ranked, mp_map)
             base = team_baseline.get(team, {"base_gsax_60": 0.0, "base_sv_pct": LEAGUE_AVG_SV_PCT})
 
-            # Blend MoneyPuck GSAx/60 differential + SV% differential vs team's 10G goalie mix
-            gsax_diff = float(base["base_gsax_60"] - prof["gsax_60"])  # positive => worse goalie => opp scores more
+            # Blend MoneyPuck GSAx/60 + SV% differential with 0.70 single-game regression factor
+            gsax_diff = float(base["base_gsax_60"] - prof["gsax_60"])
             sv_diff_goals = AVG_SHOTS_FACED * float(base["base_sv_pct"] - prof["sv_pct"])
-            raw_adj = 0.65 * gsax_diff + 0.35 * sv_diff_goals
+            raw_adj = 0.70 * (0.65 * gsax_diff + 0.35 * sv_diff_goals)
 
-            # Avoid double counting B2B backup effect already learned by model IS_B2B (~0.12G):
             is_primary_starter = bool(
                 ranked and _norm_name(chosen_name) == ranked[0]["name_norm"]
             )
             if is_b2b:
                 if is_primary_starter and chosen_status in ("Confirmed", "Likely", "Probable"):
-                    # Credit back the expected B2B backup penalty when #1 actually starts B2B!
                     raw_adj -= AVG_B2B_BACKUP_PENALTY
                 else:
-                    # Only apply excess above average B2B backup dropoff
                     raw_adj = max(0.0, raw_adj - AVG_B2B_BACKUP_PENALTY) if raw_adj > 0 else raw_adj
 
             goalie_ga_adj = round(
-                float(np.clip(raw_adj, -0.35, config.MAX_GOALIE_MATCHUP_ADJ)), 3
+                float(np.clip(raw_adj, -0.25, config.MAX_GOALIE_MATCHUP_ADJ)), 3
             )
 
             short_nm = _short_goalie_name(prof["name"] or chosen_name)
