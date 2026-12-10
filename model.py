@@ -25,7 +25,6 @@ ALPHA_GRID = np.logspace(-1, 5, 61)
 def _walk_forward_predict(
     X: pd.DataFrame, y: pd.Series, n_splits: int = 5
 ) -> Tuple[np.ndarray, Dict[str, float]]:
-    """Generate strict chronological out-of-fold predictions and compute MAE/RMSE."""
     tscv = TimeSeriesSplit(n_splits=n_splits)
     preds = np.full(len(y), np.nan, dtype=float)
 
@@ -51,7 +50,6 @@ def _walk_forward_predict(
 
 
 def _fit_ridge_pipeline(X: pd.DataFrame, y: pd.Series) -> Tuple[Pipeline, float]:
-    """Fit StandardScaler + RidgeCV with chronological TimeSeriesSplit."""
     pipe = Pipeline(
         [
             ("scaler", StandardScaler()),
@@ -64,7 +62,6 @@ def _fit_ridge_pipeline(X: pd.DataFrame, y: pd.Series) -> Tuple[Pipeline, float]
 
 
 def _extract_feature_weights(pipe: Pipeline, feature_names: List[str]) -> Dict[str, float]:
-    """Return standardized Ridge weights sorted by magnitude descending."""
     coefs = pipe.named_steps["ridge"].coef_
     pairs = sorted(
         zip(feature_names, coefs),
@@ -75,7 +72,6 @@ def _extract_feature_weights(pipe: Pipeline, feature_names: List[str]) -> Dict[s
 
 
 def _raw_poisson_over_probs(lam_t: np.ndarray, line: float) -> np.ndarray:
-    """Vectorized discrete Poisson P(Total > line | no-push)."""
     t = np.arange(0, 26)
     mu = np.clip(lam_t, 1.0, 12.0)[:, None]
     pmf = poisson.pmf(t[None, :], mu)
@@ -103,12 +99,6 @@ def _fit_calibration_params(
     h_sc: np.ndarray,
     a_sc: np.ndarray,
 ) -> Dict[str, float]:
-    """
-    Fit:
-      1. Direct Moneyline Log-Loss optimal (margin_intercept, margin_slope) with tight intercept bounds.
-      2. Empirical goalie-pull (tau_tie_pull, eps_empty_net).
-      3. Out-of-fold Totals Platt calibration (tot_platt_a, tot_platt_b).
-    """
     lam_sum = raw_h + raw_a
     raw_diff = raw_h - raw_a
     k = np.arange(0, config.POISSON_MAX_GOALS + 1)
@@ -223,7 +213,6 @@ def _evaluate_calibrated_oos(
     raw_t: np.ndarray,
     cal: Dict[str, float],
 ) -> Dict[str, Any]:
-    """Evaluate calibrated probabilities on strictly held-out OOF games."""
     y_home_win = pd.to_numeric(sub["home_winner"], errors="coerce").fillna(0).to_numpy(dtype=int)
     h_sc = pd.to_numeric(sub["home_score"], errors="coerce").to_numpy(dtype=float)
     a_sc = pd.to_numeric(sub["away_score"], errors="coerce").to_numpy(dtype=float)
@@ -341,7 +330,6 @@ def _fit_poisson_grid_calibration_and_audit(
     oof_away: np.ndarray,
     oof_total: np.ndarray,
 ) -> Dict[str, Any]:
-    """Fit calibration out-of-sample on first 50% OOF, audit on unseen final 50%, then fit production params."""
     valid = (~np.isnan(oof_home)) & (~np.isnan(oof_away)) & (~np.isnan(oof_total))
     sub = train_df.loc[valid].copy().reset_index(drop=True)
     rh = oof_home[valid]
@@ -373,7 +361,7 @@ def _fit_poisson_grid_calibration_and_audit(
 
     prod_cal = _fit_calibration_params(rh, ra, rt, y_win, y_ot, h_sc, a_sc)
     prod_cal.update(audit["calibration_check"])
-    prod_cal["cal_version"] = 4
+    prod_cal["cal_version"] = 5
     return {
         "calibration": prod_cal,
         "validation": audit["validation"],
@@ -381,7 +369,7 @@ def _fit_poisson_grid_calibration_and_audit(
 
 
 def train_models(feat_df: pd.DataFrame) -> Dict[str, Any]:
-    """Train model_home.pkl, model_away.pkl, model_total.pkl + calibration audit."""
+    """Train model_home.pkl, model_away.pkl, model_total.pkl with MoneyPuck xG + ESPN features."""
     config.ensure_directories()
 
     train = feat_df[feat_df["game_state"] == "post"].copy()
@@ -414,7 +402,7 @@ def train_models(feat_df: pd.DataFrame) -> Dict[str, Any]:
     X_tot = features.get_total_feature_matrix(train)
     y_tot = train["target_official_total"].astype(float)
 
-    print(f"[model] Training & validating on {len(train)} real NHL games...")
+    print(f"[model] Training & validating MoneyPuck xG + ESPN models on {len(train)} real NHL games...")
 
     oof_home, home_cv = _walk_forward_predict(X_home, y_home)
     oof_away, away_cv = _walk_forward_predict(X_away, y_away)
@@ -487,7 +475,6 @@ def train_models(feat_df: pd.DataFrame) -> Dict[str, Any]:
 
 
 def load_models() -> Tuple[Pipeline, Pipeline, Pipeline]:
-    """Load persisted model_home, model_away, and model_total pipelines."""
     if not (
         config.MODEL_HOME_PKL.exists()
         and config.MODEL_AWAY_PKL.exists()
