@@ -99,6 +99,12 @@ def _fit_calibration_params(
     h_sc: np.ndarray,
     a_sc: np.ndarray,
 ) -> Dict[str, float]:
+    n = len(raw_h)
+    # Smooth exponential recency weights so modern NHL scoring & home-ice dynamics dominate calibration
+    age = np.arange(n - 1, -1, -1, dtype=float)
+    rec_w = np.exp(-age / 1200.0)
+    rec_w = rec_w / np.mean(rec_w)
+
     lam_sum = raw_h + raw_a
     raw_diff = raw_h - raw_a
     k = np.arange(0, config.POISSON_MAX_GOALS + 1)
@@ -124,16 +130,16 @@ def _fit_calibration_params(
         p_tie = grids[:, m_eq].sum(axis=1)
         ot_share = np.clip(0.50 + config.OT_SKILL_TILT * (p_reg_h - p_reg_a), 0.38, 0.62)
         p_ml = np.clip(p_reg_h + ot_share * p_tie, 0.01, 0.99)
-        return float(log_loss(y_home_win, p_ml))
+        return float(log_loss(y_home_win, p_ml, sample_weight=rec_w))
 
     opt = minimize(
         ml_obj,
-        x0=np.array([0.0, 1.35]),
+        x0=np.array([0.0, 1.30]),
         bounds=[(-0.08, 0.08), (1.00, 2.25)],
         method="L-BFGS-B",
     )
     intercept = float(opt.x[0]) if opt.success else 0.0
-    slope = float(opt.x[1]) if opt.success else 1.35
+    slope = float(opt.x[1]) if opt.success else 1.30
 
     cal_diff = intercept + slope * raw_diff
     lam_h = np.clip(0.5 * (lam_sum + cal_diff), config.MIN_EXPECTED_GOALS, config.MAX_EXPECTED_GOALS)
@@ -151,11 +157,11 @@ def _fit_calibration_params(
     raw_a1 = grids[:, margin == -1].sum(axis=1)
     raw_tie = grids[:, margin == 0].sum(axis=1)
 
-    mean_1goal = float(np.mean(raw_h1 + raw_a1))
-    obs_tie = float(np.mean(y_is_ot))
-    raw_tie_mean = float(np.mean(raw_tie))
-    obs_2plus = float(np.mean(np.abs(h_sc - a_sc) >= 2.0))
-    raw_2plus_mean = float(np.mean(raw_h2p + raw_a2p))
+    mean_1goal = float(np.average(raw_h1 + raw_a1, weights=rec_w))
+    obs_tie = float(np.average(y_is_ot, weights=rec_w))
+    raw_tie_mean = float(np.average(raw_tie, weights=rec_w))
+    obs_2plus = float(np.average((np.abs(h_sc - a_sc) >= 2.0).astype(float), weights=rec_w))
+    raw_2plus_mean = float(np.average(raw_h2p + raw_a2p, weights=rec_w))
 
     tau = float(np.clip((obs_tie - raw_tie_mean) / max(mean_1goal, 0.05), 0.0, 0.28))
     eps = float(np.clip((obs_2plus - raw_2plus_mean) / max(mean_1goal, 0.05), 0.0, 0.34))
@@ -165,7 +171,7 @@ def _fit_calibration_params(
         eps *= sc
 
     obs_tot = h_sc + a_sc
-    tot_shift = float(np.clip(np.mean(obs_tot) - np.mean(raw_t), -0.35, 0.35))
+    tot_shift = float(np.clip(np.average(obs_tot - raw_t, weights=rec_w), -0.35, 0.35))
     lam_t_cal = np.clip(raw_t + tot_shift, 3.5, 9.5)
 
     p55_raw = logit(_raw_poisson_over_probs(lam_t_cal, 5.5))
@@ -176,6 +182,7 @@ def _fit_calibration_params(
     y65 = (obs_tot > 6.5).astype(int)
     mask60 = obs_tot != 6.0
     y60 = (obs_tot[mask60] > 6.0).astype(int)
+    rec_w60 = rec_w[mask60]
 
     def tot_obj(params: np.ndarray) -> float:
         a_p, b_p = float(params[0]), float(params[1])
@@ -183,7 +190,9 @@ def _fit_calibration_params(
         q60 = np.clip(expit(a_p + b_p * p60_raw[mask60]), 0.01, 0.99)
         q65 = np.clip(expit(a_p + b_p * p65_raw), 0.01, 0.99)
         return float(
-            log_loss(y55, q55) + log_loss(y60, q60) + log_loss(y65, q65)
+            log_loss(y55, q55, sample_weight=rec_w)
+            + log_loss(y60, q60, sample_weight=rec_w60)
+            + log_loss(y65, q65, sample_weight=rec_w)
         )
 
     t_opt = minimize(
@@ -361,7 +370,7 @@ def _fit_poisson_grid_calibration_and_audit(
 
     prod_cal = _fit_calibration_params(rh, ra, rt, y_win, y_ot, h_sc, a_sc)
     prod_cal.update(audit["calibration_check"])
-    prod_cal["cal_version"] = 6
+    prod_cal["cal_version"] = 7
     return {
         "calibration": prod_cal,
         "validation": audit["validation"],
@@ -369,7 +378,6 @@ def _fit_poisson_grid_calibration_and_audit(
 
 
 def train_models(feat_df: pd.DataFrame) -> Dict[str, Any]:
-    """Train model_home.pkl, model_away.pkl, model_total.pkl across 2023-2026 real NHL games."""
     config.ensure_directories()
 
     train = feat_df[feat_df["game_state"] == "post"].copy()
@@ -402,7 +410,7 @@ def train_models(feat_df: pd.DataFrame) -> Dict[str, Any]:
     X_tot = features.get_total_feature_matrix(train)
     y_tot = train["target_official_total"].astype(float)
 
-    print(f"[model] Training & validating HL=35 MoneyPuck xG + ESPN models on {len(train)} real NHL games...")
+    print(f"[model] Training & validating 18-feature MoneyPuck xG + ESPN models on {len(train)} real NHL games...")
 
     oof_home, home_cv = _walk_forward_predict(X_home, y_home)
     oof_away, away_cv = _walk_forward_predict(X_away, y_away)
