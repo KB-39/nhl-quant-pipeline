@@ -10,7 +10,11 @@ import config
 # League baseline priors for Empirical Bayes early-season shrinkage
 PRIOR_GF = 3.00
 PRIOR_GA = 3.00
+PRIOR_XGF = 3.00
+PRIOR_XGA = 3.00
 PRIOR_SOG = 29.50
+PRIOR_XG_PCT = 0.500
+PRIOR_CORSI = 0.500
 PRIOR_SH_PCT = 0.100
 PRIOR_SV_PCT = 0.900
 PRIOR_PP_PCT = 0.210
@@ -23,15 +27,17 @@ SPECIAL_TEAMS_PRIOR_OPPS = 14.0
 PRIOR_SEASON_CARRY_WEIGHT = 0.25
 
 SIDE_FEATURE_COLS = [
+    "att_sos_xgf_side",
     "att_sos_gf_side",
-    "att_sos_sog_f_side",
-    "att_shot_share_side",
+    "att_xg_pct_5v5_side",
+    "att_corsi_5v5_side",
     "att_sh_pct_10g",
     "att_pp_pct_side",
     "att_ppo_f_side",
+    "def_sos_xga_side",
     "def_sos_ga_side",
-    "def_sos_sog_a_side",
-    "def_shot_share_side",
+    "def_xg_pct_5v5_side",
+    "def_corsi_5v5_side",
     "def_sv_pct_10g",
     "def_pk_pct_side",
     "def_ppo_a_side",
@@ -42,10 +48,11 @@ SIDE_FEATURE_COLS = [
 ]
 
 TOTAL_FEATURE_COLS = [
+    "tot_sos_xgf_combined",
+    "tot_sos_xga_combined",
     "tot_sos_gf_combined",
     "tot_sos_ga_combined",
     "tot_sos_sog_f_combined",
-    "tot_sos_sog_a_combined",
     "tot_sh_pct_combined",
     "tot_sv_pct_combined",
     "tot_home_pp_vs_away_pk",
@@ -55,7 +62,7 @@ TOTAL_FEATURE_COLS = [
     "home_is_b2b",
     "away_is_b2b",
     "sum_rest_days",
-    "tot_share_mismatch",
+    "tot_xg_mismatch",
     "is_playoff_game",
 ]
 
@@ -64,11 +71,23 @@ def _num(series: pd.Series, default: float) -> pd.Series:
     return pd.to_numeric(series, errors="coerce").fillna(default).astype(float)
 
 
-def _build_team_gamelogs(games_df: pd.DataFrame) -> pd.DataFrame:
+def _load_moneypuck_games() -> pd.DataFrame:
+    if not config.MONEYPUCK_GAMES_CSV.exists():
+        return pd.DataFrame()
+    try:
+        df = pd.read_csv(config.MONEYPUCK_GAMES_CSV)
+        return df if not df.empty else pd.DataFrame()
+    except Exception:
+        return pd.DataFrame()
+
+
+def _build_team_gamelogs(
+    games_df: pd.DataFrame, mp_df: Optional[pd.DataFrame] = None
+) -> pd.DataFrame:
     """
     Expand completed ('post') games into chronological per-team game logs
-    using shootout-normalized real hockey goals (home_real_goals / away_real_goals)
-    so +1 shootout ghost goals never distort offensive or defensive rates.
+    using shootout-normalized real goals and merging MoneyPuck per-game
+    flurry/score/venue-adjusted xG and 5v5 xG%/Corsi%.
     """
     post = games_df[games_df["game_state"] == "post"].copy()
     if post.empty:
@@ -137,6 +156,35 @@ def _build_team_gamelogs(games_df: pd.DataFrame) -> pd.DataFrame:
     )
 
     logs = pd.concat([home_rows, away_rows], ignore_index=True)
+
+    # Merge MoneyPuck game-level xG & 5v5 possession cleanly on (game_date_et, team)
+    mp = mp_df if mp_df is not None else _load_moneypuck_games()
+    if mp is not None and not mp.empty:
+        mp_sub = mp[
+            ["game_date_et", "team", "mp_xgf_adj", "mp_xga_adj", "mp_xg_pct_5v5", "mp_corsi_5v5"]
+        ].drop_duplicates(subset=["game_date_et", "team"], keep="last")
+        logs = logs.merge(mp_sub, on=["game_date_et", "team"], how="left")
+    else:
+        logs["mp_xgf_adj"] = np.nan
+        logs["mp_xga_adj"] = np.nan
+        logs["mp_xg_pct_5v5"] = np.nan
+        logs["mp_corsi_5v5"] = np.nan
+
+    # Causal boxscore fallback ONLY for games lagging MoneyPuck (e.g. late last night)
+    shot_share_game = logs["sog_f"] / (logs["sog_f"] + logs["sog_a"]).clip(lower=1.0)
+    logs["xgf"] = pd.to_numeric(logs["mp_xgf_adj"], errors="coerce").fillna(
+        0.088 * logs["sog_f"] + 0.15 * logs["gf"]
+    ).clip(0.5, 8.5)
+    logs["xga"] = pd.to_numeric(logs["mp_xga_adj"], errors="coerce").fillna(
+        0.088 * logs["sog_a"] + 0.15 * logs["ga"]
+    ).clip(0.5, 8.5)
+    logs["xg_pct_5v5"] = pd.to_numeric(logs["mp_xg_pct_5v5"], errors="coerce").fillna(
+        shot_share_game
+    ).clip(0.15, 0.85)
+    logs["corsi_5v5"] = pd.to_numeric(logs["mp_corsi_5v5"], errors="coerce").fillna(
+        shot_share_game
+    ).clip(0.15, 0.85)
+
     logs = logs.sort_values(
         by=["team", "game_date_et", "commence_time_utc", "game_id"],
         ascending=[True, True, True, True],
@@ -145,16 +193,9 @@ def _build_team_gamelogs(games_df: pd.DataFrame) -> pd.DataFrame:
 
 
 def _compute_pass1_team_stats(logs: pd.DataFrame) -> pd.DataFrame:
-    """
-    Pass 1 (strictly causal .shift(1)):
-    Compute shrunk season baselines, 10G rolling, and 5G rolling stats per team.
-    """
+    """Pass 1 (strictly causal .shift(1)) across goals, shots, MoneyPuck xG, PDO, & special teams."""
     df = logs.copy()
     df["dt"] = pd.to_datetime(df["game_date_et"])
-
-    df["game_shot_share"] = df["sog_f"] / (df["sog_f"] + df["sog_a"]).clip(lower=1.0)
-    df["game_sh_pct"] = (df["gf"] / df["sog_f"].clip(lower=1.0)).clip(0.0, 0.35)
-    df["game_sv_pct"] = (1.0 - df["ga"] / df["sog_a"].clip(lower=1.0)).clip(0.65, 1.0)
 
     season_end_stats: Dict[Tuple[str, int], Dict[str, float]] = {}
     for (team, szn), grp in df.groupby(["team", "season"], sort=True):
@@ -164,8 +205,12 @@ def _compute_pass1_team_stats(logs: pd.DataFrame) -> pd.DataFrame:
         season_end_stats[(str(team), int(szn))] = {
             "gf": float((SEASON_SHRINK_GAMES * PRIOR_GF + grp["gf"].sum()) / (SEASON_SHRINK_GAMES + n)),
             "ga": float((SEASON_SHRINK_GAMES * PRIOR_GA + grp["ga"].sum()) / (SEASON_SHRINK_GAMES + n)),
+            "xgf": float((SEASON_SHRINK_GAMES * PRIOR_XGF + grp["xgf"].sum()) / (SEASON_SHRINK_GAMES + n)),
+            "xga": float((SEASON_SHRINK_GAMES * PRIOR_XGA + grp["xga"].sum()) / (SEASON_SHRINK_GAMES + n)),
             "sog_f": float((SEASON_SHRINK_GAMES * PRIOR_SOG + grp["sog_f"].sum()) / (SEASON_SHRINK_GAMES + n)),
             "sog_a": float((SEASON_SHRINK_GAMES * PRIOR_SOG + grp["sog_a"].sum()) / (SEASON_SHRINK_GAMES + n)),
+            "xg_pct_5v5": float((SEASON_SHRINK_GAMES * PRIOR_XG_PCT + grp["xg_pct_5v5"].sum()) / (SEASON_SHRINK_GAMES + n)),
+            "corsi_5v5": float((SEASON_SHRINK_GAMES * PRIOR_CORSI + grp["corsi_5v5"].sum()) / (SEASON_SHRINK_GAMES + n)),
             "ppo_f": float((SEASON_SHRINK_GAMES * PRIOR_PPO + grp["ppo_f"].sum()) / (SEASON_SHRINK_GAMES + n)),
             "ppo_a": float((SEASON_SHRINK_GAMES * PRIOR_PPO + grp["ppo_a"].sum()) / (SEASON_SHRINK_GAMES + n)),
             "pim": float((SEASON_SHRINK_GAMES * PRIOR_PIM + grp["pim"].sum()) / (SEASON_SHRINK_GAMES + n)),
@@ -192,8 +237,12 @@ def _compute_pass1_team_stats(logs: pd.DataFrame) -> pd.DataFrame:
     for col, key, default_val in [
         ("gf", "gf", PRIOR_GF),
         ("ga", "ga", PRIOR_GA),
+        ("xgf", "xgf", PRIOR_XGF),
+        ("xga", "xga", PRIOR_XGA),
         ("sog_f", "sog_f", PRIOR_SOG),
         ("sog_a", "sog_a", PRIOR_SOG),
+        ("xg_pct_5v5", "xg_pct_5v5", PRIOR_XG_PCT),
+        ("corsi_5v5", "corsi_5v5", PRIOR_CORSI),
         ("ppo_f", "ppo_f", PRIOR_PPO),
         ("ppo_a", "ppo_a", PRIOR_PPO),
         ("pim", "pim", PRIOR_PIM),
@@ -243,8 +292,12 @@ def _compute_pass1_team_stats(logs: pd.DataFrame) -> pd.DataFrame:
         for col, szn_fallback in [
             ("gf", "gf_szn"),
             ("ga", "ga_szn"),
+            ("xgf", "xgf_szn"),
+            ("xga", "xga_szn"),
             ("sog_f", "sog_f_szn"),
             ("sog_a", "sog_a_szn"),
+            ("xg_pct_5v5", "xg_pct_5v5_szn"),
+            ("corsi_5v5", "corsi_5v5_szn"),
             ("ppo_f", "ppo_f_szn"),
             ("ppo_a", "ppo_a_szn"),
             ("pim", "pim_szn"),
@@ -280,9 +333,22 @@ def _compute_pass1_team_stats(logs: pd.DataFrame) -> pd.DataFrame:
             (pseudo_ppo * (1.0 - df["pk_pct_szn"]) + oppg_sum) / (pseudo_ppo + ppoa_sum)
         )
 
-    # Sides: 60% Season Baseline + 40% Trailing 10G
-    # Totals: Pure recent 50% 10G + 50% 5G form
-    for metric in ("gf", "ga", "sog_f", "sog_a", "shot_share", "pp_pct", "pk_pct", "ppo_f", "ppo_a", "pim"):
+    for metric in (
+        "gf",
+        "ga",
+        "xgf",
+        "xga",
+        "sog_f",
+        "sog_a",
+        "xg_pct_5v5",
+        "corsi_5v5",
+        "shot_share",
+        "pp_pct",
+        "pk_pct",
+        "ppo_f",
+        "ppo_a",
+        "pim",
+    ):
         df[f"{metric}_side_raw"] = 0.60 * df[f"{metric}_szn"] + 0.40 * df[f"{metric}_10g"]
         df[f"{metric}_tot_raw"] = 0.50 * df[f"{metric}_10g"] + 0.50 * df[f"{metric}_5g"]
 
@@ -293,19 +359,27 @@ def _compute_pass1_team_stats(logs: pd.DataFrame) -> pd.DataFrame:
 
 
 def _compute_pass2_sos(pass1_df: pd.DataFrame) -> pd.DataFrame:
-    """
-    Pass 2 (Two-Pass Pre-Game Strength-of-Schedule Adjustments):
-    Strictly .shift(1) causal opponent adjustments on Goals and Shots.
-    """
+    """Pass 2 (Two-Pass Pre-Game Strength-of-Schedule Adjustments on Goals, Shots & xG)."""
     df = pass1_df.copy()
 
     opp_lookup = df[
-        ["game_id", "team", "gf_side_raw", "ga_side_raw", "sog_f_side_raw", "sog_a_side_raw"]
+        [
+            "game_id",
+            "team",
+            "gf_side_raw",
+            "ga_side_raw",
+            "xgf_side_raw",
+            "xga_side_raw",
+            "sog_f_side_raw",
+            "sog_a_side_raw",
+        ]
     ].rename(
         columns={
             "team": "opponent",
             "gf_side_raw": "opp_pre_gf",
             "ga_side_raw": "opp_pre_ga",
+            "xgf_side_raw": "opp_pre_xgf",
+            "xga_side_raw": "opp_pre_xga",
             "sog_f_side_raw": "opp_pre_sog_f",
             "sog_a_side_raw": "opp_pre_sog_a",
         }
@@ -314,6 +388,8 @@ def _compute_pass2_sos(pass1_df: pd.DataFrame) -> pd.DataFrame:
     df = df.merge(opp_lookup, on=["game_id", "opponent"], how="left")
     df["opp_pre_gf"] = df["opp_pre_gf"].fillna(PRIOR_GF)
     df["opp_pre_ga"] = df["opp_pre_ga"].fillna(PRIOR_GA)
+    df["opp_pre_xgf"] = df["opp_pre_xgf"].fillna(PRIOR_XGF)
+    df["opp_pre_xga"] = df["opp_pre_xga"].fillna(PRIOR_XGA)
     df["opp_pre_sog_f"] = df["opp_pre_sog_f"].fillna(PRIOR_SOG)
     df["opp_pre_sog_a"] = df["opp_pre_sog_a"].fillna(PRIOR_SOG)
 
@@ -322,21 +398,30 @@ def _compute_pass2_sos(pass1_df: pd.DataFrame) -> pd.DataFrame:
         df.groupby("game_date_et", as_index=False)
         .agg(
             d_gf=("gf", "mean"),
+            d_xgf=("xgf", "mean"),
             d_sog=("sog_f", "mean"),
             d_n=("gf", "count"),
         )
         .sort_values("game_date_et")
     )
     daily_means["cum_gf_sum"] = (daily_means["d_gf"] * daily_means["d_n"]).cumsum().shift(1).fillna(0.0)
+    daily_means["cum_xgf_sum"] = (daily_means["d_xgf"] * daily_means["d_n"]).cumsum().shift(1).fillna(0.0)
     daily_means["cum_sog_sum"] = (daily_means["d_sog"] * daily_means["d_n"]).cumsum().shift(1).fillna(0.0)
     daily_means["cum_n"] = daily_means["d_n"].cumsum().shift(1).fillna(0.0)
     daily_means["lg_gf_pre"] = (200.0 * PRIOR_GF + daily_means["cum_gf_sum"]) / (200.0 + daily_means["cum_n"])
+    daily_means["lg_xgf_pre"] = (200.0 * PRIOR_XGF + daily_means["cum_xgf_sum"]) / (200.0 + daily_means["cum_n"])
     daily_means["lg_sog_pre"] = (200.0 * PRIOR_SOG + daily_means["cum_sog_sum"]) / (200.0 + daily_means["cum_n"])
 
-    df = df.merge(daily_means[["game_date_et", "lg_gf_pre", "lg_sog_pre"]], on="game_date_et", how="left")
+    df = df.merge(
+        daily_means[["game_date_et", "lg_gf_pre", "lg_xgf_pre", "lg_sog_pre"]],
+        on="game_date_et",
+        how="left",
+    )
 
     df["sos_gf_game"] = (df["gf"] - (df["opp_pre_ga"] - df["lg_gf_pre"])).clip(0.0, 9.5)
     df["sos_ga_game"] = (df["ga"] - (df["opp_pre_gf"] - df["lg_gf_pre"])).clip(0.0, 9.5)
+    df["sos_xgf_game"] = (df["xgf"] - (df["opp_pre_xga"] - df["lg_xgf_pre"])).clip(0.2, 8.5)
+    df["sos_xga_game"] = (df["xga"] - (df["opp_pre_xgf"] - df["lg_xgf_pre"])).clip(0.2, 8.5)
     df["sos_sog_f_game"] = (df["sog_f"] - (df["opp_pre_sog_a"] - df["lg_sog_pre"])).clip(10.0, 65.0)
     df["sos_sog_a_game"] = (df["sog_a"] - (df["opp_pre_sog_f"] - df["lg_sog_pre"])).clip(10.0, 65.0)
 
@@ -351,6 +436,8 @@ def _compute_pass2_sos(pass1_df: pd.DataFrame) -> pd.DataFrame:
     for col, fallback_col in [
         ("sos_gf", "gf_szn"),
         ("sos_ga", "ga_szn"),
+        ("sos_xgf", "xgf_szn"),
+        ("sos_xga", "xga_szn"),
         ("sos_sog_f", "sog_f_szn"),
         ("sos_sog_a", "sog_a_szn"),
     ]:
@@ -377,14 +464,9 @@ def _compute_pass2_sos(pass1_df: pd.DataFrame) -> pd.DataFrame:
 
 
 def _latest_team_snapshots(
-    games_df: pd.DataFrame, pass2_df: pd.DataFrame
+    games_df: pd.DataFrame, logs: pd.DataFrame
 ) -> Dict[str, Dict[str, Any]]:
     """Compute each team's live snapshot strictly after all completed ('post') games."""
-    post = games_df[games_df["game_state"] == "post"].copy()
-    if post.empty or pass2_df.empty:
-        return {}
-
-    logs = _build_team_gamelogs(games_df)
     if logs.empty:
         return {}
 
@@ -410,6 +492,10 @@ def _latest_team_snapshots(
                 "ga": PRIOR_GA,
                 "reg_gf": PRIOR_GF,
                 "reg_ga": PRIOR_GA,
+                "xgf": PRIOR_XGF,
+                "xga": PRIOR_XGA,
+                "xg_pct_5v5": PRIOR_XG_PCT,
+                "corsi_5v5": PRIOR_CORSI,
                 "sog_f": PRIOR_SOG,
                 "sog_a": PRIOR_SOG,
                 "ppg": 0.6,
@@ -448,7 +534,6 @@ def _schedule_context_for_upcoming(
     games_df: pd.DataFrame,
     recent_post_dates: List[pd.Timestamp],
 ) -> Tuple[float, float, float]:
-    """Compute (days_rest, is_b2b, is_3_in_4) for an upcoming game."""
     target_dt = pd.to_datetime(game_date_et)
     all_dates = list(recent_post_dates)
 
@@ -487,15 +572,17 @@ def _assemble_matchup_features(
     a_3in4: float,
 ) -> Dict[str, float]:
     home_feats = {
+        "att_sos_xgf_side": float(h["sos_xgf_side"]),
         "att_sos_gf_side": float(h["sos_gf_side"]),
-        "att_sos_sog_f_side": float(h["sos_sog_f_side"]),
-        "att_shot_share_side": float(h["shot_share_side_raw"]),
+        "att_xg_pct_5v5_side": float(h["xg_pct_5v5_side_raw"]),
+        "att_corsi_5v5_side": float(h["corsi_5v5_side_raw"]),
         "att_sh_pct_10g": float(h["sh_pct_10g"]),
         "att_pp_pct_side": float(h["pp_pct_side_raw"]),
         "att_ppo_f_side": float(h["ppo_f_side_raw"]),
+        "def_sos_xga_side": float(a["sos_xga_side"]),
         "def_sos_ga_side": float(a["sos_ga_side"]),
-        "def_sos_sog_a_side": float(a["sos_sog_a_side"]),
-        "def_shot_share_side": float(a["shot_share_side_raw"]),
+        "def_xg_pct_5v5_side": float(a["xg_pct_5v5_side_raw"]),
+        "def_corsi_5v5_side": float(a["corsi_5v5_side_raw"]),
         "def_sv_pct_10g": float(a["sv_pct_10g"]),
         "def_pk_pct_side": float(a["pk_pct_side_raw"]),
         "def_ppo_a_side": float(a["ppo_a_side_raw"]),
@@ -506,15 +593,17 @@ def _assemble_matchup_features(
     }
 
     away_feats = {
+        "att_sos_xgf_side": float(a["sos_xgf_side"]),
         "att_sos_gf_side": float(a["sos_gf_side"]),
-        "att_sos_sog_f_side": float(a["sos_sog_f_side"]),
-        "att_shot_share_side": float(a["shot_share_side_raw"]),
+        "att_xg_pct_5v5_side": float(a["xg_pct_5v5_side_raw"]),
+        "att_corsi_5v5_side": float(a["corsi_5v5_side_raw"]),
         "att_sh_pct_10g": float(a["sh_pct_10g"]),
         "att_pp_pct_side": float(a["pp_pct_side_raw"]),
         "att_ppo_f_side": float(a["ppo_f_side_raw"]),
+        "def_sos_xga_side": float(h["sos_xga_side"]),
         "def_sos_ga_side": float(h["sos_ga_side"]),
-        "def_sos_sog_a_side": float(h["sos_sog_a_side"]),
-        "def_shot_share_side": float(h["shot_share_side_raw"]),
+        "def_xg_pct_5v5_side": float(h["xg_pct_5v5_side_raw"]),
+        "def_corsi_5v5_side": float(h["corsi_5v5_side_raw"]),
         "def_sv_pct_10g": float(h["sv_pct_10g"]),
         "def_pk_pct_side": float(h["pk_pct_side_raw"]),
         "def_ppo_a_side": float(h["ppo_a_side_raw"]),
@@ -537,10 +626,11 @@ def _assemble_matchup_features(
         * (float(a["ppo_f_tot_raw"]) + float(h["ppo_a_tot_raw"]))
     )
     total_feats = {
+        "tot_sos_xgf_combined": float(h["sos_xgf_tot"] + a["sos_xgf_tot"]),
+        "tot_sos_xga_combined": float(h["sos_xga_tot"] + a["sos_xga_tot"]),
         "tot_sos_gf_combined": float(h["sos_gf_tot"] + a["sos_gf_tot"]),
         "tot_sos_ga_combined": float(h["sos_ga_tot"] + a["sos_ga_tot"]),
         "tot_sos_sog_f_combined": float(h["sos_sog_f_tot"] + a["sos_sog_f_tot"]),
-        "tot_sos_sog_a_combined": float(h["sos_sog_a_tot"] + a["sos_sog_a_tot"]),
         "tot_sh_pct_combined": float(h["sh_pct_tot_raw"] + a["sh_pct_tot_raw"]),
         "tot_sv_pct_combined": float(h["sv_pct_tot_raw"] + a["sv_pct_tot_raw"]),
         "tot_home_pp_vs_away_pk": float(home_pp_exp),
@@ -558,7 +648,7 @@ def _assemble_matchup_features(
         "home_is_b2b": float(h_b2b),
         "away_is_b2b": float(a_b2b),
         "sum_rest_days": float(h_rest + a_rest),
-        "tot_share_mismatch": float(abs(h["shot_share_tot_raw"] - a["shot_share_tot_raw"])),
+        "tot_xg_mismatch": float(abs(h["xg_pct_5v5_tot_raw"] - a["xg_pct_5v5_tot_raw"])),
         "is_playoff_game": 1.0 if int(season_type) == 3 else 0.0,
     }
 
@@ -574,6 +664,8 @@ def _assemble_matchup_features(
     out["away_sv_pct_10g"] = float(a["sv_pct_10g"])
     out["home_shot_share_side"] = float(h["shot_share_side_raw"])
     out["away_shot_share_side"] = float(a["shot_share_side_raw"])
+    out["home_xg_pct_5v5"] = float(h["xg_pct_5v5_side_raw"])
+    out["away_xg_pct_5v5"] = float(a["xg_pct_5v5_side_raw"])
     out["home_days_rest"] = float(h_rest)
     out["away_days_rest"] = float(a_rest)
     out["home_szn_gp"] = float(h.get("szn_gp", 0.0))
@@ -581,18 +673,20 @@ def _assemble_matchup_features(
     return out
 
 
-def build_feature_table(games_df: pd.DataFrame) -> pd.DataFrame:
-    """Build complete causal feature table aligned 1-to-1 with games_df."""
+def build_feature_table(
+    games_df: pd.DataFrame, mp_df: Optional[pd.DataFrame] = None
+) -> pd.DataFrame:
+    """Build complete causal MoneyPuck xG + ESPN boxscore feature table."""
     if games_df.empty:
         return pd.DataFrame()
 
-    logs = _build_team_gamelogs(games_df)
+    logs = _build_team_gamelogs(games_df, mp_df=mp_df)
     if logs.empty:
         return pd.DataFrame()
 
     pass1 = _compute_pass1_team_stats(logs)
     pass2 = _compute_pass2_sos(pass1)
-    snapshots = _latest_team_snapshots(games_df, pass2)
+    snapshots = _latest_team_snapshots(games_df, logs)
 
     hist_index: Dict[Tuple[str, str], Dict[str, Any]] = {}
     for _, r in pass2.iterrows():
@@ -653,7 +747,6 @@ def build_feature_table(games_df: pd.DataFrame) -> pd.DataFrame:
 
 
 def get_side_feature_matrix(df: pd.DataFrame, side: str) -> pd.DataFrame:
-    """Return ordered feature matrix X for 'home' or 'away' model."""
     prefix = "h_" if side == "home" else "a_"
     cols = [f"{prefix}{c}" for c in SIDE_FEATURE_COLS]
     X = df[cols].copy()
@@ -662,5 +755,4 @@ def get_side_feature_matrix(df: pd.DataFrame, side: str) -> pd.DataFrame:
 
 
 def get_total_feature_matrix(df: pd.DataFrame) -> pd.DataFrame:
-    """Return ordered feature matrix X for dedicated totals model."""
     return df[TOTAL_FEATURE_COLS].copy().astype(float)
