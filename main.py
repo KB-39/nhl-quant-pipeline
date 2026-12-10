@@ -8,6 +8,7 @@ import features
 import forward_log
 import ingest
 import model
+import moneypuck_client
 import project
 import signals
 
@@ -26,7 +27,8 @@ def _needs_training(games_df, force_retrain: bool = False) -> bool:
         with open(config.MODEL_META_JSON, "r", encoding="utf-8") as f:
             meta = json.load(f)
         cal = meta.get("calibration") or {}
-        if cal.get("cal_version") != 4 or "weights" not in (meta.get("home_model") or {}):
+        home_feats = set((meta.get("home_model") or {}).get("features") or [])
+        if cal.get("cal_version") != 5 or "att_sos_xgf_side" not in home_feats:
             return True
         prev_max_date = str(meta.get("date_max") or "")
         post_df = games_df[games_df["game_state"] == "post"]
@@ -46,32 +48,38 @@ def run_pipeline(
     tomorrow_et = ingest.tomorrow_et_str(slate_date_et)
     print(f"[main] Starting NHL Quant Pipeline for ET slate date: {slate_date_et}")
 
-    # 1. Ingest real ESPN historical + live games, boxscores, player logs, & odds
+    # 1. Ingest real ESPN historical + live games, boxscores, player logs, odds, & probables
     games_df, _ = ingest.run_ingest(force_full=force_full_ingest)
 
-    # 2. Build strictly causal .shift(1) + Two-Pass SOS feature table
-    feat_df = features.build_feature_table(games_df)
+    # 2. Sync MoneyPuck game-by-game xG/Corsi + season goalie GSAx/60
+    post_df = games_df[games_df["game_state"] == "post"]
+    latest_post_date = str(post_df["game_date_et"].max() or "") if not post_df.empty else ""
+    mp_df = moneypuck_client.sync_moneypuck_games(latest_post_date)
+    moneypuck_client.sync_moneypuck_goalies()
+
+    # 3. Build strictly causal .shift(1) + Two-Pass SOS feature table (MoneyPuck xG + ESPN)
+    feat_df = features.build_feature_table(games_df, mp_df=mp_df)
     if feat_df.empty:
         raise RuntimeError("Feature table is empty — check ESPN ingestion data.")
 
-    # 3. Train or refresh StandardScaler + RidgeCV models & calibration audit
+    # 4. Train or refresh StandardScaler + RidgeCV models & calibration audit
     if _needs_training(games_df, force_retrain=force_retrain):
         model.train_models(feat_df)
     else:
         print("[main] Models up-to-date; loading persisted artifacts.")
 
-    # 4. Run live Poisson Score Grid projections for today's slate & tomorrow's early look
-    proj_df, inj_report = project.project_slate(feat_df, slate_date_et)
-    tomorrow_df, tomorrow_inj = project.project_slate(feat_df, tomorrow_et)
+    # 5. Run live Poisson Score Grid projections with live starting goalies & injuries
+    proj_df, inj_report = project.project_slate(feat_df, slate_date_et, use_dailyfaceoff=True)
+    tomorrow_df, tomorrow_inj = project.project_slate(feat_df, tomorrow_et, use_dailyfaceoff=False)
     print(
         f"[main] Projected {len(proj_df)} game(s) for {slate_date_et} "
         f"(+{len(tomorrow_df)} early-look games for {tomorrow_et})."
     )
 
-    # 5. Update forward_log.csv (strict pre-tip logging & overwrite) + grade finished games
+    # 6. Update forward_log.csv (strict pre-tip logging & overwrite) + grade finished games
     log_df = forward_log.update_forward_log(proj_df, games_df)
 
-    # 6. Sync visual executive dashboard to reports/nhl_signals.md & README.md
+    # 7. Sync visual executive dashboard to reports/nhl_signals.md & README.md
     signals.render_dashboard(
         proj_df,
         log_df,
