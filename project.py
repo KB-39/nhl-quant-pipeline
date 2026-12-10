@@ -6,7 +6,8 @@ from typing import Any, Dict, List, Optional, Tuple
 
 import numpy as np
 import pandas as pd
-from scipy.stats import nbinom, poisson
+from scipy.special import expit, logit
+from scipy.stats import poisson
 
 import config
 import espn_client
@@ -29,7 +30,8 @@ def load_calibration_params() -> Dict[str, float]:
         "tau_tie_pull": 0.0,
         "eps_empty_net": 0.0,
         "tot_mean_shift": 0.0,
-        "tot_dispersion_phi": 0.0,
+        "tot_platt_a": 0.0,
+        "tot_platt_b": 1.0,
     }
     if not config.MODEL_META_JSON.exists():
         return defaults
@@ -43,7 +45,8 @@ def load_calibration_params() -> Dict[str, float]:
             "tau_tie_pull": float(cal.get("tau_tie_pull", 0.0)),
             "eps_empty_net": float(cal.get("eps_empty_net", 0.0)),
             "tot_mean_shift": float(cal.get("tot_mean_shift", 0.0)),
-            "tot_dispersion_phi": float(cal.get("tot_dispersion_phi", 0.0)),
+            "tot_platt_a": float(cal.get("tot_platt_a", 0.0)),
+            "tot_platt_b": float(cal.get("tot_platt_b", 1.0)),
         }
     except Exception:
         return defaults
@@ -173,24 +176,25 @@ def puck_line_prob_for_spread(grid_info: Dict[str, Any], spread: float, is_home:
 def discrete_total_probs(
     lambda_total: float,
     book_total: float,
-    phi: Optional[float] = None,
+    platt_a: Optional[float] = None,
+    platt_b: Optional[float] = None,
     max_total: int = 25,
 ) -> Dict[str, float]:
     """
-    Compute calibrated discrete Over/Under probabilities for book lines (5.5, 6.0, 6.5)
-    using Negative Binomial dispersion phi fitted strictly out-of-fold (falls back to Poisson if phi==0).
+    Compute exact discrete Poisson Over/Under probabilities for book lines (5.5, 6.0, 6.5)
+    with out-of-fold Platt recalibration (eliminates Poisson right-skewness Under bias).
     """
-    if phi is None:
-        phi = load_calibration_params()["tot_dispersion_phi"]
+    if platt_a is None or platt_b is None:
+        cal = load_calibration_params()
+        pa = cal["tot_platt_a"] if platt_a is None else float(platt_a)
+        pb = cal["tot_platt_b"] if platt_b is None else float(platt_b)
+    else:
+        pa = float(platt_a)
+        pb = float(platt_b)
 
     t = np.arange(0, max_total + 1)
     mu_c = float(max(lambda_total, 1.0))
-    if phi <= 1e-4:
-        pmf = poisson.pmf(t, mu_c)
-    else:
-        n_param = 1.0 / phi
-        p_param = n_param / (n_param + mu_c)
-        pmf = nbinom.pmf(t, n_param, p_param)
+    pmf = poisson.pmf(t, mu_c)
     pmf = pmf / pmf.sum()
 
     p_over_raw = float(pmf[t > book_total + 1e-9].sum())
@@ -199,18 +203,20 @@ def discrete_total_probs(
 
     decisive = p_over_raw + p_under_raw
     if decisive > 1e-9:
-        p_over_nopush = p_over_raw / decisive
-        p_under_nopush = p_under_raw / decisive
+        p_over_nopush_raw = min(max(p_over_raw / decisive, 0.005), 0.995)
+        p_over_cal = float(expit(pa + pb * logit(p_over_nopush_raw)))
+        p_over_cal = float(np.clip(p_over_cal, 0.01, 0.99))
+        p_under_cal = 1.0 - p_over_cal
     else:
-        p_over_nopush = 0.5
-        p_under_nopush = 0.5
+        p_over_cal = 0.5
+        p_under_cal = 0.5
 
     return {
         "p_over_raw": p_over_raw,
         "p_under_raw": p_under_raw,
         "p_push": p_push,
-        "over_prob": p_over_nopush,
-        "under_prob": p_under_nopush,
+        "over_prob": p_over_cal,
+        "under_prob": p_under_cal,
     }
 
 
@@ -221,7 +227,8 @@ def _evaluate_matchup_markets(
     lambda_total: float,
     tau: float,
     eps: float,
-    phi: float,
+    platt_a: float,
+    platt_b: float,
 ) -> Dict[str, Any]:
     """Evaluate Moneyline (+EV & Lean), Puck Line (-1.5/+1.5 & Lean), and Totals (5.5/6.0/6.5 & Lean)."""
     home = str(row["home_team"])
@@ -241,7 +248,7 @@ def _evaluate_matchup_markets(
     away_ml_ev = (away_win_prob - away_ml_imp) if away_ml_imp is not None else None
 
     ml_candidates: List[Tuple[float, str, str, int, float, float]] = []
-    ml_lean_candidates: List[Tuple[float, str, int]] = []
+    ml_lean_candidates: List[Tuple[float, str]] = []
 
     for ev_val, t_abbr, side_nm, odds_v, m_prob, imp_p in [
         (home_ml_ev, home, "home", home_ml, home_win_prob, home_ml_imp or 0.0),
@@ -252,15 +259,14 @@ def _evaluate_matchup_markets(
         if ev_val >= config.EV_EDGE_ML_MIN and m_prob >= config.ML_MIN_WIN_PROB:
             ml_candidates.append((ev_val, t_abbr, side_nm, odds_v, m_prob, imp_p))
         elif ev_val >= LEAN_EV_ML_MIN and m_prob >= LEAN_ML_MIN_WIN_PROB:
-            ml_lean_candidates.append((ev_val, f"{t_abbr} ML ({format_american(odds_v)})", odds_v))
+            ml_lean_candidates.append((ev_val, f"{t_abbr} ML ({format_american(odds_v)})"))
 
     if ml_candidates:
         ml_candidates.sort(key=lambda x: x[0], reverse=True)
         ml_ev, ml_team, ml_side, ml_odds, ml_prob, ml_imp = ml_candidates[0]
         ml_pick = f"{ml_team} ML ({format_american(ml_odds)})"
         ml_sweet = int(ml_ev >= config.SWEET_SPOT_EV_MIN)
-        ml_lean = ""
-        ml_lean_ev = None
+        ml_lean, ml_lean_ev = "", None
     else:
         ml_pick = "PASS"
         ml_team, ml_side, ml_odds, ml_prob, ml_imp, ml_ev, ml_sweet = (
@@ -274,7 +280,7 @@ def _evaluate_matchup_markets(
         )
         if ml_lean_candidates:
             ml_lean_candidates.sort(key=lambda x: x[0], reverse=True)
-            ml_lean_ev, ml_lean, _ = ml_lean_candidates[0]
+            ml_lean_ev, ml_lean = ml_lean_candidates[0]
         else:
             ml_lean, ml_lean_ev = "", None
 
@@ -346,18 +352,18 @@ def _evaluate_matchup_markets(
         else:
             pl_lean, pl_lean_ev = "", None
 
-    # 3. Calibrated Discrete Totals (5.5 / 6.0 / 6.5) Evaluation & Lean
+    # 3. Platt-Calibrated Discrete Totals (5.5 / 6.0 / 6.5) Evaluation & Lean
     total_line = espn_client.safe_float(row.get("total_line"))
     over_odds = espn_client.parse_american_odds(row.get("over_odds"))
     under_odds = espn_client.parse_american_odds(row.get("under_odds"))
 
     if total_line is not None:
-        tot_probs = discrete_total_probs(lambda_total, total_line, phi=phi)
+        tot_probs = discrete_total_probs(lambda_total, total_line, platt_a=platt_a, platt_b=platt_b)
         over_prob = tot_probs["over_prob"]
         under_prob = tot_probs["under_prob"]
         push_prob = tot_probs["p_push"]
     else:
-        tot_probs = discrete_total_probs(lambda_total, 6.0, phi=phi)
+        tot_probs = discrete_total_probs(lambda_total, 6.0, platt_a=platt_a, platt_b=platt_b)
         over_prob = tot_probs["over_prob"]
         under_prob = tot_probs["under_prob"]
         push_prob = tot_probs["p_push"]
@@ -465,10 +471,7 @@ def project_slate(
     feat_df: pd.DataFrame,
     target_date_et: str,
 ) -> Tuple[pd.DataFrame, Dict[str, Dict[str, Any]]]:
-    """
-    Generate calibrated Poisson projections, +EV signals, and Lean indicators
-    for all games on target_date_et.
-    """
+    """Generate calibrated Poisson projections, +EV signals, and Lean indicators."""
     slate = feat_df[feat_df["game_date_et"].astype(str) == str(target_date_et)].copy()
     if slate.empty:
         return pd.DataFrame(), {}
@@ -512,7 +515,6 @@ def project_slate(
             a_inj.get("b2b_goalie_adj", 0.0)
         )
 
-        # Apply Ridge spread-slope recalibration before empirical injury adjustments
         rh_base = float(raw_lam_h[idx])
         ra_base = float(raw_lam_a[idx])
         lam_sum = rh_base + ra_base
@@ -534,8 +536,6 @@ def project_slate(
                 config.MAX_EXPECTED_GOALS,
             )
         )
-        # Halve skater offensive loss on totals to reflect replacement defensive vulnerability
-        # while retaining full goalie/defense impact & empirical mean calibration
         lam_t = float(
             np.clip(
                 float(raw_lam_t[idx])
@@ -554,7 +554,8 @@ def project_slate(
             lam_t,
             cal["tau_tie_pull"],
             cal["eps_empty_net"],
-            cal["tot_dispersion_phi"],
+            cal["tot_platt_a"],
+            cal["tot_platt_b"],
         )
 
         proj_rows.append(
