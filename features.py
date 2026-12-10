@@ -25,7 +25,8 @@ PRIOR_PIM = 8.00
 SEASON_SHRINK_GAMES = 4.0
 SPECIAL_TEAMS_PRIOR_OPPS = 14.0
 PRIOR_SEASON_CARRY_WEIGHT = 0.25
-GOALIE_SV_PRIOR_SHOTS = 1800.0
+GOALIE_SV_PRIOR_SHOTS = 1200.0
+GOALIE_EWMA_HALFLIFE_STARTS = 25.0
 
 SIDE_FEATURE_COLS = [
     "att_sos_xgf_side",
@@ -92,8 +93,9 @@ def _load_moneypuck_games() -> pd.DataFrame:
 
 def _load_causal_starter_goalie_sv() -> pd.DataFrame:
     """
-    Build strictly causal .shift(1) starting goalie SV% (with K=1,800 pseudo-shots)
-    for every historical (game_id, team) across 2023-2026 from data/goalie_gamelogs.csv.
+    Build stationary strictly causal .shift(1) starting goalie SV% using
+    exponentially weighted trailing starts (halflife=25 starts, K=1,200 shots)
+    so feature variance stays consistent across 2023-2026.
     """
     path = config.GOALIE_LOGS_CSV if config.GOALIE_LOGS_CSV.exists() else config.PLAYER_LOGS_CSV
     if not path.exists():
@@ -116,17 +118,19 @@ def _load_causal_starter_goalie_sv() -> pd.DataFrame:
     df["goalie_saves"] = pd.to_numeric(df["goalie_saves"], errors="coerce").fillna(0.0)
     df["game_date_et"] = df["game_date_et"].astype(str)
 
-    # Sort chronologically per goalie across all teams (follows traded goalies cleanly!)
     df = df.sort_values(["athlete_id", "game_date_et", "game_id"]).reset_index(drop=True)
     g_grp = df.groupby("athlete_id", sort=False)
-    cum_saves = g_grp["goalie_saves"].transform(lambda s: s.shift(1).fillna(0.0).cumsum())
-    cum_sa = g_grp["goalie_sa"].transform(lambda s: s.shift(1).fillna(0.0).cumsum())
+    ewm_saves = g_grp["goalie_saves"].transform(
+        lambda s: s.shift(1).ewm(halflife=GOALIE_EWMA_HALFLIFE_STARTS, min_periods=1).sum()
+    ).fillna(0.0)
+    ewm_sa = g_grp["goalie_sa"].transform(
+        lambda s: s.shift(1).ewm(halflife=GOALIE_EWMA_HALFLIFE_STARTS, min_periods=1).sum()
+    ).fillna(0.0)
     df["starter_sv_pre"] = (
-        (GOALIE_SV_PRIOR_SHOTS * PRIOR_SV_PCT + cum_saves)
-        / (GOALIE_SV_PRIOR_SHOTS + cum_sa)
-    ).clip(0.875, 0.928)
+        (GOALIE_SV_PRIOR_SHOTS * PRIOR_SV_PCT + ewm_saves)
+        / (GOALIE_SV_PRIOR_SHOTS + ewm_sa)
+    ).clip(0.880, 0.922)
 
-    # Pick actual starting goalie per (game_id, team) by max TOI
     starters = (
         df.sort_values(["game_id", "team", "toi_min"], ascending=[True, True, False])
         .drop_duplicates(subset=["game_id", "team"], keep="first")
@@ -205,7 +209,6 @@ def _build_team_gamelogs(
 
     logs = pd.concat([home_rows, away_rows], ignore_index=True)
 
-    # Merge causal starting goalie SV% (strictly .shift(1) prior to game)
     g_sv = _load_causal_starter_goalie_sv()
     if not g_sv.empty:
         logs = logs.merge(g_sv, on=["game_id", "team"], how="left")
