@@ -237,7 +237,6 @@ def _evaluate_matchup_markets(
     )
     away_win_prob = 1.0 - home_win_prob
 
-    # 1. Moneyline +EV & Lean Evaluation
     home_ml = espn_client.parse_american_odds(row.get("home_ml"))
     away_ml = espn_client.parse_american_odds(row.get("away_ml"))
     home_ml_imp = american_to_implied_prob(home_ml)
@@ -283,7 +282,6 @@ def _evaluate_matchup_markets(
         else:
             ml_lean, ml_lean_ev = "", None
 
-    # 2. Puck Line (-1.5 / +1.5) Evaluation & Lean
     home_spread = espn_client.safe_float(row.get("home_spread"))
     away_spread = espn_client.safe_float(row.get("away_spread"))
     if home_spread is not None and away_spread is None:
@@ -351,7 +349,6 @@ def _evaluate_matchup_markets(
         else:
             pl_lean, pl_lean_ev = "", None
 
-    # 3. Platt-Calibrated Discrete Totals (5.5 / 6.0 / 6.5) Evaluation & Lean
     total_line = espn_client.safe_float(row.get("total_line"))
     over_odds = espn_client.parse_american_odds(row.get("over_odds"))
     under_odds = espn_client.parse_american_odds(row.get("under_odds"))
@@ -472,9 +469,9 @@ def project_slate(
     use_dailyfaceoff: bool = True,
 ) -> Tuple[pd.DataFrame, Dict[str, Dict[str, Any]]]:
     """
-    Generate goalie-aware projections by feeding live starting goalie SV% directly
-    into the trained def_goalie_sv_pct / tot_goalie_sv_combined features (zero double-counting),
-    then applying empirical skater injury impacts via the calibrated Poisson delta.
+    Generate calibrated projections on modern 18 MoneyPuck xG + ESPN features,
+    applying stationary multi-season MoneyPuck goalie GSAx/60 (goalies.py) and
+    empirical skater injury impacts (injuries.py) via the calibrated Poisson delta.
     """
     slate = feat_df[feat_df["game_date_et"].astype(str) == str(target_date_et)].copy()
     if slate.empty:
@@ -487,29 +484,9 @@ def project_slate(
     unified_goal_pipe, _, model_total, model_ml = model.load_models()
     cal = load_calibration_params()
 
-    b2b_teams: Dict[str, bool] = {}
-    for _, r in slate.iterrows():
-        b2b_teams[str(r["home_team"])] = bool(float(r.get("home_is_b2b", 0.0)) >= 0.5)
-        b2b_teams[str(r["away_team"])] = bool(float(r.get("away_is_b2b", 0.0)) >= 0.5)
-
-    inj_report = injuries.compute_team_injury_report(target_date_et, b2b_teams=b2b_teams)
-    goalie_map = goalies.resolve_slate_goalies(
-        slate, target_date_et, inj_report, use_dailyfaceoff=use_dailyfaceoff
-    )
-
-    X_home = features.get_side_feature_matrix(slate, "home")
-    X_away = features.get_side_feature_matrix(slate, "away")
-    X_tot = features.get_total_feature_matrix(slate)
-
-    # Inject live resolved starting goalie SV% directly into trained feature columns
-    for idx, row in slate.iterrows():
-        home = str(row["home_team"])
-        away = str(row["away_team"])
-        h_sv = float((goalie_map.get(home) or {}).get("goalie_sv_pct", 0.902))
-        a_sv = float((goalie_map.get(away) or {}).get("goalie_sv_pct", 0.902))
-        X_home.loc[idx, "def_goalie_sv_pct"] = a_sv
-        X_away.loc[idx, "def_goalie_sv_pct"] = h_sv
-        X_tot.loc[idx, "tot_goalie_sv_combined"] = h_sv + a_sv
+    X_home = features.get_side_feature_matrix(slate, "home")[model.SIDE_TRAIN_COLS].copy()
+    X_away = features.get_side_feature_matrix(slate, "away")[model.SIDE_TRAIN_COLS].copy()
+    X_tot = features.get_total_feature_matrix(slate)[model.TOTAL_TRAIN_COLS].copy()
 
     Xh_u = X_home.copy()
     Xh_u["is_home"] = 1.0
@@ -521,6 +498,16 @@ def project_slate(
     raw_lam_a = unified_goal_pipe.predict(Xa_u)
     raw_lam_t = model_total.predict(X_tot)
     p_logit_ml = model_ml.predict_proba(X_diff)[:, 1]
+
+    b2b_teams: Dict[str, bool] = {}
+    for _, r in slate.iterrows():
+        b2b_teams[str(r["home_team"])] = bool(float(r.get("home_is_b2b", 0.0)) >= 0.5)
+        b2b_teams[str(r["away_team"])] = bool(float(r.get("away_is_b2b", 0.0)) >= 0.5)
+
+    inj_report = injuries.compute_team_injury_report(target_date_et, b2b_teams=b2b_teams)
+    goalie_map = goalies.resolve_slate_goalies(
+        slate, target_date_et, inj_report, use_dailyfaceoff=use_dailyfaceoff
+    )
 
     w_log = cal["w_logit_ml"]
     t_a = cal["temp_a"]
@@ -541,6 +528,9 @@ def project_slate(
         a_off_loss = float(a_inj.get("off_loss", 0.0))
         a_def_loss = float(a_inj.get("def_loss", 0.0))
 
+        h_goalie_adj = float(h_g.get("goalie_ga_adj", 0.0))
+        a_goalie_adj = float(a_g.get("goalie_ga_adj", 0.0))
+
         rh_base = float(raw_lam_h[idx])
         ra_base = float(raw_lam_a[idx])
         lam_sum = rh_base + ra_base
@@ -550,14 +540,14 @@ def project_slate(
 
         lam_h = float(
             np.clip(
-                cal_h_base - h_off_loss + a_def_loss,
+                cal_h_base - h_off_loss + a_def_loss + a_goalie_adj,
                 config.MIN_EXPECTED_GOALS,
                 config.MAX_EXPECTED_GOALS,
             )
         )
         lam_a = float(
             np.clip(
-                cal_a_base - a_off_loss + h_def_loss,
+                cal_a_base - a_off_loss + h_def_loss + h_goalie_adj,
                 config.MIN_EXPECTED_GOALS,
                 config.MAX_EXPECTED_GOALS,
             )
@@ -567,13 +557,13 @@ def project_slate(
                 float(raw_lam_t[idx])
                 + cal["tot_mean_shift"]
                 - 0.50 * (h_off_loss + a_off_loss)
-                + (h_def_loss + a_def_loss),
+                + (h_def_loss + a_def_loss)
+                + (h_goalie_adj + a_goalie_adj),
                 3.50,
                 9.50,
             )
         )
 
-        # Blend Logistic + Poisson Base, apply Temperature Recalibration, then add skater-injury Poisson delta
         base_grid = build_poisson_grid(
             cal_h_base, cal_a_base, tau_tie=cal["tau_tie_pull"], eps_en=cal["eps_empty_net"]
         )
@@ -582,8 +572,8 @@ def project_slate(
         )
         raw_blend = float(np.clip(w_log * float(p_logit_ml[idx]) + (1.0 - w_log) * base_grid["home_win_prob"], 0.01, 0.99))
         temp_cal_prob = float(np.clip(expit(t_a + t_b * logit(raw_blend)), 0.02, 0.98))
-        inj_delta = adj_grid["home_win_prob"] - base_grid["home_win_prob"]
-        blended_home_ml = float(np.clip(temp_cal_prob + inj_delta, 0.02, 0.98))
+        live_delta = adj_grid["home_win_prob"] - base_grid["home_win_prob"]
+        blended_home_ml = float(np.clip(temp_cal_prob + live_delta, 0.02, 0.98))
 
         mkt = _evaluate_matchup_markets(
             row,
@@ -616,13 +606,13 @@ def project_slate(
                 "away_goalie_icon": str(a_g.get("status_icon") or "🔄"),
                 "away_goalie_sv": float(a_g.get("goalie_sv_pct", 0.902)),
                 "away_goalie_gsax": float(a_g.get("goalie_gsax_60", 0.0)),
-                "away_goalie_adj": float(a_g.get("goalie_ga_adj", 0.0)),
+                "away_goalie_adj": a_goalie_adj,
                 "home_goalie": str(h_g.get("goalie_short") or "TBD"),
                 "home_goalie_status": str(h_g.get("goalie_status") or "Projected"),
                 "home_goalie_icon": str(h_g.get("status_icon") or "🔄"),
                 "home_goalie_sv": float(h_g.get("goalie_sv_pct", 0.902)),
                 "home_goalie_gsax": float(h_g.get("goalie_gsax_60", 0.0)),
-                "home_goalie_adj": float(h_g.get("goalie_ga_adj", 0.0)),
+                "home_goalie_adj": h_goalie_adj,
                 "raw_lambda_home": round(rh_base, 3),
                 "raw_lambda_away": round(ra_base, 3),
                 "raw_lambda_total": round(float(raw_lam_t[idx]), 3),
