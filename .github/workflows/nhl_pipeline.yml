@@ -1,0 +1,56 @@
+name: NHL Quant Pipeline
+
+on:
+  push:
+    branches:
+      - main
+      - master
+  workflow_dispatch:
+  schedule:
+    - cron: '0 14 * * *'   # 8:00 AM CT (CST) morning slate & audit
+    - cron: '0 23 * * *'   # 5:00 PM CT (CST) pre-puck-drop closing run
+
+permissions:
+  contents: write
+
+concurrency:
+  group: nhl-quant-pipeline-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  run-pipeline:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          cache: 'pip'
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+
+      - name: Run NHL Quant Pipeline
+        run: python main.py
+
+      - name: Commit updated data, models, reports, and README
+        run: |
+          git config --local user.email "github-actions[bot]@users.noreply.github.com"
+          git config --local user.name "github-actions[bot]"
+          mkdir -p data models reports
+          git add data/ models/ reports/ README.md
+          if git diff --staged --quiet; then
+            echo "No changes to commit."
+          else
+            git commit -m "chore(pipeline): update NHL projections & logs [skip ci]"
+            git pull --rebase origin "${{ github.ref_name }}" || true
+            git push
+          fi
