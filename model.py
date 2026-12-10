@@ -361,7 +361,7 @@ def _fit_poisson_grid_calibration_and_audit(
 
     prod_cal = _fit_calibration_params(rh, ra, rt, y_win, y_ot, h_sc, a_sc)
     prod_cal.update(audit["calibration_check"])
-    prod_cal["cal_version"] = 5
+    prod_cal["cal_version"] = 6
     return {
         "calibration": prod_cal,
         "validation": audit["validation"],
@@ -369,7 +369,7 @@ def _fit_poisson_grid_calibration_and_audit(
 
 
 def train_models(feat_df: pd.DataFrame) -> Dict[str, Any]:
-    """Train model_home.pkl, model_away.pkl, model_total.pkl with MoneyPuck xG + ESPN features."""
+    """Train model_home.pkl, model_away.pkl, model_total.pkl across 2023-2026 real NHL games."""
     config.ensure_directories()
 
     train = feat_df[feat_df["game_state"] == "post"].copy()
@@ -377,7 +377,7 @@ def train_models(feat_df: pd.DataFrame) -> Dict[str, Any]:
         subset=["target_home_reg", "target_away_reg", "target_official_total"]
     ).copy()
 
-    min_season = int(train["season"].min()) if not train.empty else 2025
+    min_season = int(train["season"].min()) if not train.empty else 2024
     warmup_mask = ~(
         (train["season"] == min_season)
         & ((train["home_szn_gp"] < 5) | (train["away_szn_gp"] < 5))
@@ -402,7 +402,7 @@ def train_models(feat_df: pd.DataFrame) -> Dict[str, Any]:
     X_tot = features.get_total_feature_matrix(train)
     y_tot = train["target_official_total"].astype(float)
 
-    print(f"[model] Training & validating MoneyPuck xG + ESPN models on {len(train)} real NHL games...")
+    print(f"[model] Training & validating HL=35 MoneyPuck xG + ESPN models on {len(train)} real NHL games...")
 
     oof_home, home_cv = _walk_forward_predict(X_home, y_home)
     oof_away, away_cv = _walk_forward_predict(X_away, y_away)
