@@ -8,7 +8,6 @@ import pandas as pd
 
 import config
 import espn_client
-import project
 
 FORWARD_LOG_COLUMNS = [
     "game_id",
@@ -88,7 +87,10 @@ def _load_forward_log() -> pd.DataFrame:
         for col in FORWARD_LOG_COLUMNS:
             if col not in df.columns:
                 df[col] = pd.NA
-        return df[FORWARD_LOG_COLUMNS].copy()
+        df = df[FORWARD_LOG_COLUMNS].copy()
+        # Strictly purge any legacy rows that were NOT logged pre-game
+        df = df[df["logged_game_state"].astype(str).str.lower() == "pre"].copy()
+        return df
     except Exception:
         return pd.DataFrame(columns=FORWARD_LOG_COLUMNS)
 
@@ -139,7 +141,6 @@ def _grade_row(row: Dict[str, Any], game_row: Dict[str, Any]) -> Dict[str, Any]:
     row["away_reg_goals"] = espn_client.safe_int(game_row.get("away_reg_goals"))
     row["is_ot_so"] = espn_client.safe_int(game_row.get("is_ot_so")) or 0
 
-    # Backfill missing odds from games_df/sticky cache if a logged bet lacks price
     # 1. Moneyline Grading
     ml_pick = str(row.get("ml_pick") or "PASS")
     if ml_pick != "PASS":
@@ -245,12 +246,13 @@ def update_forward_log(
     games_df: pd.DataFrame,
 ) -> pd.DataFrame:
     """
-    Upsert today's projections into data/forward_log.csv and grade completed games.
-    Pre-Tip Overwrite Rule:
-      - Unstarted games (game_state == 'pre') overwrite morning rows at the 5:00 PM CT run
-        so closing lines and updated B2B goalie news are captured cleanly.
-      - Once puck has dropped (game_state in ['in', 'post']), prior pre-game picks/lines
-        are locked and never overwritten by post-tip runs.
+    Upsert today's pre-game projections into data/forward_log.csv and grade completed games.
+    Strict Pre-Tip Rules:
+      - NEVER insert a brand-new game if live_state != 'pre' (prevents retroactive logging).
+      - Unstarted games (live_state == 'pre') overwrite morning rows at the 5:00 PM CT run
+        so closing lines & B2B goalie news are captured accurately.
+      - Once puck has dropped (live_state in ['in', 'post']), prior pre-game lines & picks
+        remain locked and are only graded upon completion.
     """
     config.ensure_directories()
     existing = _load_forward_log()
@@ -262,14 +264,13 @@ def update_forward_log(
             gid = str(r["game_id"])
             log_map[gid] = r.to_dict()
 
-    # Upsert today's slate projections
     if proj_df is not None and not proj_df.empty:
         for _, p in proj_df.iterrows():
             gid = str(p["game_id"])
             live_state = str(p.get("game_state") or "pre").lower()
 
-            # Preserve locked pre-tip lines if game has already started ('in' or 'post')
-            if gid in log_map and live_state != "pre":
+            # Only log or overwrite games that have NOT dropped the puck yet
+            if live_state != "pre":
                 continue
 
             rec: Dict[str, Any] = {col: pd.NA for col in FORWARD_LOG_COLUMNS}
@@ -277,11 +278,10 @@ def update_forward_log(
                 if col in p.index:
                     rec[col] = p[col]
             rec["logged_utc"] = now_utc
-            rec["logged_game_state"] = live_state
-            rec["final_state"] = live_state
+            rec["logged_game_state"] = "pre"
+            rec["final_state"] = "pre"
             log_map[gid] = rec
 
-    # Grade all logged games against latest games_df
     games_index: Dict[str, Dict[str, Any]] = {}
     if games_df is not None and not games_df.empty:
         for _, g in games_df.iterrows():
@@ -339,18 +339,56 @@ def _summarize_market(
     }
 
 
+def compute_daily_pnl_series(log_df: pd.DataFrame) -> List[Dict[str, Any]]:
+    """Return chronological daily & cumulative Unit P&L series for graded pre-tip slates."""
+    if log_df is None or log_df.empty:
+        return []
+    graded = log_df[
+        (log_df["logged_game_state"].astype(str).str.lower() == "pre")
+        & (log_df["final_state"] == "post")
+    ].copy()
+    if graded.empty:
+        return []
+
+    graded["row_pnl"] = (
+        pd.to_numeric(graded["ml_pnl"], errors="coerce").fillna(0.0)
+        + pd.to_numeric(graded["pl_pnl"], errors="coerce").fillna(0.0)
+        + pd.to_numeric(graded["total_pnl"], errors="coerce").fillna(0.0)
+    )
+    by_day = (
+        graded.groupby("game_date_et", as_index=False)["row_pnl"]
+        .sum()
+        .sort_values("game_date_et")
+    )
+    cum = 0.0
+    series: List[Dict[str, Any]] = []
+    for _, r in by_day.iterrows():
+        d_pnl = float(r["row_pnl"])
+        cum += d_pnl
+        series.append(
+            {
+                "date_et": str(r["game_date_et"]),
+                "daily_pnl": round(d_pnl, 2),
+                "cum_pnl": round(cum, 2),
+            }
+        )
+    return series
+
+
 def compute_performance_summary(log_df: pd.DataFrame) -> Dict[str, Any]:
     """Compute live graded performance, Sweet Spot tier stats, and Goal Error MAE."""
     if log_df is None or log_df.empty:
         graded = pd.DataFrame(columns=FORWARD_LOG_COLUMNS)
     else:
-        graded = log_df[log_df["final_state"] == "post"].copy()
+        graded = log_df[
+            (log_df["logged_game_state"].astype(str).str.lower() == "pre")
+            & (log_df["final_state"] == "post")
+        ].copy()
 
     ml = _summarize_market(graded, "ml_result", "ml_risk", "ml_pnl")
     pl = _summarize_market(graded, "pl_result", "pl_risk", "pl_pnl")
     tot = _summarize_market(graded, "total_result", "total_risk", "total_pnl")
 
-    # Sweet Spot Tier (EV >= +6.0% across ML, PL, and Total)
     sw_w = sw_l = sw_p = 0
     sw_pnl = sw_risk = 0.0
     for res_c, risk_c, pnl_c, sw_c in [
@@ -399,7 +437,6 @@ def compute_performance_summary(log_df: pd.DataFrame) -> Dict[str, Any]:
         "roi": round((100.0 * all_pnl / all_risk) if all_risk > 0 else 0.0, 1),
     }
 
-    # Live Goal Error MAE
     side_mae = None
     total_mae = None
     if not graded.empty:
@@ -422,7 +459,10 @@ def compute_performance_summary(log_df: pd.DataFrame) -> Dict[str, Any]:
         a_s = pd.to_numeric(graded["away_score"], errors="coerce")
         valid_tot = lam_t.notna() & h_s.notna() & a_s.notna()
         if valid_tot.any():
-            total_mae = round(float(np.abs(lam_t[valid_tot] - (h_s[valid_tot] + a_s[valid_tot])).mean()), 3)
+            total_mae = round(
+                float(np.abs(lam_t[valid_tot] - (h_s[valid_tot] + a_s[valid_tot])).mean()),
+                3,
+            )
 
     return {
         "n_graded_games": int(len(graded)),
