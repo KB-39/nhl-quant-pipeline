@@ -20,6 +20,7 @@ def _needs_training(games_df, force_retrain: bool = False) -> bool:
         config.MODEL_HOME_PKL.exists()
         and config.MODEL_AWAY_PKL.exists()
         and config.MODEL_TOTAL_PKL.exists()
+        and model.MODEL_ML_PKL.exists()
         and config.MODEL_META_JSON.exists()
     ):
         return True
@@ -27,8 +28,7 @@ def _needs_training(games_df, force_retrain: bool = False) -> bool:
         with open(config.MODEL_META_JSON, "r", encoding="utf-8") as f:
             meta = json.load(f)
         cal = meta.get("calibration") or {}
-        home_feats = set((meta.get("home_model") or {}).get("features") or [])
-        if cal.get("cal_version") != 7 or "att_win_rate_side" in home_feats:
+        if cal.get("cal_version") != 8 or "w_logit_ml" not in cal:
             return True
         prev_max_date = str(meta.get("date_max") or "")
         post_df = games_df[games_df["game_state"] == "post"]
@@ -62,13 +62,13 @@ def run_pipeline(
     if feat_df.empty:
         raise RuntimeError("Feature table is empty — check ESPN ingestion data.")
 
-    # 4. Train or refresh StandardScaler + RidgeCV models & calibration audit
+    # 4. Train or refresh Unified Symmetric RidgeCV + LogisticRegressionCV ML models
     if _needs_training(games_df, force_retrain=force_retrain):
         model.train_models(feat_df)
     else:
         print("[main] Models up-to-date; loading persisted artifacts.")
 
-    # 5. Run live Poisson Score Grid projections with live starting goalies & injuries
+    # 5. Run live Poisson Score Grid + Logistic ML projections with live starting goalies & injuries
     proj_df, inj_report = project.project_slate(feat_df, slate_date_et, use_dailyfaceoff=True)
     tomorrow_df, tomorrow_inj = project.project_slate(feat_df, tomorrow_et, use_dailyfaceoff=False)
     print(
