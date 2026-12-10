@@ -18,9 +18,9 @@ PRIOR_PK_PCT = 0.790
 PRIOR_PPO = 3.00
 PRIOR_PIM = 8.00
 
-SEASON_SHRINK_GAMES = 8.0
-SPECIAL_TEAMS_PRIOR_OPPS = 18.0
-PRIOR_SEASON_CARRY_WEIGHT = 0.35
+SEASON_SHRINK_GAMES = 4.0
+SPECIAL_TEAMS_PRIOR_OPPS = 14.0
+PRIOR_SEASON_CARRY_WEIGHT = 0.25
 
 SIDE_FEATURE_COLS = [
     "att_sos_gf_side",
@@ -152,12 +152,10 @@ def _compute_pass1_team_stats(logs: pd.DataFrame) -> pd.DataFrame:
     df = logs.copy()
     df["dt"] = pd.to_datetime(df["game_date_et"])
 
-    # Per-game rate inputs
     df["game_shot_share"] = df["sog_f"] / (df["sog_f"] + df["sog_a"]).clip(lower=1.0)
     df["game_sh_pct"] = (df["gf"] / df["sog_f"].clip(lower=1.0)).clip(0.0, 0.35)
     df["game_sv_pct"] = (1.0 - df["ga"] / df["sog_a"].clip(lower=1.0)).clip(0.65, 1.0)
 
-    # Carryover end-of-season rates from previous season (strictly prior season)
     season_end_stats: Dict[Tuple[str, int], Dict[str, float]] = {}
     for (team, szn), grp in df.groupby(["team", "season"], sort=True):
         n = len(grp)
@@ -182,14 +180,12 @@ def _compute_pass1_team_stats(logs: pd.DataFrame) -> pd.DataFrame:
             ),
         }
 
-    # Build decayed priors per (team, season)
     def get_prior(team: str, season: int, key: str, league_default: float) -> float:
         prev = season_end_stats.get((team, season - 1))
         if prev is None:
             return league_default
         return PRIOR_SEASON_CARRY_WEIGHT * prev[key] + (1.0 - PRIOR_SEASON_CARRY_WEIGHT) * league_default
 
-    # Season-to-date causal shifted sums within (team, season)
     ts_grp = df.groupby(["team", "season"], sort=False)
     df["szn_gp"] = ts_grp.cumcount()
 
@@ -205,14 +201,11 @@ def _compute_pass1_team_stats(logs: pd.DataFrame) -> pd.DataFrame:
         prior_series = df.apply(
             lambda r: get_prior(str(r["team"]), int(r["season"]), key, default_val), axis=1
         )
-        shifted_cumsum = ts_grp[col].cumsum().shift(1).fillna(0.0)
-        # Reset at season boundary by subtracting previous group end via groupby shift
         szn_cumsum = ts_grp[col].transform(lambda s: s.shift(1).fillna(0.0).cumsum())
         df[f"{col}_szn"] = (SEASON_SHRINK_GAMES * prior_series + szn_cumsum) / (
             SEASON_SHRINK_GAMES + df["szn_gp"]
         )
 
-    # Ratio special teams & PDO season-to-date (strictly shifted sums)
     szn_ppg_sum = ts_grp["ppg"].transform(lambda s: s.shift(1).fillna(0.0).cumsum())
     szn_ppo_f_sum = ts_grp["ppo_f"].transform(lambda s: s.shift(1).fillna(0.0).cumsum())
     prior_pp = df.apply(
@@ -236,10 +229,8 @@ def _compute_pass1_team_stats(logs: pd.DataFrame) -> pd.DataFrame:
     df["sh_pct_szn"] = (df["gf_szn"] / df["sog_f_szn"].clip(lower=1.0)).clip(0.04, 0.20)
     df["sv_pct_szn"] = (1.0 - df["ga_szn"] / df["sog_a_szn"].clip(lower=1.0)).clip(0.82, 0.96)
 
-    # Cross-season trailing 10G & 5G rolling stats per team (strictly .shift(1))
     t_grp = df.groupby("team", sort=False)
 
-    # Schedule rest & compression
     prev_dt = t_grp["dt"].shift(1)
     df["days_rest"] = (df["dt"] - prev_dt).dt.days.fillna(3).clip(lower=1, upper=6).astype(float)
     df["is_b2b"] = (df["days_rest"] == 1.0).astype(float)
@@ -261,14 +252,12 @@ def _compute_pass1_team_stats(logs: pd.DataFrame) -> pd.DataFrame:
             rolled = t_grp[col].transform(
                 lambda s: s.shift(1).rolling(window=win, min_periods=1).mean()
             )
-            # Blend smoothly toward season baseline when fewer than win games exist
             cnt = t_grp[col].transform(
                 lambda s: s.shift(1).rolling(window=win, min_periods=1).count()
             ).fillna(0.0)
             w = (cnt / float(win)).clip(0.0, 1.0)
             df[f"{col}_{win}g"] = w * rolled.fillna(df[szn_fallback]) + (1.0 - w) * df[szn_fallback]
 
-        # True ratio shooting%, save%, shot share, PP%, PK% over trailing window
         gf_sum = t_grp["gf"].transform(lambda s: s.shift(1).rolling(win, min_periods=1).sum()).fillna(0.0)
         ga_sum = t_grp["ga"].transform(lambda s: s.shift(1).rolling(win, min_periods=1).sum()).fillna(0.0)
         sogf_sum = t_grp["sog_f"].transform(lambda s: s.shift(1).rolling(win, min_periods=1).sum()).fillna(0.0)
@@ -278,7 +267,6 @@ def _compute_pass1_team_stats(logs: pd.DataFrame) -> pd.DataFrame:
         oppg_sum = t_grp["opp_ppg"].transform(lambda s: s.shift(1).rolling(win, min_periods=1).sum()).fillna(0.0)
         ppoa_sum = t_grp["ppo_a"].transform(lambda s: s.shift(1).rolling(win, min_periods=1).sum()).fillna(0.0)
 
-        # Empirical Bayes shrunk ratios over rolling window
         pseudo_sog = 90.0 if win == 5 else 150.0
         df[f"sh_pct_{win}g"] = (pseudo_sog * df["sh_pct_szn"] + gf_sum) / (pseudo_sog + sogf_sum)
         df[f"sv_pct_{win}g"] = 1.0 - (
@@ -292,9 +280,14 @@ def _compute_pass1_team_stats(logs: pd.DataFrame) -> pd.DataFrame:
             (pseudo_ppo * (1.0 - df["pk_pct_szn"]) + oppg_sum) / (pseudo_ppo + ppoa_sum)
         )
 
-    # Composite raw Side (60% Season + 40% 10G) and Totals (50% 10G + 50% 5G) blends
+    # Sides: 50% Season Baseline + 30% 10G + 20% 5G recent form
+    # Totals: Pure recent 50% 10G + 50% 5G form
     for metric in ("gf", "ga", "sog_f", "sog_a", "shot_share", "pp_pct", "pk_pct", "ppo_f", "ppo_a", "pim"):
-        df[f"{metric}_side_raw"] = 0.60 * df[f"{metric}_szn"] + 0.40 * df[f"{metric}_10g"]
+        df[f"{metric}_side_raw"] = (
+            0.50 * df[f"{metric}_szn"]
+            + 0.30 * df[f"{metric}_10g"]
+            + 0.20 * df[f"{metric}_5g"]
+        )
         df[f"{metric}_tot_raw"] = 0.50 * df[f"{metric}_10g"] + 0.50 * df[f"{metric}_5g"]
 
     df["sh_pct_tot_raw"] = 0.50 * df["sh_pct_10g"] + 0.50 * df["sh_pct_5g"]
@@ -306,13 +299,10 @@ def _compute_pass1_team_stats(logs: pd.DataFrame) -> pd.DataFrame:
 def _compute_pass2_sos(pass1_df: pd.DataFrame) -> pd.DataFrame:
     """
     Pass 2 (Two-Pass Pre-Game Strength-of-Schedule Adjustments):
-    Using strictly Pass 1 pre-game opponent metrics at the time each historical game
-    was played, adjust every game's GF, GA, SOG_F, SOG_A by opponent difficulty,
-    then compute strictly .shift(1) SOS Season, 10G, and 5G composites.
+    Strictly .shift(1) causal opponent adjustments on Goals and Shots.
     """
     df = pass1_df.copy()
 
-    # Map each (game_id, team) pre-game Pass 1 offensive/defensive rates for opponent lookup
     opp_lookup = df[
         ["game_id", "team", "gf_side_raw", "ga_side_raw", "sog_f_side_raw", "sog_a_side_raw"]
     ].rename(
@@ -331,9 +321,7 @@ def _compute_pass2_sos(pass1_df: pd.DataFrame) -> pd.DataFrame:
     df["opp_pre_sog_f"] = df["opp_pre_sog_f"].fillna(PRIOR_SOG)
     df["opp_pre_sog_a"] = df["opp_pre_sog_a"].fillna(PRIOR_SOG)
 
-    # Causal league-to-date baseline strictly prior to each date
     df = df.sort_values(by=["game_date_et", "commence_time_utc", "game_id", "team"]).reset_index(drop=True)
-    # Daily cumulative mean lagged by 1 day so all games on same date share identical causal league baseline
     daily_means = (
         df.groupby("game_date_et", as_index=False)
         .agg(
@@ -346,19 +334,16 @@ def _compute_pass2_sos(pass1_df: pd.DataFrame) -> pd.DataFrame:
     daily_means["cum_gf_sum"] = (daily_means["d_gf"] * daily_means["d_n"]).cumsum().shift(1).fillna(0.0)
     daily_means["cum_sog_sum"] = (daily_means["d_sog"] * daily_means["d_n"]).cumsum().shift(1).fillna(0.0)
     daily_means["cum_n"] = daily_means["d_n"].cumsum().shift(1).fillna(0.0)
-    # Shrink league baseline with 200 pseudo-games
     daily_means["lg_gf_pre"] = (200.0 * PRIOR_GF + daily_means["cum_gf_sum"]) / (200.0 + daily_means["cum_n"])
     daily_means["lg_sog_pre"] = (200.0 * PRIOR_SOG + daily_means["cum_sog_sum"]) / (200.0 + daily_means["cum_n"])
 
     df = df.merge(daily_means[["game_date_et", "lg_gf_pre", "lg_sog_pre"]], on="game_date_et", how="left")
 
-    # Opponent-adjusted per-game performance (clamped against extreme outlier spikes)
     df["sos_gf_game"] = (df["gf"] - (df["opp_pre_ga"] - df["lg_gf_pre"])).clip(0.0, 9.5)
     df["sos_ga_game"] = (df["ga"] - (df["opp_pre_gf"] - df["lg_gf_pre"])).clip(0.0, 9.5)
     df["sos_sog_f_game"] = (df["sog_f"] - (df["opp_pre_sog_a"] - df["lg_sog_pre"])).clip(10.0, 65.0)
     df["sos_sog_a_game"] = (df["sog_a"] - (df["opp_pre_sog_f"] - df["lg_sog_pre"])).clip(10.0, 65.0)
 
-    # Re-sort per team chronologically and apply strictly .shift(1) rolling & season aggregations
     df = df.sort_values(
         by=["team", "game_date_et", "commence_time_utc", "game_id"],
         ascending=[True, True, True, True],
@@ -375,7 +360,6 @@ def _compute_pass2_sos(pass1_df: pd.DataFrame) -> pd.DataFrame:
     ]:
         g_col = f"{col}_game"
         szn_cumsum = ts_grp[g_col].transform(lambda s: s.shift(1).fillna(0.0).cumsum())
-        # Anchor early-season SOS to Pass 1 prior-carried season baseline
         df[f"{col}_szn"] = (SEASON_SHRINK_GAMES * df[fallback_col] + szn_cumsum) / (
             SEASON_SHRINK_GAMES + df["szn_gp"]
         )
@@ -390,9 +374,11 @@ def _compute_pass2_sos(pass1_df: pd.DataFrame) -> pd.DataFrame:
             w = (cnt / float(win)).clip(0.0, 1.0)
             df[f"{col}_{win}g"] = w * rolled.fillna(df[f"{col}_szn"]) + (1.0 - w) * df[f"{col}_szn"]
 
-        # Sides: 60% Season Baseline + 40% Trailing 10G
-        df[f"{col}_side"] = 0.60 * df[f"{col}_szn"] + 0.40 * df[f"{col}_10g"]
-        # Dedicated Totals: Pure recent 50% 10G + 50% 5G
+        df[f"{col}_side"] = (
+            0.50 * df[f"{col}_szn"]
+            + 0.30 * df[f"{col}_10g"]
+            + 0.20 * df[f"{col}_5g"]
+        )
         df[f"{col}_tot"] = 0.50 * df[f"{col}_10g"] + 0.50 * df[f"{col}_5g"]
 
     return df
@@ -401,22 +387,15 @@ def _compute_pass2_sos(pass1_df: pd.DataFrame) -> pd.DataFrame:
 def _latest_team_snapshots(
     games_df: pd.DataFrame, pass2_df: pd.DataFrame
 ) -> Dict[str, Dict[str, Any]]:
-    """
-    Compute each team's live snapshot strictly AFTER all completed ('post') games,
-    used for upcoming 'pre' or 'in' games without NaN contamination.
-    """
+    """Compute each team's live snapshot strictly after all completed ('post') games."""
     post = games_df[games_df["game_state"] == "post"].copy()
     if post.empty or pass2_df.empty:
         return {}
 
-    # Compute post-game inclusive values by appending a dummy future game per team
-    # or computing direct tail aggregations on the chronological logs.
     logs = _build_team_gamelogs(games_df)
     if logs.empty:
         return {}
 
-    # Reuse Pass 1 + Pass 2 by appending one synthetic future anchor row per team
-    # (never scored/used for training; exclusively evaluates shifted stats including the latest post game).
     latest_date = str(logs["game_date_et"].max())
     anchor_dt = (pd.to_datetime(latest_date) + pd.Timedelta(days=1)).strftime("%Y-%m-%d")
     max_season = int(logs["season"].max())
@@ -449,17 +428,13 @@ def _latest_team_snapshots(
             }
         )
 
-    # Note: opponent lookup for anchor uses anchor's real pass1 opponent entry,
-    # while anchor row stats themselves are shifted OUT (only prior post games enter!).
     anchor_df = pd.DataFrame(anchors)
     combined_logs = pd.concat([logs, anchor_df], ignore_index=True)
-    # Remove duplicate opponent lookup ambiguity for anchor game_ids by giving each team distinct anchor opp
     p1 = _compute_pass1_team_stats(combined_logs)
     p2 = _compute_pass2_sos(p1)
 
     snap_rows = p2[p2["game_id"].astype(str).str.startswith("ANCHOR_")].copy()
 
-    # Track last 2 actual completed dates per team for exact rest / B2B calculation
     last_dates: Dict[str, List[pd.Timestamp]] = {}
     for team, grp in logs.groupby("team"):
         dts = pd.to_datetime(grp["game_date_et"]).sort_values().tolist()
@@ -481,14 +456,10 @@ def _schedule_context_for_upcoming(
     games_df: pd.DataFrame,
     recent_post_dates: List[pd.Timestamp],
 ) -> Tuple[float, float, float]:
-    """
-    Compute (days_rest, is_b2b, is_3_in_4) for an upcoming game, accounting for
-    both completed 'post' games and any earlier scheduled 'pre'/'in' games on prior dates.
-    """
+    """Compute (days_rest, is_b2b, is_3_in_4) for an upcoming game."""
     target_dt = pd.to_datetime(game_date_et)
     all_dates = list(recent_post_dates)
 
-    # Include any scheduled games for this team strictly before target game date
     sched = games_df[
         ((games_df["home_team"] == team) | (games_df["away_team"] == team))
         & (games_df["game_date_et"].astype(str) < str(game_date_et))
@@ -523,8 +494,6 @@ def _assemble_matchup_features(
     a_b2b: float,
     a_3in4: float,
 ) -> Dict[str, float]:
-    """Construct symmetrical Home-attacking, Away-attacking, and Totals feature dict."""
-    # Home attacking / Away defending (predicts home_reg_goals)
     home_feats = {
         "att_sos_gf_side": float(h["sos_gf_side"]),
         "att_sos_sog_f_side": float(h["sos_sog_f_side"]),
@@ -544,7 +513,6 @@ def _assemble_matchup_features(
         "compression_diff": float(h_3in4 - a_3in4),
     }
 
-    # Away attacking / Home defending (predicts away_reg_goals)
     away_feats = {
         "att_sos_gf_side": float(a["sos_gf_side"]),
         "att_sos_sog_f_side": float(a["sos_sog_f_side"]),
@@ -564,7 +532,6 @@ def _assemble_matchup_features(
         "compression_diff": float(a_3in4 - h_3in4),
     }
 
-    # Dedicated Totals (pure 50% 10G + 50% 5G form)
     home_pp_exp = (
         float(h["pp_pct_tot_raw"])
         * (1.0 - float(a["pk_pct_tot_raw"]))
@@ -611,7 +578,6 @@ def _assemble_matchup_features(
     for k, v in total_feats.items():
         out[k] = v
 
-    # Useful diagnostic context columns for downstream reports & injury/B2B checks
     out["home_sv_pct_10g"] = float(h["sv_pct_10g"])
     out["away_sv_pct_10g"] = float(a["sv_pct_10g"])
     out["home_shot_share_side"] = float(h["shot_share_side_raw"])
@@ -624,11 +590,7 @@ def _assemble_matchup_features(
 
 
 def build_feature_table(games_df: pd.DataFrame) -> pd.DataFrame:
-    """
-    Build the complete causal feature DataFrame aligned 1-to-1 with games_df:
-    - For 'post' games: strictly .shift(1) historical Pass 1 + Pass 2 SOS features.
-    - For 'pre'/'in' games: latest post-game causal snapshots + schedule rest/B2B.
-    """
+    """Build complete causal feature table aligned 1-to-1 with games_df."""
     if games_df.empty:
         return pd.DataFrame()
 
@@ -640,7 +602,6 @@ def build_feature_table(games_df: pd.DataFrame) -> pd.DataFrame:
     pass2 = _compute_pass2_sos(pass1)
     snapshots = _latest_team_snapshots(games_df, pass2)
 
-    # Index historical (game_id, team) rows for fast lookup
     hist_index: Dict[Tuple[str, str], Dict[str, Any]] = {}
     for _, r in pass2.iterrows():
         hist_index[(str(r["game_id"]), str(r["team"]))] = r.to_dict()
@@ -690,7 +651,6 @@ def build_feature_table(games_df: pd.DataFrame) -> pd.DataFrame:
     feat_df = pd.DataFrame(feature_rows)
     merged = games_df.merge(feat_df, on="game_id", how="inner")
 
-    # Add clean target columns for model training & auditing
     merged["target_home_reg"] = pd.to_numeric(merged["home_reg_goals"], errors="coerce")
     merged["target_away_reg"] = pd.to_numeric(merged["away_reg_goals"], errors="coerce")
     merged["target_official_total"] = (
