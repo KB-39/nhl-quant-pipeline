@@ -10,7 +10,7 @@ import pandas as pd
 from scipy.optimize import minimize
 from scipy.special import expit, logit
 from scipy.stats import poisson
-from sklearn.linear_model import LogisticRegressionCV, RidgeCV
+from sklearn.linear_model import LogisticRegression, Ridge
 from sklearn.metrics import brier_score_loss, log_loss, mean_absolute_error, mean_squared_error
 from sklearn.model_selection import TimeSeriesSplit
 from sklearn.pipeline import Pipeline
@@ -19,14 +19,15 @@ from sklearn.preprocessing import StandardScaler
 import config
 import features
 
-ALPHA_GRID = np.logspace(-1, 5, 61)
+ALPHA_GRID = np.logspace(0.0, 4.5, 25)
+C_GRID = np.logspace(-3.0, 0.5, 15)
 MODEL_ML_PKL = config.MODELS_DIR / "model_ml.pkl"
+TRAIN_DECAY_SCALE_GAMES = 2000.0  # Half-life ~ 1,386 games (~1 NHL season)
 
 
 def _interleave_home_away(
-    X_h: pd.DataFrame, y_h: pd.Series, X_a: pd.DataFrame, y_a: pd.Series
-) -> Tuple[pd.DataFrame, pd.Series]:
-    """Chronologically interleave (home, away) rows per game for leak-free TimeSeriesSplit."""
+    X_h: pd.DataFrame, y_h: pd.Series, X_a: pd.DataFrame, y_a: pd.Series, w_games: np.ndarray
+) -> Tuple[pd.DataFrame, pd.Series, np.ndarray]:
     xh = X_h.copy()
     xh["is_home"] = 1.0
     xh["_g_idx"] = np.arange(len(xh))
@@ -39,6 +40,7 @@ def _interleave_home_away(
 
     yh = pd.Series(y_h.to_numpy(dtype=float), index=xh.index)
     ya = pd.Series(y_a.to_numpy(dtype=float), index=xa.index)
+    w_comb = np.concatenate([w_games, w_games])
 
     comb_X = pd.concat([xh, xa], ignore_index=True)
     comb_y = pd.concat([yh, ya], ignore_index=True)
@@ -46,7 +48,72 @@ def _interleave_home_away(
 
     comb_X = comb_X.iloc[order].drop(columns=["_g_idx", "_side_ord"]).reset_index(drop=True)
     comb_y = comb_y.iloc[order].reset_index(drop=True)
-    return comb_X, comb_y
+    w_comb = w_comb[order]
+    return comb_X, comb_y, w_comb
+
+
+def _fit_weighted_ridge_ts(
+    X: pd.DataFrame, y: pd.Series, sample_weight: np.ndarray
+) -> Tuple[Pipeline, float]:
+    """Chronological TimeSeriesSplit weighted Ridge alpha selector."""
+    tscv = TimeSeriesSplit(n_splits=4)
+    best_alpha = float(ALPHA_GRID[len(ALPHA_GRID) // 2])
+    best_loss = float("inf")
+
+    y_arr = y.to_numpy(dtype=float)
+    for alpha in ALPHA_GRID:
+        fold_errs = []
+        fold_ws = []
+        for tr, va in tscv.split(X):
+            scaler = StandardScaler()
+            X_tr = scaler.fit_transform(X.iloc[tr])
+            X_va = scaler.transform(X.iloc[va])
+            reg = Ridge(alpha=float(alpha))
+            reg.fit(X_tr, y_arr[tr], sample_weight=sample_weight[tr])
+            pred = reg.predict(X_va)
+            mse_w = np.average((y_arr[va] - pred) ** 2, weights=sample_weight[va])
+            fold_errs.append(float(mse_w))
+            fold_ws.append(float(sample_weight[va].sum()))
+        avg_err = float(np.average(fold_errs, weights=fold_ws))
+        if avg_err < best_loss:
+            best_loss = avg_err
+            best_alpha = float(alpha)
+
+    pipe = Pipeline([("scaler", StandardScaler()), ("ridge", Ridge(alpha=best_alpha))])
+    pipe.fit(X, y_arr, ridge__sample_weight=sample_weight)
+    return pipe, best_alpha
+
+
+def _fit_weighted_logit_ts(
+    X: pd.DataFrame, y: pd.Series, sample_weight: np.ndarray
+) -> Tuple[Pipeline, float]:
+    """Chronological TimeSeriesSplit weighted LogisticRegression C selector."""
+    tscv = TimeSeriesSplit(n_splits=4)
+    best_c = 0.05
+    best_ll = float("inf")
+
+    y_arr = y.to_numpy(dtype=int)
+    for c_val in C_GRID:
+        fold_lls = []
+        fold_ws = []
+        for tr, va in tscv.split(X):
+            scaler = StandardScaler()
+            X_tr = scaler.fit_transform(X.iloc[tr])
+            X_va = scaler.transform(X.iloc[va])
+            clf = LogisticRegression(C=float(c_val), max_iter=500)
+            clf.fit(X_tr, y_arr[tr], sample_weight=sample_weight[tr])
+            prob = np.clip(clf.predict_proba(X_va)[:, 1], 0.005, 0.995)
+            ll_w = log_loss(y_arr[va], prob, sample_weight=sample_weight[va])
+            fold_lls.append(float(ll_w))
+            fold_ws.append(float(sample_weight[va].sum()))
+        avg_ll = float(np.average(fold_lls, weights=fold_ws))
+        if avg_ll < best_ll:
+            best_ll = avg_ll
+            best_c = float(c_val)
+
+    pipe = Pipeline([("scaler", StandardScaler()), ("logit", LogisticRegression(C=best_c, max_iter=500))])
+    pipe.fit(X, y_arr, logit__sample_weight=sample_weight)
+    return pipe, best_c
 
 
 def _walk_forward_unified_and_tot(
@@ -57,14 +124,9 @@ def _walk_forward_unified_and_tot(
     X_tot: pd.DataFrame,
     y_tot: pd.Series,
     y_win: pd.Series,
+    w_games: np.ndarray,
     n_splits: int = 5,
 ) -> Tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray, Dict[str, Any]]:
-    """
-    Chronological walk-forward CV over game indices:
-      - Unified symmetric team-goal RidgeCV (2*N rows with is_home flag)
-      - Direct Moneyline LogisticRegressionCV on (X_home - X_away) differentials
-      - Dedicated Totals RidgeCV
-    """
     n_games = len(X_home)
     X_diff = (X_home - X_away).astype(float)
 
@@ -75,17 +137,13 @@ def _walk_forward_unified_and_tot(
 
     tscv = TimeSeriesSplit(n_splits=n_splits)
     for tr_idx, te_idx in tscv.split(X_home):
-        # 1. Unified symmetric goal model
-        X_u_tr, y_u_tr = _interleave_home_away(
-            X_home.iloc[tr_idx], y_home.iloc[tr_idx], X_away.iloc[tr_idx], y_away.iloc[tr_idx]
+        w_tr = w_games[tr_idx]
+        w_tr = w_tr / np.mean(w_tr)
+
+        X_u_tr, y_u_tr, w_u_tr = _interleave_home_away(
+            X_home.iloc[tr_idx], y_home.iloc[tr_idx], X_away.iloc[tr_idx], y_away.iloc[tr_idx], w_tr
         )
-        goal_pipe = Pipeline(
-            [
-                ("scaler", StandardScaler()),
-                ("ridge", RidgeCV(alphas=ALPHA_GRID, cv=TimeSeriesSplit(n_splits=4))),
-            ]
-        )
-        goal_pipe.fit(X_u_tr, y_u_tr)
+        goal_pipe, _ = _fit_weighted_ridge_ts(X_u_tr, y_u_tr, w_u_tr)
 
         Xh_te = X_home.iloc[te_idx].copy()
         Xh_te["is_home"] = 1.0
@@ -94,32 +152,10 @@ def _walk_forward_unified_and_tot(
         oof_home[te_idx] = goal_pipe.predict(Xh_te)
         oof_away[te_idx] = goal_pipe.predict(Xa_te)
 
-        # 2. Direct Moneyline LogisticRegressionCV on feature differentials
-        ml_pipe = Pipeline(
-            [
-                ("scaler", StandardScaler()),
-                (
-                    "logit",
-                    LogisticRegressionCV(
-                        Cs=np.logspace(-3, 1, 15),
-                        cv=TimeSeriesSplit(n_splits=4),
-                        scoring="neg_log_loss",
-                        max_iter=1000,
-                    ),
-                ),
-            ]
-        )
-        ml_pipe.fit(X_diff.iloc[tr_idx], y_win.iloc[tr_idx])
+        ml_pipe, _ = _fit_weighted_logit_ts(X_diff.iloc[tr_idx], y_win.iloc[tr_idx], w_tr)
         oof_logit[te_idx] = ml_pipe.predict_proba(X_diff.iloc[te_idx])[:, 1]
 
-        # 3. Dedicated Totals model
-        tot_pipe = Pipeline(
-            [
-                ("scaler", StandardScaler()),
-                ("ridge", RidgeCV(alphas=ALPHA_GRID, cv=TimeSeriesSplit(n_splits=4))),
-            ]
-        )
-        tot_pipe.fit(X_tot.iloc[tr_idx], y_tot.iloc[tr_idx])
+        tot_pipe, _ = _fit_weighted_ridge_ts(X_tot.iloc[tr_idx], y_tot.iloc[tr_idx], w_tr)
         oof_tot[te_idx] = tot_pipe.predict(X_tot.iloc[te_idx])
 
     valid = ~np.isnan(oof_home)
@@ -197,7 +233,7 @@ def _fit_calibration_params(
 ) -> Dict[str, float]:
     n = len(raw_h)
     age = np.arange(n - 1, -1, -1, dtype=float)
-    rec_w = np.exp(-age / 1200.0)
+    rec_w = np.exp(-age / 750.0)
     rec_w = rec_w / np.mean(rec_w)
 
     lam_sum = raw_h + raw_a
@@ -229,12 +265,12 @@ def _fit_calibration_params(
 
     opt = minimize(
         ml_obj,
-        x0=np.array([0.0, 1.15]),
-        bounds=[(-0.08, 0.08), (0.85, 2.00)],
+        x0=np.array([0.0, 1.05]),
+        bounds=[(-0.08, 0.08), (0.85, 1.85)],
         method="L-BFGS-B",
     )
     intercept = float(opt.x[0]) if opt.success else 0.0
-    slope = float(opt.x[1]) if opt.success else 1.15
+    slope = float(opt.x[1]) if opt.success else 1.05
 
     cal_diff = intercept + slope * raw_diff
     lam_h = np.clip(0.5 * (lam_sum + cal_diff), config.MIN_EXPECTED_GOALS, config.MAX_EXPECTED_GOALS)
@@ -265,7 +301,6 @@ def _fit_calibration_params(
         tau *= sc
         eps *= sc
 
-    # Compute optimal convex blend weight w_logit between LogisticRegressionCV and Poisson Grid ML
     ch2p = raw_h2p + eps * raw_h1
     ca2p = raw_a2p + eps * raw_a1
     ch1 = (1.0 - eps - tau) * raw_h1
@@ -277,13 +312,21 @@ def _fit_calibration_params(
     p_grid_ml = np.clip(h_reg + ot_share * ctie, 0.01, 0.99)
     p_log_c = np.clip(p_logit, 0.01, 0.99)
 
-    def blend_obj(w_arr: np.ndarray) -> float:
-        w = float(w_arr[0])
+    def blend_obj(params: np.ndarray) -> float:
+        w, t_a, t_b = float(params[0]), float(params[1]), float(params[2])
         p_b = np.clip(w * p_log_c + (1.0 - w) * p_grid_ml, 0.01, 0.99)
-        return float(log_loss(y_home_win, p_b, sample_weight=rec_w))
+        p_t = np.clip(expit(t_a + t_b * logit(p_b)), 0.01, 0.99)
+        return float(log_loss(y_home_win, p_t, sample_weight=rec_w))
 
-    b_opt = minimize(blend_obj, x0=np.array([0.50]), bounds=[(0.0, 1.0)], method="L-BFGS-B")
+    b_opt = minimize(
+        blend_obj,
+        x0=np.array([0.50, 0.0, 0.92]),
+        bounds=[(0.0, 1.0), (-0.25, 0.15), (0.65, 1.35)],
+        method="L-BFGS-B",
+    )
     w_logit = float(b_opt.x[0]) if b_opt.success else 0.50
+    temp_a = float(b_opt.x[1]) if b_opt.success else 0.0
+    temp_b = float(b_opt.x[2]) if b_opt.success else 1.0
 
     obs_tot = h_sc + a_sc
     tot_shift = float(np.clip(np.average(obs_tot - raw_t, weights=rec_w), -0.35, 0.35))
@@ -325,6 +368,8 @@ def _fit_calibration_params(
         "tau_tie_pull": round(tau, 4),
         "eps_empty_net": round(eps, 4),
         "w_logit_ml": round(w_logit, 4),
+        "temp_a": round(temp_a, 4),
+        "temp_b": round(temp_b, 4),
         "tot_mean_shift": round(tot_shift, 4),
         "tot_platt_a": round(platt_a, 4),
         "tot_platt_b": round(platt_b, 4),
@@ -379,7 +424,10 @@ def _evaluate_calibrated_oos(
     p_grid_ml = np.clip(h_reg + ot_share * cal_tie, 0.01, 0.99)
 
     w_log = cal.get("w_logit_ml", 0.5)
-    cal_home_ml = np.clip(w_log * p_logit + (1.0 - w_log) * p_grid_ml, 0.01, 0.99)
+    t_a = cal.get("temp_a", 0.0)
+    t_b = cal.get("temp_b", 1.0)
+    p_blend = np.clip(w_log * p_logit + (1.0 - w_log) * p_grid_ml, 0.01, 0.99)
+    cal_home_ml = np.clip(expit(t_a + t_b * logit(p_blend)), 0.01, 0.99)
 
     ml_acc = float(np.mean((cal_home_ml >= 0.50).astype(int) == y_home_win))
     ml_brier = float(brier_score_loss(y_home_win, cal_home_ml))
@@ -494,7 +542,7 @@ def _fit_poisson_grid_calibration_and_audit(
 
     prod_cal = _fit_calibration_params(rh, ra, rt, pl, y_win, y_ot, h_sc, a_sc)
     prod_cal.update(audit["calibration_check"])
-    prod_cal["cal_version"] = 8
+    prod_cal["cal_version"] = 9
     return {
         "calibration": prod_cal,
         "validation": audit["validation"],
@@ -503,10 +551,8 @@ def _fit_poisson_grid_calibration_and_audit(
 
 def train_models(feat_df: pd.DataFrame) -> Dict[str, Any]:
     """
-    Train:
-      - Unified symmetric Team-Goal RidgeCV (9,218 team-games -> model_home.pkl & model_away.pkl)
-      - Direct Moneyline LogisticRegressionCV (model_ml.pkl)
-      - Dedicated Totals RidgeCV (model_total.pkl)
+    Train time-decayed Unified Symmetric RidgeCV, Direct LogisticRegression ML,
+    and Dedicated Totals RidgeCV with historical starting goalies inside the features.
     """
     config.ensure_directories()
 
@@ -542,55 +588,31 @@ def train_models(feat_df: pd.DataFrame) -> Dict[str, Any]:
 
     y_win = pd.to_numeric(train["home_winner"], errors="coerce").fillna(0).astype(int)
 
+    n = len(train)
+    age = np.arange(n - 1, -1, -1, dtype=float)
+    w_games = np.exp(-age / TRAIN_DECAY_SCALE_GAMES)
+    w_games = w_games / np.mean(w_games)
+
     print(
-        f"[model] Training Unified Symmetric RidgeCV ({2 * len(train)} team-games) "
-        f"+ Direct ML LogisticRegressionCV on {len(train)} real NHL games..."
+        f"[model] Training Time-Decayed Goalie-Aware Unified RidgeCV ({2 * n} team-games) "
+        f"+ Weighted ML Logistic on {n} real NHL games..."
     )
 
     oof_home, oof_away, oof_tot, oof_logit, cv_metrics = _walk_forward_unified_and_tot(
-        X_home, y_home, X_away, y_away, X_tot, y_tot, y_win
+        X_home, y_home, X_away, y_away, X_tot, y_tot, y_win, w_games
     )
 
     audit = _fit_poisson_grid_calibration_and_audit(
         train, oof_home, oof_away, oof_tot, oof_logit
     )
 
-    # Fit final production pipelines on 100% of real history
-    X_u_all, y_u_all = _interleave_home_away(X_home, y_home, X_away, y_away)
-    unified_goal_pipe = Pipeline(
-        [
-            ("scaler", StandardScaler()),
-            ("ridge", RidgeCV(alphas=ALPHA_GRID, cv=TimeSeriesSplit(n_splits=5))),
-        ]
-    )
-    unified_goal_pipe.fit(X_u_all, y_u_all)
-    alpha_goal = float(unified_goal_pipe.named_steps["ridge"].alpha_)
+    X_u_all, y_u_all, w_u_all = _interleave_home_away(X_home, y_home, X_away, y_away, w_games)
+    unified_goal_pipe, alpha_goal = _fit_weighted_ridge_ts(X_u_all, y_u_all, w_u_all)
 
     X_diff_all = (X_home - X_away).astype(float)
-    ml_pipe = Pipeline(
-        [
-            ("scaler", StandardScaler()),
-            (
-                "logit",
-                LogisticRegressionCV(
-                    Cs=np.logspace(-3, 1, 15),
-                    cv=TimeSeriesSplit(n_splits=5),
-                    scoring="neg_log_loss",
-                    max_iter=1000,
-                ),
-            ),
-        ]
-    )
-    ml_pipe.fit(X_diff_all, y_win)
+    ml_pipe, best_c = _fit_weighted_logit_ts(X_diff_all, y_win, w_games)
 
-    model_total = Pipeline(
-        [
-            ("scaler", StandardScaler()),
-            ("ridge", RidgeCV(alphas=ALPHA_GRID, cv=TimeSeriesSplit(n_splits=5))),
-        ]
-    )
-    model_total.fit(X_tot, y_tot)
-    alpha_total = float(model_total.named_steps["ridge"].alpha_)
+    model_total, alpha_total = _fit_weighted_ridge_ts(X_tot, y_tot, w_games)
 
     Xh_in = X_home.copy()
     Xh_in["is_home"] = 1.0
@@ -600,7 +622,6 @@ def train_models(feat_df: pd.DataFrame) -> Dict[str, Any]:
     pred_a_in = np.clip(unified_goal_pipe.predict(Xa_in), config.MIN_EXPECTED_GOALS, config.MAX_EXPECTED_GOALS)
     pred_t_in = np.clip(model_total.predict(X_tot), 3.5, 9.5)
 
-    # Persist unified goal model to both model_home.pkl & model_away.pkl + model_ml.pkl + model_total.pkl
     joblib.dump(unified_goal_pipe, config.MODEL_HOME_PKL)
     joblib.dump(unified_goal_pipe, config.MODEL_AWAY_PKL)
     joblib.dump(model_total, config.MODEL_TOTAL_PKL)
@@ -618,7 +639,7 @@ def train_models(feat_df: pd.DataFrame) -> Dict[str, Any]:
 
     meta = {
         "trained_utc": datetime.now(timezone.utc).isoformat(),
-        "n_games": int(len(train)),
+        "n_games": int(n),
         "date_min": str(train["game_date_et"].min()),
         "date_max": str(train["game_date_et"].max()),
         "home_model": {
@@ -631,9 +652,9 @@ def train_models(feat_df: pd.DataFrame) -> Dict[str, Any]:
             "weights": goal_weights,
         },
         "away_model": {
-            "alpha": round(alpha_goal, 4),
-            "target": "unified_team_reg_goals",
-            "train_mean_target": round(float(y_away.mean()), 4),
+            "alpha": round(best_c, 5),
+            "target": "direct_ml_logit",
+            "train_mean_target": round(float(y_home.mean()), 4),
             "train_mean_pred": round(float(pred_a_in.mean()), 4),
             **cv_metrics["away_cv"],
             "features": list(X_away.columns),
@@ -657,10 +678,10 @@ def train_models(feat_df: pd.DataFrame) -> Dict[str, Any]:
     val = audit["validation"]
     cal = audit["calibration"]
     print(
-        f"[model] Unified Side CV MAE={cv_metrics['side_cv_mae']} (alpha={alpha_goal:.1f}) | "
+        f"[model] Side CV MAE={cv_metrics['side_cv_mae']} (alpha={alpha_goal:.1f}) | "
         f"Total CV MAE={cv_metrics['tot_cv']['cv_mae']} | "
         f"Unseen OOS ML Acc={val['ml_accuracy_pct']}% (Brier={val['ml_brier']}, LogLoss={val['ml_log_loss']}) | "
-        f"w_logit={cal['w_logit_ml']}, slope={cal['margin_slope']}"
+        f"w_logit={cal['w_logit_ml']}, temp=({cal['temp_a']},{cal['temp_b']})"
     )
     return meta
 
