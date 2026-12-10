@@ -15,10 +15,10 @@ LEAGUE_AVG_SV_PCT = 0.902
 AVG_SHOTS_FACED = 29.5
 AVG_B2B_BACKUP_PENALTY = 0.12
 
-# Multi-season Empirical Bayes goalie shrinkage constants (prevents small-sample rookie noise)
-GOALIE_GSAX_PRIOR_SEC = 216000.0   # 3,600 minutes = 60 full games
-GOALIE_SV_PRIOR_SHOTS = 1800.0     # ~60 full games of shots
-SEASON_WEIGHTS = {2026: 1.00, 2025: 0.65, 2024: 0.35}
+# Stationary Multi-Season Bayesian Goalie Shrinkage (aligned 1:1 with features.py)
+GOALIE_GSAX_PRIOR_SEC = 144000.0   # 2,400 minutes = 40 starts
+GOALIE_SV_PRIOR_SHOTS = 1200.0     # ~40 starts of shots
+SEASON_WEIGHTS = {2026: 1.00, 2025: 0.55, 2024: 0.25}
 
 
 def _norm_name(name: Any) -> str:
@@ -149,11 +149,6 @@ def fetch_dailyfaceoff_goalies() -> Dict[str, Dict[str, str]]:
 
 
 def _load_moneypuck_goalie_map() -> Dict[Tuple[str, str], Dict[str, float]]:
-    """
-    Pool weighted multi-season (2026:1.0, 2025:0.65, 2024:0.35) MoneyPuck goalie
-    numbers per player (matched by playerId / normalized name, even across trades!)
-    and compute Bayesian-shrunk GSAx/60 (K=3600m) and SV% (K=1800 shots).
-    """
     out: Dict[Tuple[str, str], Dict[str, float]] = {}
     if not config.MONEYPUCK_GOALIES_CSV.exists():
         return out
@@ -167,7 +162,6 @@ def _load_moneypuck_goalie_map() -> Dict[Tuple[str, str], Dict[str, float]]:
     df["n_norm"] = df["name"].apply(_norm_name)
     df = df[df["n_norm"] != ""].copy()
 
-    # Aggregate weighted career stats per goalie name (handles traded goalies seamlessly)
     by_name: Dict[str, Dict[str, float]] = {}
     teams_for_name: Dict[str, set] = {}
 
@@ -175,7 +169,7 @@ def _load_moneypuck_goalie_map() -> Dict[Tuple[str, str], Dict[str, float]]:
         n_norm = str(r["n_norm"])
         team = str(r.get("team_norm") or "")
         szn = int(r.get("mp_season", 2026))
-        w = SEASON_WEIGHTS.get(szn, 0.35)
+        w = SEASON_WEIGHTS.get(szn, 0.25)
 
         ice = float(r.get("icetime", 0.0)) * w
         gsax = float(r.get("gsax", 0.0)) * w
@@ -200,8 +194,8 @@ def _load_moneypuck_goalie_map() -> Dict[Tuple[str, str], Dict[str, float]]:
             np.clip(
                 (GOALIE_SV_PRIOR_SHOTS * LEAGUE_AVG_SV_PCT + saves)
                 / (GOALIE_SV_PRIOR_SHOTS + agg["ongoal"]),
-                0.875,
-                0.928,
+                0.880,
+                0.922,
             )
         )
         prof = {
@@ -453,7 +447,6 @@ def resolve_slate_goalies(
             prof = _lookup_goalie_profile(team, chosen_name, chosen_id, ranked, mp_map)
             base = team_baseline.get(team, {"base_gsax_60": 0.0, "base_sv_pct": LEAGUE_AVG_SV_PCT})
 
-            # Blend multi-season GSAx/60 + SV% diff with 0.70 regression factor
             gsax_diff = float(base["base_gsax_60"] - prof["gsax_60"])
             sv_diff_goals = AVG_SHOTS_FACED * float(base["base_sv_pct"] - prof["sv_pct"])
             raw_adj = 0.70 * (0.70 * gsax_diff + 0.30 * sv_diff_goals)
