@@ -28,8 +28,8 @@ def _needs_training(games_df, force_retrain: bool = False) -> bool:
         cal = meta.get("calibration") or {}
         val = meta.get("validation") or {}
         if (
-            "margin_slope" not in cal
-            or "tot_dispersion_phi" not in cal
+            cal.get("cal_version") != 2
+            or "tot_platt_a" not in cal
             or "ou_calibration" not in val
         ):
             return True
