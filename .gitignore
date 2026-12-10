@@ -1,0 +1,28 @@
+# Byte-compiled / caches
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Virtual environments
+.venv/
+venv/
+env/
+ENV/
+
+# Environment variables & secrets
+.env
+.env.*
+
+# OS / mobile / editor artifacts
+.DS_Store
+Thumbs.db
+*.swp
+*.swo
+
+# Temporary logs & scratch files
+*.log
+*.tmp
+tmp/
