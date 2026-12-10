@@ -1,6 +1,6 @@
 # NHL Quantitative Betting Dashboard
 
-**Status:** LIVE | **Slate Date (ET):** 2026-12-09 | **Last Sync:** Dec 9, 2026 · 9:26 PM CT | **Sample:** 3,206 Real NHL Games
+**Status:** LIVE | **Slate Date (ET):** 2026-12-09 | **Last Sync:** Dec 9, 2026 · 9:38 PM CT | **Sample:** 3,206 Real NHL Games
 
 Joint Poisson Score Grid (11x11) · Shootout-Normalized RidgeCV · Strict `.shift(1)` + Two-Pass SOS · `+EV%` Filtered
 
