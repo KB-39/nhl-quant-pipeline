@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import json
 from datetime import datetime, timezone
-from typing import Any, Dict, Tuple
+from typing import Any, Dict, List, Tuple
 
 import joblib
 import numpy as np
@@ -63,6 +63,17 @@ def _fit_ridge_pipeline(X: pd.DataFrame, y: pd.Series) -> Tuple[Pipeline, float]
     return pipe, chosen_alpha
 
 
+def _extract_feature_weights(pipe: Pipeline, feature_names: List[str]) -> Dict[str, float]:
+    """Return standardized Ridge weights sorted by magnitude descending."""
+    coefs = pipe.named_steps["ridge"].coef_
+    pairs = sorted(
+        zip(feature_names, coefs),
+        key=lambda x: abs(float(x[1])),
+        reverse=True,
+    )
+    return {name: round(float(val), 4) for name, val in pairs}
+
+
 def _raw_poisson_over_probs(lam_t: np.ndarray, line: float) -> np.ndarray:
     """Vectorized discrete Poisson P(Total > line | no-push)."""
     t = np.arange(0, 26)
@@ -94,10 +105,9 @@ def _fit_calibration_params(
 ) -> Dict[str, float]:
     """
     Fit:
-      1. Direct Moneyline Log-Loss optimal (margin_intercept, margin_slope) to eliminate
-         Ridge compression on win probabilities while preserving lambda sum.
-      2. Empirical goalie-pull (tau_tie_pull, eps_empty_net) matching real OT/SO & 2+ margins.
-      3. Out-of-fold Totals Platt calibration (tot_platt_a, tot_platt_b) across 5.5/6.0/6.5.
+      1. Direct Moneyline Log-Loss optimal (margin_intercept, margin_slope).
+      2. Empirical goalie-pull (tau_tie_pull, eps_empty_net).
+      3. Out-of-fold Totals Platt calibration (tot_platt_a, tot_platt_b).
     """
     lam_sum = raw_h + raw_a
     raw_diff = raw_h - raw_a
@@ -164,7 +174,6 @@ def _fit_calibration_params(
         tau *= sc
         eps *= sc
 
-    # 3. Totals Platt Calibration across O/U 5.5, 6.0 (non-push), and 6.5
     obs_tot = h_sc + a_sc
     tot_shift = float(np.clip(np.mean(obs_tot) - np.mean(raw_t), -0.35, 0.35))
     lam_t_cal = np.clip(raw_t + tot_shift, 3.5, 9.5)
@@ -332,11 +341,7 @@ def _fit_poisson_grid_calibration_and_audit(
     oof_away: np.ndarray,
     oof_total: np.ndarray,
 ) -> Dict[str, Any]:
-    """
-    Strictly out-of-sample split:
-    - Fit calibration on first 50% of OOF predictions, audit on truly unseen final 50%.
-    - Fit final production calibration parameters on 100% of OOF predictions.
-    """
+    """Fit calibration out-of-sample on first 50% OOF, audit on unseen final 50%, then fit production params."""
     valid = (~np.isnan(oof_home)) & (~np.isnan(oof_away)) & (~np.isnan(oof_total))
     sub = train_df.loc[valid].copy().reset_index(drop=True)
     rh = oof_home[valid]
@@ -368,7 +373,7 @@ def _fit_poisson_grid_calibration_and_audit(
 
     prod_cal = _fit_calibration_params(rh, ra, rt, y_win, y_ot, h_sc, a_sc)
     prod_cal.update(audit["calibration_check"])
-    prod_cal["cal_version"] = 2
+    prod_cal["cal_version"] = 3
     return {
         "calibration": prod_cal,
         "validation": audit["validation"],
@@ -445,6 +450,7 @@ def train_models(feat_df: pd.DataFrame) -> Dict[str, Any]:
             "train_mean_pred": round(float(pred_h_in.mean()), 4),
             **home_cv,
             "features": list(X_home.columns),
+            "weights": _extract_feature_weights(model_home, list(X_home.columns)),
         },
         "away_model": {
             "alpha": round(alpha_away, 4),
@@ -453,6 +459,7 @@ def train_models(feat_df: pd.DataFrame) -> Dict[str, Any]:
             "train_mean_pred": round(float(pred_a_in.mean()), 4),
             **away_cv,
             "features": list(X_away.columns),
+            "weights": _extract_feature_weights(model_away, list(X_away.columns)),
         },
         "total_model": {
             "alpha": round(alpha_total, 4),
@@ -461,6 +468,7 @@ def train_models(feat_df: pd.DataFrame) -> Dict[str, Any]:
             "train_mean_pred": round(float(pred_t_in.mean()), 4),
             **tot_cv,
             "features": list(X_tot.columns),
+            "weights": _extract_feature_weights(model_total, list(X_tot.columns)),
         },
         **audit,
     }
