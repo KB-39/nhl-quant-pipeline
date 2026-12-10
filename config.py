@@ -11,6 +11,8 @@ REPORTS_DIR = BASE_DIR / "reports"
 GAMES_CSV = DATA_DIR / "nhl_games.csv"
 TEAM_LOGS_CSV = DATA_DIR / "team_gamelogs.csv"
 PLAYER_LOGS_CSV = DATA_DIR / "player_gamelogs_2026.csv"
+MONEYPUCK_GAMES_CSV = DATA_DIR / "moneypuck_games.csv"
+MONEYPUCK_GOALIES_CSV = DATA_DIR / "moneypuck_goalies.csv"
 ODDS_CACHE_CSV = DATA_DIR / "odds_cache.csv"
 FORWARD_LOG_CSV = DATA_DIR / "forward_log.csv"
 
@@ -47,12 +49,16 @@ CURRENT_SEASON = 2027
 INGEST_REFRESH_LOOKBACK_DAYS = 3
 
 # =============================================================================
-# ESPN PUBLIC API ENDPOINTS & HTTP SETTINGS
+# PUBLIC DATA ENDPOINTS & HTTP SETTINGS
 # =============================================================================
 ESPN_SCOREBOARD_URL = "https://site.api.espn.com/apis/site/v2/sports/hockey/nhl/scoreboard"
 ESPN_SUMMARY_URL = "https://site.api.espn.com/apis/site/v2/sports/hockey/nhl/summary"
 ESPN_INJURIES_URL = "https://site.api.espn.com/apis/site/v2/sports/hockey/nhl/injuries"
 ESPN_TEAMS_URL = "https://site.api.espn.com/apis/site/v2/sports/hockey/nhl/teams"
+
+MONEYPUCK_ALL_TEAMS_URL = "https://moneypuck.com/moneypuck/playerData/careers/gameByGame/all_teams.csv"
+MONEYPUCK_GOALIES_URL_TMPL = "https://moneypuck.com/moneypuck/playerData/seasonSummary/{season}/regular/goalies.csv"
+DAILYFACEOFF_GOALIES_URL = "https://www.dailyfaceoff.com/starting-goalies"
 
 HTTP_HEADERS = {
     "User-Agent": (
@@ -68,7 +74,7 @@ REQUEST_TIMEOUT = 15
 REQUEST_RETRIES = 3
 
 # =============================================================================
-# CANONICAL ESPN TEAM NORMALIZATION (32 NHL FRANCHISES)
+# CANONICAL TEAM NORMALIZATION (32 NHL FRANCHISES)
 # =============================================================================
 ESPN_TEAM_ID_TO_ABBR = {
     "1": "BOS",
@@ -107,12 +113,16 @@ ESPN_TEAM_ID_TO_ABBR = {
 
 TEAM_ABBR_ALIASES = {
     "LA": "LAK",
+    "L.A": "LAK",
     "LAK": "LAK",
     "NJ": "NJD",
+    "N.J": "NJD",
     "NJD": "NJD",
     "SJ": "SJS",
+    "S.J": "SJS",
     "SJS": "SJS",
     "TB": "TBL",
+    "T.B": "TBL",
     "TBL": "TBL",
     "UT": "UTA",
     "UTA": "UTA",
@@ -170,9 +180,23 @@ TEAM_FULL_NAMES = {
     "WSH": "Washington Capitals",
 }
 
+TEAM_NAME_TO_ABBR = {
+    "utah hockey club": "UTA",
+    "utah mammoth": "UTA",
+    "utah": "UTA",
+    "st louis blues": "STL",
+    "st. louis blues": "STL",
+    "montreal canadiens": "MTL",
+    "montréal canadiens": "MTL",
+}
+for _abbr, _full in TEAM_FULL_NAMES.items():
+    TEAM_NAME_TO_ABBR[_full.lower()] = _abbr
+    TEAM_NAME_TO_ABBR[_full.lower().replace(" ", "-")] = _abbr
+    TEAM_NAME_TO_ABBR[_full.lower().split()[-1]] = _abbr
 
-def normalize_team(abbr=None, team_id=None) -> str:
-    """Normalize an NHL team via immutable ESPN team_id first, then abbreviation."""
+
+def normalize_team(abbr=None, team_id=None, name=None) -> str:
+    """Normalize an NHL team via ESPN team_id, abbreviation (incl. MoneyPuck L.A/S.J), or name."""
     if team_id is not None:
         tid = str(team_id).strip()
         if tid in ESPN_TEAM_ID_TO_ABBR:
@@ -183,6 +207,13 @@ def normalize_team(abbr=None, team_id=None) -> str:
             return TEAM_ABBR_ALIASES[raw]
         if raw in CANONICAL_TEAMS:
             return raw
+    if name is not None:
+        raw_n = str(name).strip().lower()
+        if raw_n in TEAM_NAME_TO_ABBR:
+            return TEAM_NAME_TO_ABBR[raw_n]
+        for full_k, abbr_v in TEAM_NAME_TO_ABBR.items():
+            if full_k in raw_n:
+                return abbr_v
     return ""
 
 
@@ -194,7 +225,6 @@ LEAGUE_AVG_GOALS_PER_TEAM = 3.00
 MIN_EXPECTED_GOALS = 1.40
 MAX_EXPECTED_GOALS = 5.20
 
-# Regulation tie -> Moneyline resolution weighting (centered at 0.50)
 OT_SKILL_TILT = 0.25
 
 # Odds parsing & +EV selection guards
@@ -205,9 +235,9 @@ EV_EDGE_PL_MIN = 0.030          # +3.0% EV minimum on Puck Line (-1.5 / +1.5)
 EV_EDGE_TOTAL_MIN = 0.030       # +3.0% EV minimum on Totals (5.5 / 6.0 / 6.5)
 SWEET_SPOT_EV_MIN = 0.060       # +6.0% EV tier for Sweet Spot tracking
 
-# Injury & Goalie availability thresholds
+# Injury & Starting Goalie adjustment limits
 PLAYER_IMPACT_WINDOW = 15
 GHOST_PLAYER_DAYS = 14
 MIN_DISPLAY_INJURY_IMPACT = 0.10
-MAX_TEAM_INJURY_GOAL_CAP = 0.65
-B2B_GOALIE_RISK_GOAL_PENALTY = 0.18
+MAX_TEAM_INJURY_GOAL_CAP = 0.50
+MAX_GOALIE_MATCHUP_ADJ = 0.48
