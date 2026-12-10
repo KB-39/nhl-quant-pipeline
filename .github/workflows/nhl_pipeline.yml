@@ -15,7 +15,7 @@ permissions:
 
 concurrency:
   group: nhl-quant-pipeline-${{ github.ref }}
-  cancel-in-progress: false
+  cancel-in-progress: true
 
 jobs:
   run-pipeline:
@@ -51,6 +51,19 @@ jobs:
             echo "No changes to commit."
           else
             git commit -m "chore(pipeline): update NHL projections & logs [skip ci]"
-            git pull --rebase origin "${{ github.ref_name }}" || true
-            git push
+            if ! git push; then
+              echo "Remote updated during run; syncing with origin and re-applying outputs..."
+              mkdir -p /tmp/pipeline_out
+              cp -r data models reports README.md /tmp/pipeline_out/
+              git reset --hard HEAD~1
+              git fetch origin "${{ github.ref_name }}"
+              git reset --hard "origin/${{ github.ref_name }}"
+              cp -r /tmp/pipeline_out/* ./
+              rm -rf /tmp/pipeline_out
+              git add data/ models/ reports/ README.md
+              if ! git diff --staged --quiet; then
+                git commit -m "chore(pipeline): update NHL projections & logs [skip ci]"
+                git push
+              fi
+            fi
           fi
