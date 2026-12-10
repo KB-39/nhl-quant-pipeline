@@ -78,6 +78,6 @@ if __name__ == "__main__":
 
     run_pipeline(
         force_full_ingest=args.force_full,
-        force_retrain=args.force_retrain,
+        force_retrain=args.retrain,
         target_date_et=args.date,
     )
