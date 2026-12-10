@@ -38,7 +38,6 @@ def get_session() -> requests.Session:
     session = getattr(_thread_local, "session", None)
     if session is None:
         session = requests.Session()
-        # Use clean JSON accept header without browser User-Agent (avoids ESPN CDN 403)
         session.headers.update({"Accept": "application/json"})
         retry = Retry(
             total=config.REQUEST_RETRIES,
@@ -80,7 +79,7 @@ def fetch_scoreboard_date(date_yyyymmdd: str) -> Optional[Dict[str, Any]]:
 
 
 def fetch_summary(event_id: str) -> Optional[Dict[str, Any]]:
-    """Fetch ESPN NHL game summary (boxscore, pickcenter, injuries) by event ID."""
+    """Fetch ESPN NHL game summary (boxscore, pickcenter, injuries, probables) by event ID."""
     return fetch_json(
         config.ESPN_SUMMARY_URL,
         params={"event": str(event_id)},
@@ -135,7 +134,6 @@ def fetch_scoreboards_parallel(
 # SAFE TYPE PARSING & AMERICAN ODDS GUARDS
 # =============================================================================
 def safe_float(val: Any) -> Optional[float]:
-    """Convert value to finite float, or return None."""
     if val is None or isinstance(val, bool):
         return None
     try:
@@ -149,7 +147,6 @@ def safe_float(val: Any) -> Optional[float]:
 
 
 def safe_int(val: Any) -> Optional[int]:
-    """Convert value to int safely, or return None."""
     num = safe_float(val)
     return int(round(num)) if num is not None else None
 
@@ -168,12 +165,10 @@ def parse_american_odds(val: Any) -> Optional[int]:
     if raw in {"EVEN", "EV", "PK", "PICK"}:
         return 100
 
-    # Reject explicit decimal percentages or non-integer spread lines like -1.5
     cleaned = raw.replace("+", "")
     num = safe_float(cleaned)
     if num is None:
         return None
-    # American odds are integers (allow .0 floats from JSON/pandas); reject fractional values like 49.07 or 1.5
     if abs(num - round(num)) > 1e-6:
         return None
 
@@ -184,7 +179,6 @@ def parse_american_odds(val: Any) -> Optional[int]:
 
 
 def parse_line_number(val: Any) -> Optional[float]:
-    """Parse spread or total line strings such as '-1.5', '+1.5', 'o6.5', 'u5.5'."""
     if val is None or isinstance(val, bool):
         return None
     raw = str(val).strip().lower()
@@ -198,7 +192,6 @@ def parse_line_number(val: Any) -> Optional[float]:
 
 
 def parse_toi_minutes(val: Any) -> float:
-    """Parse ESPN time-on-ice ('18:42' or numeric seconds) into float minutes."""
     if val is None:
         return 0.0
     s = str(val).strip()
@@ -208,28 +201,80 @@ def parse_toi_minutes(val: Any) -> float:
         parts = s.split(":")
         try:
             if len(parts) == 2:
-                mins = int(parts[0])
-                secs = int(parts[1])
-                return round(mins + secs / 60.0, 3)
+                return round(int(parts[0]) + int(parts[1]) / 60.0, 3)
             if len(parts) == 3:
-                hrs = int(parts[0])
-                mins = int(parts[1])
-                secs = int(parts[2])
-                return round(hrs * 60.0 + mins + secs / 60.0, 3)
+                return round(int(parts[0]) * 60.0 + int(parts[1]) + int(parts[2]) / 60.0, 3)
         except Exception:
             return 0.0
     num = safe_float(s)
     if num is None or num <= 0:
         return 0.0
-    # Raw numeric TOI from ESPN summary payloads is in seconds
     return round(num / 60.0, 3)
+
+
+# =============================================================================
+# PROBABLE / CONFIRMED GOALIE EXTRACTION
+# =============================================================================
+def extract_probable_goalie(competitor: Optional[Dict[str, Any]]) -> Tuple[str, str, str]:
+    """
+    Extract (goalie_id, goalie_name, status_label) from ESPN competitor['probables'].
+    Returns ("", "", "") if unavailable.
+    """
+    if not isinstance(competitor, dict):
+        return ("", "", "")
+    probables = competitor.get("probables") or []
+    if not isinstance(probables, list) or not probables:
+        return ("", "", "")
+
+    for p in probables:
+        if not isinstance(p, dict):
+            continue
+        ath = p.get("athlete") or {}
+        name = str(
+            ath.get("displayName")
+            or ath.get("fullName")
+            or ath.get("shortName")
+            or p.get("name")
+            or ""
+        ).strip()
+        if not name:
+            continue
+        gid = str(ath.get("id") or p.get("playerId") or "").strip()
+        pos_obj = ath.get("position") or p.get("position") or {}
+        pos_abbr = str(pos_obj.get("abbreviation") or "").strip().upper()
+        if pos_abbr and pos_abbr != "G":
+            continue
+
+        st_raw = p.get("status")
+        st_text = ""
+        if isinstance(st_raw, dict):
+            st_type = st_raw.get("type") or {}
+            st_text = str(
+                st_type.get("description")
+                or st_type.get("name")
+                or st_raw.get("name")
+                or st_raw.get("abbreviation")
+                or ""
+            ).strip()
+        elif isinstance(st_raw, str):
+            st_text = st_raw.strip()
+
+        st_low = st_text.lower()
+        if "confirm" in st_low or "starter" in st_low:
+            status_lbl = "Confirmed"
+        elif "likely" in st_low or "expect" in st_low or "prob" in st_low:
+            status_lbl = "Probable"
+        else:
+            status_lbl = "Probable"
+        return (gid, name, status_lbl)
+
+    return ("", "", "")
 
 
 # =============================================================================
 # ODDS EXTRACTION & STICKY ODDS CACHE
 # =============================================================================
 def _extract_nested_odds_val(node: Any, *keys: str) -> Any:
-    """Safely traverse nested dicts with None guards."""
     cur = node
     for k in keys:
         if not isinstance(cur, dict):
@@ -253,14 +298,12 @@ def _provider_rank(odd_entry: Dict[str, Any]) -> Tuple[int, str]:
 def _extract_odds_from_entry(
     odd: Dict[str, Any], home_abbr: str, away_abbr: str
 ) -> Dict[str, Any]:
-    """Extract Moneyline, Puck Line, and Total + real juice from one ESPN odd/pickcenter dict."""
     if not isinstance(odd, dict):
         return {}
 
     home_obj = odd.get("homeTeamOdds") or {}
     away_obj = odd.get("awayTeamOdds") or {}
 
-    # 1. Moneyline (strictly abs >= 100)
     home_ml_candidates = [
         home_obj.get("moneyLine"),
         _extract_nested_odds_val(home_obj, "current", "moneyLine", "american"),
@@ -278,7 +321,6 @@ def _extract_odds_from_entry(
     home_ml = next((parse_american_odds(c) for c in home_ml_candidates if parse_american_odds(c) is not None), None)
     away_ml = next((parse_american_odds(c) for c in away_ml_candidates if parse_american_odds(c) is not None), None)
 
-    # 2. Puck Line Spread value
     home_spread_candidates = [
         _extract_nested_odds_val(home_obj, "current", "pointSpread", "american"),
         _extract_nested_odds_val(home_obj, "current", "pointSpread", "alternateDisplayValue"),
@@ -307,7 +349,6 @@ def _extract_odds_from_entry(
             away_spread = round(val, 2)
             break
 
-    # Cross-check spread sign against details string e.g. 'EDM -1.5' if available
     details = str(odd.get("details") or "").strip().upper()
     if details and home_spread is not None:
         m = re.match(r"^([A-Z]{2,4})\s+([+-]?\d+(?:\.\d+)?)$", details)
@@ -327,7 +368,6 @@ def _extract_odds_from_entry(
     elif away_spread is not None and home_spread is None:
         home_spread = round(-away_spread, 2)
 
-    # 3. Puck Line Spread Juice (strictly abs >= 100)
     home_sp_odds_candidates = [
         home_obj.get("spreadOdds"),
         _extract_nested_odds_val(home_obj, "current", "spread", "american"),
@@ -351,7 +391,6 @@ def _extract_odds_from_entry(
         None,
     )
 
-    # 4. Game Total Line (3.5 to 10.5 NHL bounds)
     total_candidates = [
         odd.get("overUnder"),
         _extract_nested_odds_val(odd, "total", "over", "close", "line"),
@@ -366,7 +405,6 @@ def _extract_odds_from_entry(
             total_line = round(val, 2)
             break
 
-    # 5. Over / Under Juice (strictly abs >= 100)
     over_odds_candidates = [
         odd.get("overOdds"),
         _extract_nested_odds_val(odd, "current", "over", "american"),
@@ -410,7 +448,6 @@ def extract_best_odds(
     home_abbr: str,
     away_abbr: str,
 ) -> Dict[str, Any]:
-    """Merge best valid sportsbook odds across providers (excluding blocked model feeds)."""
     merged: Dict[str, Any] = {
         "odds_provider": "",
         "home_ml": None,
@@ -461,7 +498,6 @@ def extract_best_odds(
 
 
 def merge_odds_dicts(primary: Dict[str, Any], fallback: Dict[str, Any]) -> Dict[str, Any]:
-    """Fill missing fields in primary odds dict from fallback dict."""
     out = dict(primary or {})
     for field in (
         "odds_provider",
@@ -483,13 +519,11 @@ def merge_odds_dicts(primary: Dict[str, Any], fallback: Dict[str, Any]) -> Dict[
 
 
 def odds_incomplete(odds: Dict[str, Any]) -> bool:
-    """Return True if key Moneyline, Puck Line, or Total fields are missing."""
     required = ("home_ml", "away_ml", "home_spread", "total_line")
     return any(odds.get(k) is None for k in required)
 
 
 def load_odds_cache() -> Dict[str, Dict[str, Any]]:
-    """Load sticky pre-game odds cache keyed by game_id."""
     if not config.ODDS_CACHE_CSV.exists():
         return {}
     try:
@@ -524,18 +558,11 @@ def update_odds_cache(
     game_state: str,
     fresh_odds: Dict[str, Any],
 ) -> Dict[str, Any]:
-    """
-    Maintain sticky pre-game odds:
-    - During 'pre', update cache with any new valid odds while preserving prior valid fields if partial.
-    - During 'in' or 'post', NEVER overwrite cached pre-game lines with None/N/A; only backfill missing fields.
-    """
     gid = str(game_id)
     cached = cache.get(gid, {})
     if game_state == "pre":
-        # Fresh pre-game values take priority when non-None; keep cached for any partial None
         combined = merge_odds_dicts(fresh_odds, cached)
     else:
-        # Once puck has dropped, preserve pre-game lines strictly
         combined = merge_odds_dicts(cached, fresh_odds)
 
     if any(
@@ -547,7 +574,6 @@ def update_odds_cache(
 
 
 def save_odds_cache(cache: Dict[str, Dict[str, Any]]) -> None:
-    """Persist sticky odds cache to disk."""
     config.ensure_directories()
     if not cache:
         return
@@ -556,15 +582,13 @@ def save_odds_cache(cache: Dict[str, Dict[str, Any]]) -> None:
         row = {"game_id": gid}
         row.update(rec)
         rows.append(row)
-    df = pd.DataFrame(rows)
-    df.to_csv(config.ODDS_CACHE_CSV, index=False)
+    pd.DataFrame(rows).to_csv(config.ODDS_CACHE_CSV, index=False)
 
 
 # =============================================================================
-# SCOREBOARD & SUMMARY PARSERS (REGULATION / OT / SHOOTOUT NORMALIZATION)
+# SCOREBOARD & SUMMARY PARSERS
 # =============================================================================
 def utc_iso_to_et_date(iso_str: str) -> str:
-    """Convert UTC ISO timestamp to YYYY-MM-DD in America/New_York."""
     if not iso_str:
         return ""
     try:
@@ -577,7 +601,6 @@ def utc_iso_to_et_date(iso_str: str) -> str:
 
 
 def utc_iso_to_ct_display(iso_str: str) -> str:
-    """Convert UTC ISO timestamp to readable Central Time string (e.g. '7:00 PM CT')."""
     if not iso_str:
         return "TBD CT"
     try:
@@ -591,10 +614,6 @@ def utc_iso_to_ct_display(iso_str: str) -> str:
 
 
 def parse_scoreboard_event(event: Dict[str, Any]) -> Optional[Dict[str, Any]]:
-    """
-    Parse one ESPN NHL scoreboard event into a normalized game dict.
-    Excludes preseason (season.type == 1) and non-NHL exhibition/All-Star teams.
-    """
     if not isinstance(event, dict):
         return None
 
@@ -631,9 +650,11 @@ def parse_scoreboard_event(event: Dict[str, Any]) -> Optional[Dict[str, Any]]:
     home_abbr = config.normalize_team(abbr=home_team_obj.get("abbreviation"), team_id=home_id)
     away_abbr = config.normalize_team(abbr=away_team_obj.get("abbreviation"), team_id=away_id)
 
-    # Filter out All-Star / international / exhibition teams
     if not home_abbr or not away_abbr or home_abbr == away_abbr:
         return None
+
+    h_prob_id, h_prob_name, h_prob_st = extract_probable_goalie(home_comp)
+    a_prob_id, a_prob_name, a_prob_st = extract_probable_goalie(away_comp)
 
     status_obj = comp.get("status") or event.get("status") or {}
     status_type = status_obj.get("type") or {}
@@ -647,7 +668,6 @@ def parse_scoreboard_event(event: Dict[str, Any]) -> Optional[Dict[str, Any]]:
     game_date_et = utc_iso_to_et_date(iso_date)
     commence_ct = utc_iso_to_ct_display(iso_date)
 
-    # Scores & Shootout / OT classification
     home_score = safe_int(home_comp.get("score")) if game_state == "post" else None
     away_score = safe_int(away_comp.get("score")) if game_state == "post" else None
 
@@ -668,7 +688,6 @@ def parse_scoreboard_event(event: Dict[str, Any]) -> Optional[Dict[str, Any]]:
     ) else 0
     is_ot_so = 1 if (is_ot == 1 or is_so == 1) else 0
 
-    # Extract 60-min Regulation Goals directly from period 1..3 linescores
     home_reg_goals = None
     away_reg_goals = None
     if game_state == "post" and home_score is not None and away_score is not None:
@@ -680,7 +699,6 @@ def parse_scoreboard_event(event: Dict[str, Any]) -> Optional[Dict[str, Any]]:
             home_reg_goals = sum(h_p13)  # type: ignore[arg-type]
             away_reg_goals = sum(a_p13)  # type: ignore[arg-type]
         elif is_ot_so == 1:
-            # In NHL, regulation must be tied before OT or SO
             tie_score = min(home_score, away_score)
             home_reg_goals = tie_score
             away_reg_goals = tie_score
@@ -688,7 +706,6 @@ def parse_scoreboard_event(event: Dict[str, Any]) -> Optional[Dict[str, Any]]:
             home_reg_goals = home_score
             away_reg_goals = away_score
 
-    # Strip the +1 shootout ghost goal for true on-ice hockey goals
     home_real_goals = None
     away_real_goals = None
     if game_state == "post" and home_score is not None and away_score is not None:
@@ -724,6 +741,12 @@ def parse_scoreboard_event(event: Dict[str, Any]) -> Optional[Dict[str, Any]]:
         "away_team": away_abbr,
         "home_team_id": home_id,
         "away_team_id": away_id,
+        "home_probable_goalie": h_prob_name,
+        "home_probable_goalie_id": h_prob_id,
+        "home_probable_status": h_prob_st,
+        "away_probable_goalie": a_prob_name,
+        "away_probable_goalie_id": a_prob_id,
+        "away_probable_status": a_prob_st,
         "home_score": home_score,
         "away_score": away_score,
         "home_reg_goals": home_reg_goals,
@@ -743,8 +766,8 @@ def parse_summary_boxscore_and_odds(
     game_row: Dict[str, Any],
 ) -> Tuple[Dict[str, Any], List[Dict[str, Any]]]:
     """
-    Extract team boxscore stats, pickcenter fallback odds, and player gamelog rows
-    from an ESPN NHL summary payload.
+    Extract team boxscore stats, pickcenter fallback odds, probable goalies,
+    and player gamelog rows from an ESPN NHL summary payload.
     """
     home_abbr = str(game_row["home_team"])
     away_abbr = str(game_row["away_team"])
@@ -752,7 +775,6 @@ def parse_summary_boxscore_and_odds(
     season = safe_int(game_row.get("season")) or config.CURRENT_SEASON
     game_date_et = str(game_row.get("game_date_et") or "")
 
-    # 1. Pickcenter / odds fallback
     pickcenter = summary.get("pickcenter") or []
     pick_odds = extract_best_odds(pickcenter, home_abbr, away_abbr)
     if odds_incomplete(pick_odds) and isinstance(summary.get("odds"), list):
@@ -760,9 +782,21 @@ def parse_summary_boxscore_and_odds(
             pick_odds, extract_best_odds(summary.get("odds"), home_abbr, away_abbr)
         )
 
-    # 2. Check header competitions for authoritative status/shootout if needed
+    # Extract probable goalies from summary header if present
+    probables_out: Dict[str, str] = {}
     header = summary.get("header") or {}
     h_comps = header.get("competitions") or []
+    if h_comps and isinstance(h_comps[0], dict):
+        for comp_team in h_comps[0].get("competitors") or []:
+            if not isinstance(comp_team, dict):
+                continue
+            ha = str(comp_team.get("homeAway") or "").lower()
+            gid_p, gname_p, gst_p = extract_probable_goalie(comp_team)
+            if gname_p and ha in ("home", "away"):
+                probables_out[f"{ha}_probable_goalie"] = gname_p
+                probables_out[f"{ha}_probable_goalie_id"] = gid_p
+                probables_out[f"{ha}_probable_status"] = gst_p
+
     team_stats_out: Dict[str, Any] = {"boxscore_loaded": 0}
     has_shootout_stat = False
 
@@ -803,7 +837,6 @@ def parse_summary_boxscore_and_odds(
             )
             ppg = safe_float(stat_map.get("powerplaygoals"))
             ppo = safe_float(stat_map.get("powerplayopportunities"))
-            # Handle combined "1/3" or "1-3" string if ESPN omits separate fields
             if (ppg is None or ppo is None) and stat_map.get("powerplay"):
                 pp_raw = stat_map["powerplay"].replace("-", "/")
                 if "/" in pp_raw:
@@ -847,7 +880,6 @@ def parse_summary_boxscore_and_odds(
             for k, v in side_stats[side].items():
                 team_stats_out[f"{side}_{k}"] = v
 
-    # Extra SO confirmation from shootout boxscore or header if status lacked /SO
     if (
         game_row.get("game_state") == "post"
         and has_shootout_stat
@@ -865,7 +897,6 @@ def parse_summary_boxscore_and_odds(
             team_stats_out["home_real_goals"] = tie_score
             team_stats_out["away_real_goals"] = tie_score
 
-    # 3. Parse player boxscores (skaters & goalies)
     player_rows: List[Dict[str, Any]] = []
     players_box = boxscore.get("players") or []
     if isinstance(players_box, list):
@@ -895,7 +926,6 @@ def parse_summary_boxscore_and_odds(
                 names = [str(x).strip().lower() for x in (group.get("names") or [])]
                 labels = [str(x).strip().lower() for x in (group.get("labels") or [])]
 
-                # Choose best aligned column key list
                 col_keys = keys if keys else (names if names else labels)
                 if not col_keys:
                     continue
@@ -905,8 +935,7 @@ def parse_summary_boxscore_and_odds(
                 for ath_entry in group.get("athletes") or []:
                     if not isinstance(ath_entry, dict):
                         continue
-                    did_not_play = bool(ath_entry.get("didNotPlay", False))
-                    if did_not_play:
+                    if bool(ath_entry.get("didNotPlay", False)):
                         continue
 
                     ath = ath_entry.get("athlete") or {}
@@ -940,7 +969,6 @@ def parse_summary_boxscore_and_odds(
                         or val_by_key.get("lbl_toi")
                     )
                     toi_min = parse_toi_minutes(toi_raw)
-                    # Skip dressed players who never stepped onto the ice (e.g. backup goalies)
                     if toi_min <= 0.0:
                         continue
 
@@ -948,25 +976,13 @@ def parse_summary_boxscore_and_odds(
                     starter = 1 if ath_entry.get("starter") is True else 0
 
                     if is_goalie == 1:
-                        ga = safe_float(
-                            val_by_key.get("goalsagainst")
-                            or val_by_key.get("lbl_ga")
-                        ) or 0.0
-                        sa = safe_float(
-                            val_by_key.get("shotsagainst")
-                            or val_by_key.get("lbl_sa")
-                        ) or 0.0
-                        saves = safe_float(
-                            val_by_key.get("saves")
-                            or val_by_key.get("lbl_sv")
-                        )
+                        ga = safe_float(val_by_key.get("goalsagainst") or val_by_key.get("lbl_ga")) or 0.0
+                        sa = safe_float(val_by_key.get("shotsagainst") or val_by_key.get("lbl_sa")) or 0.0
+                        saves = safe_float(val_by_key.get("saves") or val_by_key.get("lbl_sv"))
                         if saves is None and sa >= ga:
                             saves = sa - ga
                         saves = saves or 0.0
-                        sv_pct = safe_float(
-                            val_by_key.get("savepct")
-                            or val_by_key.get("lbl_sv%")
-                        )
+                        sv_pct = safe_float(val_by_key.get("savepct") or val_by_key.get("lbl_sv%"))
                         if sv_pct is None and sa > 0:
                             sv_pct = round(saves / sa, 4)
                         elif sv_pct is not None and sv_pct > 1.0:
@@ -1051,11 +1067,10 @@ def parse_summary_boxscore_and_odds(
                             }
                         )
 
-    return {"odds": pick_odds, "stats": team_stats_out}, player_rows
+    return {"odds": pick_odds, "stats": team_stats_out, "probables": probables_out}, player_rows
 
 
 def date_range_yyyymmdd(start_date: str, end_date: str) -> List[str]:
-    """Generate inclusive list of YYYYMMDD strings between YYYY-MM-DD bounds."""
     d0 = datetime.strptime(start_date, "%Y-%m-%d").date()
     d1 = datetime.strptime(end_date, "%Y-%m-%d").date()
     out: List[str] = []
