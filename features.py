@@ -280,14 +280,10 @@ def _compute_pass1_team_stats(logs: pd.DataFrame) -> pd.DataFrame:
             (pseudo_ppo * (1.0 - df["pk_pct_szn"]) + oppg_sum) / (pseudo_ppo + ppoa_sum)
         )
 
-    # Sides: 50% Season Baseline + 30% 10G + 20% 5G recent form
+    # Sides: 60% Season Baseline + 40% Trailing 10G
     # Totals: Pure recent 50% 10G + 50% 5G form
     for metric in ("gf", "ga", "sog_f", "sog_a", "shot_share", "pp_pct", "pk_pct", "ppo_f", "ppo_a", "pim"):
-        df[f"{metric}_side_raw"] = (
-            0.50 * df[f"{metric}_szn"]
-            + 0.30 * df[f"{metric}_10g"]
-            + 0.20 * df[f"{metric}_5g"]
-        )
+        df[f"{metric}_side_raw"] = 0.60 * df[f"{metric}_szn"] + 0.40 * df[f"{metric}_10g"]
         df[f"{metric}_tot_raw"] = 0.50 * df[f"{metric}_10g"] + 0.50 * df[f"{metric}_5g"]
 
     df["sh_pct_tot_raw"] = 0.50 * df["sh_pct_10g"] + 0.50 * df["sh_pct_5g"]
@@ -374,11 +370,7 @@ def _compute_pass2_sos(pass1_df: pd.DataFrame) -> pd.DataFrame:
             w = (cnt / float(win)).clip(0.0, 1.0)
             df[f"{col}_{win}g"] = w * rolled.fillna(df[f"{col}_szn"]) + (1.0 - w) * df[f"{col}_szn"]
 
-        df[f"{col}_side"] = (
-            0.50 * df[f"{col}_szn"]
-            + 0.30 * df[f"{col}_10g"]
-            + 0.20 * df[f"{col}_5g"]
-        )
+        df[f"{col}_side"] = 0.60 * df[f"{col}_szn"] + 0.40 * df[f"{col}_10g"]
         df[f"{col}_tot"] = 0.50 * df[f"{col}_10g"] + 0.50 * df[f"{col}_5g"]
 
     return df
