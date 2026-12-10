@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import re
-from datetime import datetime
 from typing import Any, Dict, List, Optional, Tuple
 from zoneinfo import ZoneInfo
 
@@ -38,7 +37,7 @@ OUT_TYPE_NAMES = {
 }
 OUT_FANTASY_CODES = {"OUT", "IR", "IR-LT", "LTIR", "SUSP", "D"}
 
-LEAGUE_REPLACEMENT_OFF_PER_MIN = 0.015
+LEAGUE_REPLACEMENT_OFF_PER_MIN = 0.014
 LEAGUE_GOALIE_SV_PCT = 0.902
 DEFAULT_BACKUP_SV_PCT = 0.892
 AVG_SHOTS_PER_GAME = 29.5
@@ -62,7 +61,6 @@ def _extract_athlete_id(athlete_obj: Dict[str, Any]) -> str:
 def _classify_strict_status(entry: Dict[str, Any]) -> Tuple[str, bool]:
     """
     Strictly determine injury status from structured fields only.
-    Returns (display_status, is_confirmed_out_or_doubtful).
     Never marks Day-To-Day or Questionable as Out from comment text.
     """
     raw_status = str(entry.get("status") or "").strip()
@@ -76,7 +74,6 @@ def _classify_strict_status(entry: Dict[str, Any]) -> Tuple[str, bool]:
     norm_status = raw_status.lower()
     norm_type_desc = type_desc.lower()
 
-    # Explicitly preserve Questionable / Day-To-Day / Probable as non-Out
     if norm_status in NON_OUT_STATUS_TOKENS or norm_type_desc in NON_OUT_STATUS_TOKENS:
         return (raw_status or type_desc or "Day-To-Day", False)
 
@@ -191,15 +188,14 @@ def _load_recent_player_logs() -> pd.DataFrame:
 
 def _team_replacement_rates(skaters_df: pd.DataFrame) -> Dict[str, float]:
     """
-    Compute empirical replacement-level offensive production per minute from
-    bottom-40% TOI skaters in recent team logs.
+    Compute empirical replacement-level goal-normalized offensive output per minute
+    from bottom-40% TOI skaters in recent team logs.
     """
     rates: Dict[str, float] = {}
     if skaters_df.empty:
         return rates
 
     for team, grp in skaters_df.groupby("team"):
-        # Aggregate per player over trailing team appearance window
         p_agg = (
             grp.groupby("athlete_id", as_index=False)
             .agg(
@@ -214,26 +210,23 @@ def _team_replacement_rates(skaters_df: pd.DataFrame) -> Dict[str, float]:
         if len(p_agg) < 6:
             rates[str(team)] = LEAGUE_REPLACEMENT_OFF_PER_MIN
             continue
-        cutoff = p_agg["toi"].quantile(0.40)
+        cutoff = p_agg["toi"].quantile(0.45)
         depth = p_agg[p_agg["toi"] <= cutoff]
         tot_toi = float(depth["toi"].sum())
         if tot_toi <= 1.0:
             rates[str(team)] = LEAGUE_REPLACEMENT_OFF_PER_MIN
             continue
         raw_off = float(
-            (0.65 * depth["g"] + 0.30 * depth["a"] + 0.04 * depth["sog"]).sum()
+            (0.45 * depth["g"] + 0.22 * depth["a"] + 0.015 * depth["sog"]).sum()
         )
-        rates[str(team)] = float(np.clip(raw_off / tot_toi, 0.008, 0.025))
+        rates[str(team)] = float(np.clip(raw_off / tot_toi, 0.008, 0.020))
     return rates
 
 
 def _team_goalie_profiles(
     goalies_df: pd.DataFrame, slate_dt: pd.Timestamp
 ) -> Dict[str, Dict[str, Any]]:
-    """
-    Identify each team's empirical #1 starter and #2 backup goalie from real
-    trailing box scores (shots faced & Empirical-Bayes-shrunk SV%).
-    """
+    """Identify each team's empirical #1 starter and #2 backup goalie from trailing box scores."""
     profiles: Dict[str, Dict[str, Any]] = {}
     if goalies_df.empty:
         return profiles
@@ -248,11 +241,9 @@ def _team_goalie_profiles(
         for aid, agrp in grp.groupby("athlete_id"):
             tail = agrp.sort_values("dt").tail(config.PLAYER_IMPACT_WINDOW)
             total_sa = float(tail["goalie_sa"].sum())
-            total_ga = float(tail["goalie_ga"].sum())
             total_saves = float(tail["goalie_saves"].sum())
             gp = int(len(tail))
             last_dt = tail["dt"].max()
-            # Bayesian shrinkage with 250 pseudo-shots at league average SV%
             shrunk_sv = (250.0 * LEAGUE_GOALIE_SV_PCT + total_saves) / (
                 250.0 + max(total_sa, 0.0)
             )
@@ -284,7 +275,7 @@ def _team_goalie_profiles(
         profiles[str(team)] = {
             "starter": starter,
             "backup": backup,
-            "dropoff_goals": float(np.clip(dropoff_goals, 0.0, 0.45)),
+            "dropoff_goals": float(np.clip(dropoff_goals, 0.0, 0.40)),
         }
     return profiles
 
@@ -294,17 +285,8 @@ def compute_team_injury_report(
     b2b_teams: Optional[Dict[str, bool]] = None,
 ) -> Dict[str, Dict[str, Any]]:
     """
-    Compute team-level offensive & defensive goal adjustments from live ESPN
-    injuries paired with real trailing 15-game boxscore impacts in player_gamelogs_2026.csv.
-
-    Returns dict keyed by team abbreviation:
-      {
-        "off_loss": float,         # subtracted from team's expected GF
-        "def_loss": float,         # added to opponent's expected GF
-        "b2b_goalie_adj": float,   # excess B2B backup goalie risk added to opponent's GF
-        "items": [...],            # detailed player & goalie injury entries for UI
-        "display_items": [...],    # filtered items >= MIN_DISPLAY_INJURY_IMPACT
-      }
+    Compute empirical Goals-Above-Replacement injury adjustments from ESPN /injuries
+    and trailing 15-game boxscores in data/player_gamelogs_2026.csv.
     """
     slate_dt = pd.to_datetime(slate_date_et)
     raw_injuries = fetch_espn_injuries()
@@ -313,7 +295,6 @@ def compute_team_injury_report(
     skaters_df = logs[logs["is_goalie"] == 0].copy() if not logs.empty else pd.DataFrame()
     goalies_df = logs[logs["is_goalie"] == 1].copy() if not logs.empty else pd.DataFrame()
 
-    # Keep trailing recent logs for replacement baselines
     recent_90d = slate_dt - pd.Timedelta(days=90)
     recent_skaters = (
         skaters_df[skaters_df["dt"] >= recent_90d] if not skaters_df.empty else skaters_df
@@ -321,14 +302,11 @@ def compute_team_injury_report(
     repl_rates = _team_replacement_rates(recent_skaters)
     goalie_profiles = _team_goalie_profiles(goalies_df, slate_dt)
 
-    # Team average defenseman TOI for defensive-role calibration
     team_d_toi: Dict[str, float] = {}
     if not recent_skaters.empty:
         d_only = recent_skaters[recent_skaters["position"] == "D"]
         if not d_only.empty:
-            team_d_toi = (
-                d_only.groupby("team")["toi_min"].mean().to_dict()
-            )
+            team_d_toi = d_only.groupby("team")["toi_min"].mean().to_dict()
 
     team_report: Dict[str, Dict[str, Any]] = {
         t: {
@@ -351,7 +329,6 @@ def compute_team_injury_report(
         pname_norm = inj["player_name"].strip().lower()
         is_out = bool(inj["is_out"])
 
-        # Match player strictly on team + athlete_id first, then fallback to team + player_name
         p_logs = pd.DataFrame()
         if not logs.empty:
             if aid:
@@ -359,7 +336,6 @@ def compute_team_injury_report(
             if p_logs.empty:
                 p_logs = logs[(logs["team"] == team) & (logs["player_name_norm"] == pname_norm)]
 
-        # Only consider games strictly before slate_dt
         if not p_logs.empty:
             p_logs = p_logs[p_logs["dt"] < slate_dt].sort_values("dt")
 
@@ -405,17 +381,17 @@ def compute_team_injury_report(
                 avg_sog = float(tail["sog"].mean())
                 pos = str(inj["position"] or tail.iloc[-1]["position"] or "F").upper()
 
+                # Goal-normalized GAR contribution (~1.00x team goals)
                 repl_rate = repl_rates.get(team, LEAGUE_REPLACEMENT_OFF_PER_MIN)
-                raw_off = 0.65 * avg_g + 0.30 * avg_a + 0.04 * avg_sog
+                raw_off = 0.45 * avg_g + 0.22 * avg_a + 0.015 * avg_sog
                 repl_off = avg_toi * repl_rate
-                off_imp = float(np.clip(max(0.0, raw_off - repl_off), 0.0, 0.45))
+                # Line-absorption factor 0.85 accounts for teammates picking up extra PP/top-6 shifts
+                off_imp = float(np.clip(0.85 * max(0.0, raw_off - repl_off), 0.0, 0.28))
 
                 if pos == "D":
                     avg_d = float(team_d_toi.get(team, 18.0))
-                    if avg_toi > max(16.0, avg_d - 1.0):
-                        def_imp = float(np.clip(0.014 * (avg_toi - 14.5), 0.0, 0.15))
-                elif avg_toi >= 17.5:
-                    def_imp = float(np.clip(0.006 * (avg_toi - 17.0), 0.0, 0.05))
+                    if avg_toi > max(18.0, avg_d):
+                        def_imp = float(np.clip(0.012 * (avg_toi - 17.5), 0.0, 0.12))
 
                 note = f"{avg_toi:.1f}m TOI | {avg_g + avg_a:.2f} P/G"
         elif is_out and is_ghost:
@@ -442,13 +418,11 @@ def compute_team_injury_report(
         if is_out and not is_ghost and total_imp >= config.MIN_DISPLAY_INJURY_IMPACT:
             team_report[team]["display_items"].append(entry)
 
-    # Aggregate & cap team totals, plus B2B backup goalie differential risk
     b2b_map = b2b_teams or {}
     for team, rep in team_report.items():
         raw_off = sum(x["off_impact"] for x in rep["items"] if x["is_out"] and not x["is_ghost"])
         raw_def = sum(x["def_impact"] for x in rep["items"] if x["is_out"] and not x["is_ghost"])
 
-        # Add excess B2B backup goalie dropoff above average B2B effect (unless starter already out)
         b2b_adj = 0.0
         if b2b_map.get(team, False) and not rep["starter_out"]:
             g_prof = goalie_profiles.get(team) or {}
@@ -457,8 +431,6 @@ def compute_team_injury_report(
             played_yesterday = False
             if starter and pd.notna(starter.get("last_dt")):
                 played_yesterday = (slate_dt - starter["last_dt"]).days == 1 and starter.get("last_toi", 0.0) >= 30.0
-            # Average B2B backup penalty (~0.12g) is already learned by model IS_B2B;
-            # apply half of any excess team-specific goalie quality cliff
             excess = max(0.0, dropoff - 0.12)
             b2b_adj = round(float(np.clip(0.55 * excess + (0.04 if played_yesterday else 0.0), 0.0, 0.22)), 3)
             if b2b_adj >= config.MIN_DISPLAY_INJURY_IMPACT and starter:
@@ -478,8 +450,8 @@ def compute_team_injury_report(
                     }
                 )
 
-        rep["off_loss"] = round(float(min(raw_off, config.MAX_TEAM_INJURY_GOAL_CAP)), 3)
-        rep["def_loss"] = round(float(min(raw_def, 0.50)), 3)
+        rep["off_loss"] = round(float(min(raw_off, 0.50)), 3)
+        rep["def_loss"] = round(float(min(raw_def, 0.45)), 3)
         rep["b2b_goalie_adj"] = b2b_adj
         rep["display_items"].sort(key=lambda x: x["total_impact"], reverse=True)
 
