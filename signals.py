@@ -137,10 +137,11 @@ def _top_edges_lines(proj_df: pd.DataFrame) -> List[str]:
             )
         elif _clean_opt_str(r.get("ml_lean")):
             ev = float(r["ml_lean_ev"])
+            guard_note = " [<45% Prob]" if ev >= config.EV_EDGE_ML_MIN else ""
             leans.append(
                 {
                     "ev": ev,
-                    "line": f"- 👀 *Lean:* **{r['ml_lean']}** ({matchup}{state_tag}) · **+{ev * 100:.1f}% EV** · λ {lam_pair}",
+                    "line": f"- 👀 *Lean:* **{r['ml_lean']}** ({matchup}{state_tag}) · **+{ev * 100:.1f}% EV**{guard_note} · λ {lam_pair}",
                 }
             )
 
@@ -223,7 +224,6 @@ def _action_board_rows(proj_df: pd.DataFrame) -> List[str]:
 
         m_str = f"**{r['away_team']} @ {r['home_team']}** · {status_str}{b2b_flag}"
 
-        # Puck Line cell
         pl_pick = str(r.get("pl_pick") or "PASS")
         pl_lean = _clean_opt_str(r.get("pl_lean"))
         if pl_pick != "PASS":
@@ -234,7 +234,6 @@ def _action_board_rows(proj_df: pd.DataFrame) -> List[str]:
         else:
             pl_col = "—"
 
-        # Total cell
         tot_pick = str(r.get("total_pick") or "PASS")
         tot_lean = _clean_opt_str(r.get("total_lean"))
         if tot_pick != "PASS":
@@ -245,7 +244,6 @@ def _action_board_rows(proj_df: pd.DataFrame) -> List[str]:
         else:
             tot_col = "—"
 
-        # Moneyline & Book Odds cell
         ml_pick = str(r.get("ml_pick") or "PASS")
         ml_lean = _clean_opt_str(r.get("ml_lean"))
         a_ml = project.format_american(espn_client.parse_american_odds(r.get("away_ml")))
@@ -257,7 +255,9 @@ def _action_board_rows(proj_df: pd.DataFrame) -> List[str]:
             icon = "🔥" if int(r.get("ml_sweet", 0)) == 1 else "🟢"
             ml_col = f"{icon} **{ml_pick}** ({_fmt_ev(r.get('ml_ev'))}) · {t_str}"
         elif ml_lean:
-            ml_col = f"👀 *{ml_lean}* ({_fmt_ev(r.get('ml_lean_ev'))}) · {t_str}"
+            ml_lean_ev_val = espn_client.safe_float(r.get("ml_lean_ev")) or 0.0
+            prob_tag = " [<45%]" if ml_lean_ev_val >= config.EV_EDGE_ML_MIN else ""
+            ml_col = f"👀 *{ml_lean}* ({_fmt_ev(ml_lean_ev_val)}){prob_tag} · {t_str}"
         elif a_ml != "N/A" and h_ml != "N/A":
             ml_col = f"— · {r['away_team']} {a_ml} / {r['home_team']} {h_ml} · {t_str}"
         else:
@@ -486,8 +486,8 @@ def _validation_and_chart_drawer(
         lines.append(f"| Moneyline Accuracy / Brier / LogLoss | **{val.get('ml_accuracy_pct', 0.0)}%** · Brier {val.get('ml_brier', 0.0)} · LogLoss {val.get('ml_log_loss', 0.0)} |")
         lines.append(f"| Totals (O/U 5.5) Accuracy | **{val.get('ou55_accuracy_pct', 0.0)}%** |")
         lines.append(
-            f"| Spread Slope & NB Dispersion | Margin Slope `{cal.get('margin_slope', 1.0)}` · "
-            f"Tot Shift `{cal.get('tot_mean_shift', 0.0):+g}` · NB φ `{cal.get('tot_dispersion_phi', 0.0)}` |"
+            f"| Spread & Totals Platt Calibration | Margin `({cal.get('margin_intercept', 0.0):+g}, {cal.get('margin_slope', 1.0)})` · "
+            f"Tot Shift `{cal.get('tot_mean_shift', 0.0):+g}` · Platt `({cal.get('tot_platt_a', 0.0):+g}, {cal.get('tot_platt_b', 1.0)})` |"
         )
         lines.append(
             f"| Goalie-Pull Calibration (τ={cal.get('tau_tie_pull', 0.0)}, ε={cal.get('eps_empty_net', 0.0)}) | "
