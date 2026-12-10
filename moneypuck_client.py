@@ -51,7 +51,10 @@ def _should_refresh_games_cache(latest_espn_post_date: str) -> bool:
         cached = pd.read_csv(config.MONEYPUCK_GAMES_CSV, usecols=["game_date_et"])
         if cached.empty:
             return True
+        min_cached = str(cached["game_date_et"].dropna().min() or "")
         max_cached = str(cached["game_date_et"].dropna().max() or "")
+        if not min_cached or min_cached > "2023-11-01":
+            return True
         if not max_cached or not latest_espn_post_date:
             return True
         d_cache = datetime.strptime(max_cached, "%Y-%m-%d").date()
@@ -62,6 +65,10 @@ def _should_refresh_games_cache(latest_espn_post_date: str) -> bool:
 
 
 def sync_moneypuck_games(latest_espn_post_date: str = "") -> pd.DataFrame:
+    """
+    Download and compact-cache MoneyPuck's free public game-by-game team xG dataset
+    (season >= 2023, i.e., 2023-24, 2024-25, 2025-26, 2026-27; situations 'all' & '5on5').
+    """
     config.ensure_directories()
 
     if not _should_refresh_games_cache(latest_espn_post_date):
@@ -70,12 +77,12 @@ def sync_moneypuck_games(latest_espn_post_date: str = "") -> pd.DataFrame:
         except Exception:
             pass
 
-    print("[moneypuck] Syncing game-by-game xG & 5v5 Corsi dataset...")
+    print("[moneypuck] Syncing game-by-game xG & 5v5 Corsi dataset (2023-2026)...")
     try:
         resp = requests.get(
             config.MONEYPUCK_ALL_TEAMS_URL,
             headers={"Accept": "text/csv,*/*"},
-            timeout=45,
+            timeout=60,
         )
         if resp.status_code != 200 or not resp.content:
             raise RuntimeError(f"HTTP {resp.status_code}")
@@ -90,14 +97,14 @@ def sync_moneypuck_games(latest_espn_post_date: str = "") -> pd.DataFrame:
         for chunk in reader:
             chunk["season"] = pd.to_numeric(chunk["season"], errors="coerce")
             sub = chunk[
-                (chunk["season"] >= 2024)
+                (chunk["season"] >= 2023)
                 & (chunk["situation"].isin(["all", "5on5"]))
             ].copy()
             if not sub.empty:
                 chunks.append(sub)
 
         if not chunks:
-            raise RuntimeError("No season >= 2024 rows parsed from MoneyPuck.")
+            raise RuntimeError("No season >= 2023 rows parsed from MoneyPuck.")
 
         raw = pd.concat(chunks, ignore_index=True)
         raw["team_norm"] = raw["team"].apply(lambda x: config.normalize_team(abbr=x))
@@ -141,7 +148,7 @@ def sync_moneypuck_games(latest_espn_post_date: str = "") -> pd.DataFrame:
         merged = merged.drop_duplicates(subset=["game_date_et", "team"], keep="last")
         merged = merged.sort_values(["game_date_et", "team"]).reset_index(drop=True)
         merged.to_csv(config.MONEYPUCK_GAMES_CSV, index=False)
-        print(f"[moneypuck] Cached {len(merged)} MoneyPuck team-game xG rows.")
+        print(f"[moneypuck] Cached {len(merged)} MoneyPuck team-game xG rows (2023-2026).")
         return merged
 
     except Exception as exc:
@@ -156,13 +163,13 @@ def sync_moneypuck_games(latest_espn_post_date: str = "") -> pd.DataFrame:
 
 def sync_moneypuck_goalies() -> pd.DataFrame:
     """
-    Fetch current-season (2026) and prior-season (2025) goalie GSAx/60 & SV%
-    with 600 pseudo-minutes (10 starts) Empirical Bayes shrinkage.
+    Fetch multi-season (2026, 2025, 2024) goalie raw & shrunk stats from MoneyPuck
+    for heavy Bayesian pooling (K = 3,600 minutes = 60 full starts).
     """
     config.ensure_directories()
     frames: List[pd.DataFrame] = []
 
-    for mp_season in (2026, 2025):
+    for mp_season in (2026, 2025, 2024):
         url = config.MONEYPUCK_GOALIES_URL_TMPL.format(season=mp_season)
         try:
             resp = requests.get(url, headers={"Accept": "text/csv,*/*"}, timeout=20)
@@ -182,12 +189,6 @@ def sync_moneypuck_goalies() -> pd.DataFrame:
             df["goals"] = pd.to_numeric(df["goals"], errors="coerce").fillna(0.0)
             df["ongoal"] = pd.to_numeric(df["ongoal"], errors="coerce").fillna(0.0)
             df["gsax"] = df["xGoals"] - df["goals"]
-            # Empirical Bayes shrinkage toward 0.0 GSAx/60 with 600 pseudo-minutes (36,000s = 10 starts)
-            hours = (df["icetime"] + 36000.0) / 3600.0
-            df["shrunk_gsax_60"] = (df["gsax"] / hours).clip(-0.85, 0.85)
-            df["shrunk_sv_pct"] = (
-                (400.0 * 0.902 + (df["ongoal"] - df["goals"])) / (400.0 + df["ongoal"])
-            ).clip(0.86, 0.935)
             df["name_norm"] = df["name"].astype(str).str.strip().str.lower()
             frames.append(df)
         except Exception:
@@ -196,7 +197,7 @@ def sync_moneypuck_goalies() -> pd.DataFrame:
     if frames:
         out = pd.concat(frames, ignore_index=True)
         out.to_csv(config.MONEYPUCK_GOALIES_CSV, index=False)
-        print(f"[moneypuck] Cached {len(out)} goalie GSAx profiles.")
+        print(f"[moneypuck] Cached {len(out)} multi-season goalie profiles.")
         return out
 
     if config.MONEYPUCK_GOALIES_CSV.exists():
