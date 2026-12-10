@@ -15,6 +15,11 @@ LEAGUE_AVG_SV_PCT = 0.902
 AVG_SHOTS_FACED = 29.5
 AVG_B2B_BACKUP_PENALTY = 0.12
 
+# Multi-season Empirical Bayes goalie shrinkage constants (prevents small-sample rookie noise)
+GOALIE_GSAX_PRIOR_SEC = 216000.0   # 3,600 minutes = 60 full games
+GOALIE_SV_PRIOR_SHOTS = 1800.0     # ~60 full games of shots
+SEASON_WEIGHTS = {2026: 1.00, 2025: 0.65, 2024: 0.35}
+
 
 def _norm_name(name: Any) -> str:
     if name is None:
@@ -144,6 +149,11 @@ def fetch_dailyfaceoff_goalies() -> Dict[str, Dict[str, str]]:
 
 
 def _load_moneypuck_goalie_map() -> Dict[Tuple[str, str], Dict[str, float]]:
+    """
+    Pool weighted multi-season (2026:1.0, 2025:0.65, 2024:0.35) MoneyPuck goalie
+    numbers per player (matched by playerId / normalized name, even across trades!)
+    and compute Bayesian-shrunk GSAx/60 (K=3600m) and SV% (K=1800 shots).
+    """
     out: Dict[Tuple[str, str], Dict[str, float]] = {}
     if not config.MONEYPUCK_GOALIES_CSV.exists():
         return out
@@ -154,27 +164,72 @@ def _load_moneypuck_goalie_map() -> Dict[Tuple[str, str], Dict[str, float]]:
     if df.empty:
         return out
 
-    df = df.sort_values(["mp_season", "icetime"], ascending=[True, True])
+    df["n_norm"] = df["name"].apply(_norm_name)
+    df = df[df["n_norm"] != ""].copy()
+
+    # Aggregate weighted career stats per goalie name (handles traded goalies seamlessly)
+    by_name: Dict[str, Dict[str, float]] = {}
+    teams_for_name: Dict[str, set] = {}
+
     for _, r in df.iterrows():
+        n_norm = str(r["n_norm"])
         team = str(r.get("team_norm") or "")
-        n_norm = _norm_name(r.get("name"))
-        if not team or not n_norm:
-            continue
-        gsax60 = float(r.get("shrunk_gsax_60", 0.0))
-        sv = float(r.get("shrunk_sv_pct", LEAGUE_AVG_SV_PCT))
-        ice = float(r.get("icetime", 0.0))
         szn = int(r.get("mp_season", 2026))
-        prev = out.get((team, n_norm))
-        if prev is not None and szn == 2026 and ice < 24000.0:
-            w = float(np.clip(ice / 24000.0, 0.25, 1.0))
-            gsax60 = w * gsax60 + (1.0 - w) * prev["gsax_60"]
-            sv = w * sv + (1.0 - w) * prev["mp_sv_pct"]
-        out[(team, n_norm)] = {
-            "gsax_60": float(gsax60),
-            "mp_sv_pct": float(sv),
-            "icetime": ice,
+        w = SEASON_WEIGHTS.get(szn, 0.35)
+
+        ice = float(r.get("icetime", 0.0)) * w
+        gsax = float(r.get("gsax", 0.0)) * w
+        ongoal = float(r.get("ongoal", 0.0)) * w
+        goals = float(r.get("goals", 0.0)) * w
+
+        agg = by_name.setdefault(
+            n_norm, {"ice": 0.0, "gsax": 0.0, "ongoal": 0.0, "goals": 0.0}
+        )
+        agg["ice"] += ice
+        agg["gsax"] += gsax
+        agg["ongoal"] += ongoal
+        agg["goals"] += goals
+        if team:
+            teams_for_name.setdefault(n_norm, set()).add(team)
+
+    for n_norm, agg in by_name.items():
+        hours = (agg["ice"] + GOALIE_GSAX_PRIOR_SEC) / 3600.0
+        shrunk_gsax_60 = float(np.clip(agg["gsax"] / hours, -0.55, 0.55))
+        saves = max(0.0, agg["ongoal"] - agg["goals"])
+        shrunk_sv = float(
+            np.clip(
+                (GOALIE_SV_PRIOR_SHOTS * LEAGUE_AVG_SV_PCT + saves)
+                / (GOALIE_SV_PRIOR_SHOTS + agg["ongoal"]),
+                0.875,
+                0.928,
+            )
+        )
+        prof = {
+            "gsax_60": shrunk_gsax_60,
+            "mp_sv_pct": shrunk_sv,
+            "icetime": agg["ice"],
         }
+        out[("*", n_norm)] = prof
+        for tm in teams_for_name.get(n_norm, set()):
+            out[(tm, n_norm)] = prof
+
     return out
+
+
+def _lookup_mp_by_name(
+    team: str, n_norm: str, mp_map: Dict[Tuple[str, str], Dict[str, float]]
+) -> Dict[str, float] | None:
+    if not n_norm:
+        return None
+    if (team, n_norm) in mp_map:
+        return mp_map[(team, n_norm)]
+    if ("*", n_norm) in mp_map:
+        return mp_map[("*", n_norm)]
+    ln = _last_name(n_norm)
+    for (mt, mn), mv in mp_map.items():
+        if mt == team and _last_name(mn) == ln:
+            return mv
+    return None
 
 
 def _load_team_goalie_history(
@@ -216,19 +271,19 @@ def _load_team_goalie_history(
             tail = agrp.sort_values("dt").tail(config.PLAYER_IMPACT_WINDOW)
             sa = float(tail["goalie_sa"].sum())
             saves = float(tail["goalie_saves"].sum())
-            shrunk_sv = (400.0 * LEAGUE_AVG_SV_PCT + saves) / (400.0 + max(sa, 0.0))
+            shrunk_sv = (GOALIE_SV_PRIOR_SHOTS * LEAGUE_AVG_SV_PCT + saves) / (
+                GOALIE_SV_PRIOR_SHOTS + max(sa, 0.0)
+            )
             full_name = str(tail.iloc[-1]["player_name"]).strip()
             n_norm = _norm_name(full_name)
 
-            mp_info = mp_map.get((t_str, n_norm))
-            if mp_info is None:
-                ln = _last_name(n_norm)
-                for (mt, mn), mv in mp_map.items():
-                    if mt == t_str and _last_name(mn) == ln:
-                        mp_info = mv
-                        break
-
-            gsax_60 = float(mp_info["gsax_60"]) if mp_info else (AVG_SHOTS_FACED * (shrunk_sv - LEAGUE_AVG_SV_PCT))
+            mp_info = _lookup_mp_by_name(t_str, n_norm, mp_map)
+            gsax_60 = (
+                float(mp_info["gsax_60"])
+                if mp_info
+                else (AVG_SHOTS_FACED * (shrunk_sv - LEAGUE_AVG_SV_PCT))
+            )
+            sv_val = float(mp_info["mp_sv_pct"]) if mp_info else float(shrunk_sv)
             goalies_list.append(
                 {
                     "athlete_id": str(aid),
@@ -236,8 +291,8 @@ def _load_team_goalie_history(
                     "name_norm": n_norm,
                     "gp": int(len(tail)),
                     "total_sa": sa,
-                    "sv_pct": float(shrunk_sv),
-                    "gsax_60": float(gsax_60),
+                    "sv_pct": sv_val,
+                    "gsax_60": gsax_60,
                     "last_dt": tail["dt"].max(),
                     "last_toi": float(tail.iloc[-1]["toi_min"]),
                 }
@@ -295,12 +350,7 @@ def _lookup_goalie_profile(
             if _last_name(g["name_norm"]) == ln:
                 return g
 
-        mp_info = mp_map.get((team, n_norm))
-        if mp_info is None:
-            for (mt, mn), mv in mp_map.items():
-                if mt == team and _last_name(mn) == ln:
-                    mp_info = mv
-                    break
+        mp_info = _lookup_mp_by_name(team, n_norm, mp_map)
         if mp_info:
             return {
                 "athlete_id": goalie_id,
@@ -316,8 +366,8 @@ def _lookup_goalie_profile(
         "athlete_id": goalie_id,
         "name": goalie_name or "Projected Starter",
         "name_norm": n_norm,
-        "sv_pct": LEAGUE_AVG_SV_PCT - 0.004,
-        "gsax_60": -0.08,
+        "sv_pct": LEAGUE_AVG_SV_PCT - 0.002,
+        "gsax_60": -0.04,
         "last_dt": pd.NaT,
         "last_toi": 0.0,
     }
@@ -403,10 +453,10 @@ def resolve_slate_goalies(
             prof = _lookup_goalie_profile(team, chosen_name, chosen_id, ranked, mp_map)
             base = team_baseline.get(team, {"base_gsax_60": 0.0, "base_sv_pct": LEAGUE_AVG_SV_PCT})
 
-            # Blend MoneyPuck GSAx/60 + SV% differential with 0.70 single-game regression factor
+            # Blend multi-season GSAx/60 + SV% diff with 0.70 regression factor
             gsax_diff = float(base["base_gsax_60"] - prof["gsax_60"])
             sv_diff_goals = AVG_SHOTS_FACED * float(base["base_sv_pct"] - prof["sv_pct"])
-            raw_adj = 0.70 * (0.65 * gsax_diff + 0.35 * sv_diff_goals)
+            raw_adj = 0.70 * (0.70 * gsax_diff + 0.30 * sv_diff_goals)
 
             is_primary_starter = bool(
                 ranked and _norm_name(chosen_name) == ranked[0]["name_norm"]
@@ -418,7 +468,7 @@ def resolve_slate_goalies(
                     raw_adj = max(0.0, raw_adj - AVG_B2B_BACKUP_PENALTY) if raw_adj > 0 else raw_adj
 
             goalie_ga_adj = round(
-                float(np.clip(raw_adj, -0.25, config.MAX_GOALIE_MATCHUP_ADJ)), 3
+                float(np.clip(raw_adj, -0.22, config.MAX_GOALIE_MATCHUP_ADJ)), 3
             )
 
             short_nm = _short_goalie_name(prof["name"] or chosen_name)
