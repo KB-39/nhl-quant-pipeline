@@ -218,7 +218,7 @@ def parse_toi_minutes(val: Any) -> float:
 def extract_probable_goalie(competitor: Optional[Dict[str, Any]]) -> Tuple[str, str, str]:
     """
     Extract (goalie_id, goalie_name, status_label) from ESPN competitor['probables'].
-    Returns ("", "", "") if unavailable.
+    Safely handles dict or string subfields; returns ("", "", "") if unavailable.
     """
     if not isinstance(competitor, dict):
         return ("", "", "")
@@ -229,26 +229,37 @@ def extract_probable_goalie(competitor: Optional[Dict[str, Any]]) -> Tuple[str, 
     for p in probables:
         if not isinstance(p, dict):
             continue
-        ath = p.get("athlete") or {}
+        raw_ath = p.get("athlete")
+        ath = raw_ath if isinstance(raw_ath, dict) else {}
+
         name = str(
             ath.get("displayName")
             or ath.get("fullName")
             or ath.get("shortName")
-            or p.get("name")
+            or p.get("displayName")
+            or p.get("shortName")
             or ""
         ).strip()
-        if not name:
+        if not name or name.lower() in {"probablegoalie", "starting goalie", "goalie", "tbd"}:
             continue
+
         gid = str(ath.get("id") or p.get("playerId") or "").strip()
-        pos_obj = ath.get("position") or p.get("position") or {}
-        pos_abbr = str(pos_obj.get("abbreviation") or "").strip().upper()
-        if pos_abbr and pos_abbr != "G":
+
+        raw_pos = ath.get("position") if ath.get("position") is not None else p.get("position")
+        if isinstance(raw_pos, dict):
+            pos_abbr = str(raw_pos.get("abbreviation") or raw_pos.get("name") or "").strip().upper()
+        elif isinstance(raw_pos, str):
+            pos_abbr = raw_pos.strip().upper()
+        else:
+            pos_abbr = ""
+        if pos_abbr and pos_abbr not in {"G", "GOALIE"}:
             continue
 
         st_raw = p.get("status")
         st_text = ""
         if isinstance(st_raw, dict):
-            st_type = st_raw.get("type") or {}
+            raw_st_type = st_raw.get("type")
+            st_type = raw_st_type if isinstance(raw_st_type, dict) else {}
             st_text = str(
                 st_type.get("description")
                 or st_type.get("name")
@@ -262,8 +273,6 @@ def extract_probable_goalie(competitor: Optional[Dict[str, Any]]) -> Tuple[str, 
         st_low = st_text.lower()
         if "confirm" in st_low or "starter" in st_low:
             status_lbl = "Confirmed"
-        elif "likely" in st_low or "expect" in st_low or "prob" in st_low:
-            status_lbl = "Probable"
         else:
             status_lbl = "Probable"
         return (gid, name, status_lbl)
@@ -285,7 +294,7 @@ def _extract_nested_odds_val(node: Any, *keys: str) -> Any:
 
 def _provider_rank(odd_entry: Dict[str, Any]) -> Tuple[int, str]:
     provider = odd_entry.get("provider") or {}
-    name = str(provider.get("name") or "").strip()
+    name = str(provider.get("name") or "").strip() if isinstance(provider, dict) else ""
     lower = name.lower()
     if lower in BLOCKED_PROVIDERS:
         return (999, name)
@@ -301,8 +310,8 @@ def _extract_odds_from_entry(
     if not isinstance(odd, dict):
         return {}
 
-    home_obj = odd.get("homeTeamOdds") or {}
-    away_obj = odd.get("awayTeamOdds") or {}
+    home_obj = odd.get("homeTeamOdds") if isinstance(odd.get("homeTeamOdds"), dict) else {}
+    away_obj = odd.get("awayTeamOdds") if isinstance(odd.get("awayTeamOdds"), dict) else {}
 
     home_ml_candidates = [
         home_obj.get("moneyLine"),
@@ -428,7 +437,8 @@ def _extract_odds_from_entry(
         None,
     )
 
-    provider_name = str((odd.get("provider") or {}).get("name") or "").strip()
+    prov_obj = odd.get("provider")
+    provider_name = str(prov_obj.get("name") or "").strip() if isinstance(prov_obj, dict) else ""
     return {
         "odds_provider": provider_name,
         "home_ml": home_ml,
@@ -693,8 +703,8 @@ def parse_scoreboard_event(event: Dict[str, Any]) -> Optional[Dict[str, Any]]:
     if game_state == "post" and home_score is not None and away_score is not None:
         h_ls = home_comp.get("linescores") or []
         a_ls = away_comp.get("linescores") or []
-        h_p13 = [safe_int(x.get("value")) for x in h_ls if safe_int(x.get("period")) in (1, 2, 3)]
-        a_p13 = [safe_int(x.get("value")) for x in a_ls if safe_int(x.get("period")) in (1, 2, 3)]
+        h_p13 = [safe_int(x.get("value")) for x in h_ls if isinstance(x, dict) and safe_int(x.get("period")) in (1, 2, 3)]
+        a_p13 = [safe_int(x.get("value")) for x in a_ls if isinstance(x, dict) and safe_int(x.get("period")) in (1, 2, 3)]
         if len(h_p13) == 3 and len(a_p13) == 3 and all(v is not None for v in h_p13 + a_p13):
             home_reg_goals = sum(h_p13)  # type: ignore[arg-type]
             away_reg_goals = sum(a_p13)  # type: ignore[arg-type]
@@ -765,10 +775,6 @@ def parse_summary_boxscore_and_odds(
     summary: Dict[str, Any],
     game_row: Dict[str, Any],
 ) -> Tuple[Dict[str, Any], List[Dict[str, Any]]]:
-    """
-    Extract team boxscore stats, pickcenter fallback odds, probable goalies,
-    and player gamelog rows from an ESPN NHL summary payload.
-    """
     home_abbr = str(game_row["home_team"])
     away_abbr = str(game_row["away_team"])
     game_id = str(game_row["game_id"])
@@ -782,7 +788,6 @@ def parse_summary_boxscore_and_odds(
             pick_odds, extract_best_odds(summary.get("odds"), home_abbr, away_abbr)
         )
 
-    # Extract probable goalies from summary header if present
     probables_out: Dict[str, str] = {}
     header = summary.get("header") or {}
     h_comps = header.get("competitions") or []
@@ -939,12 +944,19 @@ def parse_summary_boxscore_and_odds(
                         continue
 
                     ath = ath_entry.get("athlete") or {}
+                    if not isinstance(ath, dict):
+                        continue
                     ath_id = str(ath.get("id") or "").strip()
                     player_name = str(ath.get("displayName") or ath.get("shortName") or "").strip()
                     if not ath_id or not player_name:
                         continue
-                    pos_obj = ath.get("position") or {}
-                    pos_abbr = str(pos_obj.get("abbreviation") or "").strip().upper()
+                    pos_obj = ath.get("position")
+                    if isinstance(pos_obj, dict):
+                        pos_abbr = str(pos_obj.get("abbreviation") or "").strip().upper()
+                    elif isinstance(pos_obj, str):
+                        pos_abbr = pos_obj.strip().upper()
+                    else:
+                        pos_abbr = ""
                     if not pos_abbr:
                         if "forward" in stat_group:
                             pos_abbr = "F"
