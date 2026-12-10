@@ -28,8 +28,7 @@ def _needs_training(games_df, force_retrain: bool = False) -> bool:
         with open(config.MODEL_META_JSON, "r", encoding="utf-8") as f:
             meta = json.load(f)
         cal = meta.get("calibration") or {}
-        home_feats = set((meta.get("home_model") or {}).get("features") or [])
-        if cal.get("cal_version") != 10 or "def_goalie_sv_pct" not in home_feats or "temp_b" not in cal:
+        if cal.get("cal_version") != 11 or "temp_b" not in cal:
             return True
         prev_max_date = str(meta.get("date_max") or "")
         post_df = games_df[games_df["game_state"] == "post"]
@@ -58,12 +57,12 @@ def run_pipeline(
     mp_df = moneypuck_client.sync_moneypuck_games(latest_post_date)
     moneypuck_client.sync_moneypuck_goalies()
 
-    # 3. Build strictly causal MoneyPuck xG + Stationary Goalie + Two-Pass SOS feature table
+    # 3. Build strictly causal MoneyPuck xG + Two-Pass SOS feature table
     feat_df = features.build_feature_table(games_df, mp_df=mp_df)
     if feat_df.empty:
         raise RuntimeError("Feature table is empty — check ESPN ingestion data.")
 
-    # 4. Train or refresh Time-Decayed Goalie-Aware Unified RidgeCV + Logistic ML models
+    # 4. Train or refresh Modern Time-Decayed Unified RidgeCV + Logistic ML models
     if _needs_training(games_df, force_retrain=force_retrain):
         model.train_models(feat_df)
     else:
