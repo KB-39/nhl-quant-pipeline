@@ -40,6 +40,7 @@ TZ_CT = "America/Chicago"
 
 # Real historical NHL seasons (Regular Season + Stanley Cup Playoffs; preseason excluded)
 SEASON_WINDOWS = {
+    2024: ("2023-10-10", "2024-06-25"),  # 2023-24 NHL Season
     2025: ("2024-10-04", "2025-06-18"),  # 2024-25 NHL Season
     2026: ("2025-10-07", "2026-06-15"),  # 2025-26 NHL Season
     2027: ("2026-09-29", None),          # 2026-27 NHL Season (through current ET date)
@@ -74,7 +75,7 @@ REQUEST_TIMEOUT = 15
 REQUEST_RETRIES = 3
 
 # =============================================================================
-# CANONICAL TEAM NORMALIZATION (32 NHL FRANCHISES)
+# CANONICAL TEAM NORMALIZATION (32 NHL FRANCHISES + 2023-24 ARI->UTA LINEAGE)
 # =============================================================================
 ESPN_TEAM_ID_TO_ABBR = {
     "1": "BOS",
@@ -100,6 +101,7 @@ ESPN_TEAM_ID_TO_ABBR = {
     "21": "TOR",
     "22": "VAN",
     "23": "WSH",
+    "24": "ARI",
     "25": "ANA",
     "26": "FLA",
     "27": "NSH",
@@ -127,6 +129,8 @@ TEAM_ABBR_ALIASES = {
     "UT": "UTA",
     "UTA": "UTA",
     "UTAH": "UTA",
+    "ARI": "ARI",
+    "PHX": "ARI",
     "VEG": "VGK",
     "VGK": "VGK",
     "WAS": "WSH",
@@ -143,7 +147,7 @@ TEAM_ABBR_ALIASES = {
     "WPG": "WPG",
 }
 
-CANONICAL_TEAMS = sorted(set(ESPN_TEAM_ID_TO_ABBR.values()))
+CANONICAL_TEAMS = sorted(set(ESPN_TEAM_ID_TO_ABBR.values()) - {"ARI"})
 
 TEAM_FULL_NAMES = {
     "ANA": "Anaheim Ducks",
@@ -181,6 +185,7 @@ TEAM_FULL_NAMES = {
 }
 
 TEAM_NAME_TO_ABBR = {
+    "arizona coyotes": "ARI",
     "utah hockey club": "UTA",
     "utah mammoth": "UTA",
     "utah": "UTA",
@@ -196,7 +201,7 @@ for _abbr, _full in TEAM_FULL_NAMES.items():
 
 
 def normalize_team(abbr=None, team_id=None, name=None) -> str:
-    """Normalize an NHL team via ESPN team_id, abbreviation (incl. MoneyPuck L.A/S.J), or name."""
+    """Normalize an NHL team via ESPN team_id, abbreviation, or name."""
     if team_id is not None:
         tid = str(team_id).strip()
         if tid in ESPN_TEAM_ID_TO_ABBR:
@@ -240,4 +245,4 @@ PLAYER_IMPACT_WINDOW = 15
 GHOST_PLAYER_DAYS = 14
 MIN_DISPLAY_INJURY_IMPACT = 0.10
 MAX_TEAM_INJURY_GOAL_CAP = 0.50
-MAX_GOALIE_MATCHUP_ADJ = 0.30
+MAX_GOALIE_MATCHUP_ADJ = 0.26
