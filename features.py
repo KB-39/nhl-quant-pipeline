@@ -16,7 +16,7 @@ PRIOR_SOG = 29.50
 PRIOR_XG_PCT = 0.500
 PRIOR_CORSI = 0.500
 PRIOR_SH_PCT = 0.100
-PRIOR_SV_PCT = 0.900
+PRIOR_SV_PCT = 0.902
 PRIOR_PP_PCT = 0.210
 PRIOR_PK_PCT = 0.790
 PRIOR_PPO = 3.00
@@ -25,6 +25,7 @@ PRIOR_PIM = 8.00
 SEASON_SHRINK_GAMES = 4.0
 SPECIAL_TEAMS_PRIOR_OPPS = 14.0
 PRIOR_SEASON_CARRY_WEIGHT = 0.25
+GOALIE_SV_PRIOR_SHOTS = 1800.0
 
 SIDE_FEATURE_COLS = [
     "att_sos_xgf_side",
@@ -39,6 +40,7 @@ SIDE_FEATURE_COLS = [
     "def_xg_pct_5v5_side",
     "def_corsi_5v5_side",
     "def_sv_pct_10g",
+    "def_goalie_sv_pct",
     "def_pk_pct_side",
     "def_ppo_a_side",
     "att_is_b2b",
@@ -55,6 +57,7 @@ TOTAL_FEATURE_COLS = [
     "tot_sos_sog_f_combined",
     "tot_sh_pct_combined",
     "tot_sv_pct_combined",
+    "tot_goalie_sv_combined",
     "tot_home_pp_vs_away_pk",
     "tot_away_pp_vs_home_pk",
     "tot_ppo_combined",
@@ -85,6 +88,50 @@ def _load_moneypuck_games() -> pd.DataFrame:
         return df if not df.empty else pd.DataFrame()
     except Exception:
         return pd.DataFrame()
+
+
+def _load_causal_starter_goalie_sv() -> pd.DataFrame:
+    """
+    Build strictly causal .shift(1) starting goalie SV% (with K=1,800 pseudo-shots)
+    for every historical (game_id, team) across 2023-2026 from data/goalie_gamelogs.csv.
+    """
+    path = config.GOALIE_LOGS_CSV if config.GOALIE_LOGS_CSV.exists() else config.PLAYER_LOGS_CSV
+    if not path.exists():
+        return pd.DataFrame(columns=["game_id", "team", "starter_sv_pre"])
+    try:
+        df = pd.read_csv(path, dtype={"game_id": str, "athlete_id": str})
+    except Exception:
+        return pd.DataFrame(columns=["game_id", "team", "starter_sv_pre"])
+    if df.empty:
+        return pd.DataFrame(columns=["game_id", "team", "starter_sv_pre"])
+
+    if "is_goalie" in df.columns:
+        df = df[pd.to_numeric(df["is_goalie"], errors="coerce").fillna(0) == 1].copy()
+    if df.empty:
+        return pd.DataFrame(columns=["game_id", "team", "starter_sv_pre"])
+
+    df["team"] = df["team"].astype(str).apply(_canon_hist_team)
+    df["toi_min"] = pd.to_numeric(df["toi_min"], errors="coerce").fillna(0.0)
+    df["goalie_sa"] = pd.to_numeric(df["goalie_sa"], errors="coerce").fillna(0.0)
+    df["goalie_saves"] = pd.to_numeric(df["goalie_saves"], errors="coerce").fillna(0.0)
+    df["game_date_et"] = df["game_date_et"].astype(str)
+
+    # Sort chronologically per goalie across all teams (follows traded goalies cleanly!)
+    df = df.sort_values(["athlete_id", "game_date_et", "game_id"]).reset_index(drop=True)
+    g_grp = df.groupby("athlete_id", sort=False)
+    cum_saves = g_grp["goalie_saves"].transform(lambda s: s.shift(1).fillna(0.0).cumsum())
+    cum_sa = g_grp["goalie_sa"].transform(lambda s: s.shift(1).fillna(0.0).cumsum())
+    df["starter_sv_pre"] = (
+        (GOALIE_SV_PRIOR_SHOTS * PRIOR_SV_PCT + cum_saves)
+        / (GOALIE_SV_PRIOR_SHOTS + cum_sa)
+    ).clip(0.875, 0.928)
+
+    # Pick actual starting goalie per (game_id, team) by max TOI
+    starters = (
+        df.sort_values(["game_id", "team", "toi_min"], ascending=[True, True, False])
+        .drop_duplicates(subset=["game_id", "team"], keep="first")
+    )
+    return starters[["game_id", "team", "starter_sv_pre"]].reset_index(drop=True)
 
 
 def _build_team_gamelogs(
@@ -157,6 +204,14 @@ def _build_team_gamelogs(
     )
 
     logs = pd.concat([home_rows, away_rows], ignore_index=True)
+
+    # Merge causal starting goalie SV% (strictly .shift(1) prior to game)
+    g_sv = _load_causal_starter_goalie_sv()
+    if not g_sv.empty:
+        logs = logs.merge(g_sv, on=["game_id", "team"], how="left")
+    else:
+        logs["starter_sv_pre"] = PRIOR_SV_PCT
+    logs["starter_sv_pre"] = pd.to_numeric(logs["starter_sv_pre"], errors="coerce").fillna(PRIOR_SV_PCT)
 
     mp = mp_df if mp_df is not None else _load_moneypuck_games()
     if mp is not None and not mp.empty:
@@ -486,6 +541,7 @@ def _latest_team_snapshots(
                 "team": team,
                 "opponent": last_opp,
                 "is_home": 1,
+                "starter_sv_pre": float(t_rows.iloc[-1]["starter_sv_pre"]),
                 "gf": PRIOR_GF,
                 "ga": PRIOR_GA,
                 "reg_gf": PRIOR_GF,
@@ -569,6 +625,9 @@ def _assemble_matchup_features(
     a_b2b: float,
     a_3in4: float,
 ) -> Dict[str, float]:
+    h_goalie_sv = float(h.get("starter_sv_pre", PRIOR_SV_PCT))
+    a_goalie_sv = float(a.get("starter_sv_pre", PRIOR_SV_PCT))
+
     home_feats = {
         "att_sos_xgf_side": float(h["sos_xgf_side"]),
         "att_sos_gf_side": float(h["sos_gf_side"]),
@@ -582,6 +641,7 @@ def _assemble_matchup_features(
         "def_xg_pct_5v5_side": float(a["xg_pct_5v5_side_raw"]),
         "def_corsi_5v5_side": float(a["corsi_5v5_side_raw"]),
         "def_sv_pct_10g": float(a["sv_pct_10g"]),
+        "def_goalie_sv_pct": a_goalie_sv,
         "def_pk_pct_side": float(a["pk_pct_side_raw"]),
         "def_ppo_a_side": float(a["ppo_a_side_raw"]),
         "att_is_b2b": float(h_b2b),
@@ -603,6 +663,7 @@ def _assemble_matchup_features(
         "def_xg_pct_5v5_side": float(h["xg_pct_5v5_side_raw"]),
         "def_corsi_5v5_side": float(h["corsi_5v5_side_raw"]),
         "def_sv_pct_10g": float(h["sv_pct_10g"]),
+        "def_goalie_sv_pct": h_goalie_sv,
         "def_pk_pct_side": float(h["pk_pct_side_raw"]),
         "def_ppo_a_side": float(h["ppo_a_side_raw"]),
         "att_is_b2b": float(a_b2b),
@@ -631,6 +692,7 @@ def _assemble_matchup_features(
         "tot_sos_sog_f_combined": float(h["sos_sog_f_tot"] + a["sos_sog_f_tot"]),
         "tot_sh_pct_combined": float(h["sh_pct_tot_raw"] + a["sh_pct_tot_raw"]),
         "tot_sv_pct_combined": float(h["sv_pct_tot_raw"] + a["sv_pct_tot_raw"]),
+        "tot_goalie_sv_combined": float(h_goalie_sv + a_goalie_sv),
         "tot_home_pp_vs_away_pk": float(home_pp_exp),
         "tot_away_pp_vs_home_pk": float(away_pp_exp),
         "tot_ppo_combined": float(
