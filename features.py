@@ -15,7 +15,6 @@ PRIOR_XGA = 3.00
 PRIOR_SOG = 29.50
 PRIOR_XG_PCT = 0.500
 PRIOR_CORSI = 0.500
-PRIOR_WIN_RATE = 0.500
 PRIOR_SH_PCT = 0.100
 PRIOR_SV_PCT = 0.900
 PRIOR_PP_PCT = 0.210
@@ -26,14 +25,12 @@ PRIOR_PIM = 8.00
 SEASON_SHRINK_GAMES = 4.0
 SPECIAL_TEAMS_PRIOR_OPPS = 14.0
 PRIOR_SEASON_CARRY_WEIGHT = 0.25
-HALFLIFE_GAMES = 35.0
 
 SIDE_FEATURE_COLS = [
     "att_sos_xgf_side",
     "att_sos_gf_side",
     "att_xg_pct_5v5_side",
     "att_corsi_5v5_side",
-    "att_win_rate_side",
     "att_sh_pct_10g",
     "att_pp_pct_side",
     "att_ppo_f_side",
@@ -41,7 +38,6 @@ SIDE_FEATURE_COLS = [
     "def_sos_ga_side",
     "def_xg_pct_5v5_side",
     "def_corsi_5v5_side",
-    "def_win_rate_side",
     "def_sv_pct_10g",
     "def_pk_pct_side",
     "def_ppo_a_side",
@@ -94,11 +90,6 @@ def _load_moneypuck_games() -> pd.DataFrame:
 def _build_team_gamelogs(
     games_df: pd.DataFrame, mp_df: Optional[pd.DataFrame] = None
 ) -> pd.DataFrame:
-    """
-    Expand completed ('post') games into chronological per-team game logs
-    using shootout-normalized real goals and merging MoneyPuck per-game
-    flurry/score/venue-adjusted xG and 5v5 xG%/Corsi%.
-    """
     post = games_df[games_df["game_state"] == "post"].copy()
     if post.empty:
         return pd.DataFrame()
@@ -117,10 +108,6 @@ def _build_team_gamelogs(
         post["away_reg_goals"], errors="coerce"
     ).fillna(post["away_real_goals"])
 
-    h_win = pd.to_numeric(post["home_winner"], errors="coerce").fillna(
-        (pd.to_numeric(post["home_score"], errors="coerce") > pd.to_numeric(post["away_score"], errors="coerce")).astype(float)
-    )
-
     home_rows = pd.DataFrame(
         {
             "game_id": post["game_id"].astype(str),
@@ -128,11 +115,9 @@ def _build_team_gamelogs(
             "season_type": pd.to_numeric(post["season_type"], errors="coerce").fillna(2).astype(int),
             "game_date_et": post["game_date_et"].astype(str),
             "commence_time_utc": post["commence_time_utc"].astype(str),
-            "team_raw": post["home_team"].astype(str),
             "team": post["home_team"].astype(str).apply(_canon_hist_team),
             "opponent": post["away_team"].astype(str).apply(_canon_hist_team),
             "is_home": 1,
-            "win_ind": h_win.astype(float),
             "gf": _num(post["home_real_goals"], PRIOR_GF),
             "ga": _num(post["away_real_goals"], PRIOR_GA),
             "reg_gf": _num(post["home_reg_goals"], PRIOR_GF),
@@ -154,11 +139,9 @@ def _build_team_gamelogs(
             "season_type": pd.to_numeric(post["season_type"], errors="coerce").fillna(2).astype(int),
             "game_date_et": post["game_date_et"].astype(str),
             "commence_time_utc": post["commence_time_utc"].astype(str),
-            "team_raw": post["away_team"].astype(str),
             "team": post["away_team"].astype(str).apply(_canon_hist_team),
             "opponent": post["home_team"].astype(str).apply(_canon_hist_team),
             "is_home": 0,
-            "win_ind": (1.0 - h_win).astype(float),
             "gf": _num(post["away_real_goals"], PRIOR_GF),
             "ga": _num(post["home_real_goals"], PRIOR_GA),
             "reg_gf": _num(post["away_reg_goals"], PRIOR_GF),
@@ -211,7 +194,6 @@ def _build_team_gamelogs(
 
 
 def _compute_pass1_team_stats(logs: pd.DataFrame) -> pd.DataFrame:
-    """Pass 1 (strictly causal .shift(1)) with HL=35 exponential decay, Season, 10G, & 5G."""
     df = logs.copy()
     df["dt"] = pd.to_datetime(df["game_date_et"])
 
@@ -221,7 +203,6 @@ def _compute_pass1_team_stats(logs: pd.DataFrame) -> pd.DataFrame:
         if n == 0:
             continue
         season_end_stats[(str(team), int(szn))] = {
-            "win_ind": float((SEASON_SHRINK_GAMES * PRIOR_WIN_RATE + grp["win_ind"].sum()) / (SEASON_SHRINK_GAMES + n)),
             "gf": float((SEASON_SHRINK_GAMES * PRIOR_GF + grp["gf"].sum()) / (SEASON_SHRINK_GAMES + n)),
             "ga": float((SEASON_SHRINK_GAMES * PRIOR_GA + grp["ga"].sum()) / (SEASON_SHRINK_GAMES + n)),
             "xgf": float((SEASON_SHRINK_GAMES * PRIOR_XGF + grp["xgf"].sum()) / (SEASON_SHRINK_GAMES + n)),
@@ -253,12 +234,7 @@ def _compute_pass1_team_stats(logs: pd.DataFrame) -> pd.DataFrame:
     ts_grp = df.groupby(["team", "season"], sort=False)
     df["szn_gp"] = ts_grp.cumcount()
 
-    t_grp = df.groupby("team", sort=False)
-    total_cnt = t_grp["gf"].transform(lambda s: s.shift(1).expanding().count()).fillna(0.0)
-    w_hl = total_cnt / (4.0 + total_cnt)
-
     for col, key, default_val in [
-        ("win_ind", "win_ind", PRIOR_WIN_RATE),
         ("gf", "gf", PRIOR_GF),
         ("ga", "ga", PRIOR_GA),
         ("xgf", "xgf", PRIOR_XGF),
@@ -279,11 +255,6 @@ def _compute_pass1_team_stats(logs: pd.DataFrame) -> pd.DataFrame:
             SEASON_SHRINK_GAMES + df["szn_gp"]
         )
 
-        ewm_rolled = t_grp[col].transform(
-            lambda s: s.shift(1).ewm(halflife=HALFLIFE_GAMES, min_periods=1).mean()
-        )
-        df[f"{col}_hl35"] = w_hl * ewm_rolled.fillna(default_val) + (1.0 - w_hl) * default_val
-
     szn_ppg_sum = ts_grp["ppg"].transform(lambda s: s.shift(1).fillna(0.0).cumsum())
     szn_ppo_f_sum = ts_grp["ppo_f"].transform(lambda s: s.shift(1).fillna(0.0).cumsum())
     prior_pp = df.apply(
@@ -303,20 +274,11 @@ def _compute_pass1_team_stats(logs: pd.DataFrame) -> pd.DataFrame:
         / (SPECIAL_TEAMS_PRIOR_OPPS + szn_ppo_a_sum)
     )
 
-    # HL=35 special teams ratios
-    hl_ppg = t_grp["ppg"].transform(lambda s: s.shift(1).ewm(halflife=HALFLIFE_GAMES, min_periods=1).sum()).fillna(0.0)
-    hl_ppof = t_grp["ppo_f"].transform(lambda s: s.shift(1).ewm(halflife=HALFLIFE_GAMES, min_periods=1).sum()).fillna(0.0)
-    hl_oppg = t_grp["opp_ppg"].transform(lambda s: s.shift(1).ewm(halflife=HALFLIFE_GAMES, min_periods=1).sum()).fillna(0.0)
-    hl_ppoa = t_grp["ppo_a"].transform(lambda s: s.shift(1).ewm(halflife=HALFLIFE_GAMES, min_periods=1).sum()).fillna(0.0)
-    df["pp_pct_hl35"] = (SPECIAL_TEAMS_PRIOR_OPPS * PRIOR_PP_PCT + hl_ppg) / (SPECIAL_TEAMS_PRIOR_OPPS + hl_ppof)
-    df["pk_pct_hl35"] = 1.0 - (
-        (SPECIAL_TEAMS_PRIOR_OPPS * (1.0 - PRIOR_PK_PCT) + hl_oppg) / (SPECIAL_TEAMS_PRIOR_OPPS + hl_ppoa)
-    )
-
     df["shot_share_szn"] = df["sog_f_szn"] / (df["sog_f_szn"] + df["sog_a_szn"]).clip(lower=1.0)
-    df["shot_share_hl35"] = df["sog_f_hl35"] / (df["sog_f_hl35"] + df["sog_a_hl35"]).clip(lower=1.0)
     df["sh_pct_szn"] = (df["gf_szn"] / df["sog_f_szn"].clip(lower=1.0)).clip(0.04, 0.20)
     df["sv_pct_szn"] = (1.0 - df["ga_szn"] / df["sog_a_szn"].clip(lower=1.0)).clip(0.82, 0.96)
+
+    t_grp = df.groupby("team", sort=False)
 
     prev_dt = t_grp["dt"].shift(1)
     df["days_rest"] = (df["dt"] - prev_dt).dt.days.fillna(3).clip(lower=1, upper=6).astype(float)
@@ -328,7 +290,6 @@ def _compute_pass1_team_stats(logs: pd.DataFrame) -> pd.DataFrame:
 
     for win in (10, 5):
         for col, szn_fallback in [
-            ("win_ind", "win_ind_szn"),
             ("gf", "gf_szn"),
             ("ga", "ga_szn"),
             ("xgf", "xgf_szn"),
@@ -373,7 +334,6 @@ def _compute_pass1_team_stats(logs: pd.DataFrame) -> pd.DataFrame:
         )
 
     for metric in (
-        "win_ind",
         "gf",
         "ga",
         "xgf",
@@ -389,13 +349,7 @@ def _compute_pass1_team_stats(logs: pd.DataFrame) -> pd.DataFrame:
         "ppo_a",
         "pim",
     ):
-        # Sides: HL=35 decayed + Season + 10G composite
-        df[f"{metric}_side_raw"] = (
-            0.45 * df[f"{metric}_hl35"]
-            + 0.35 * df[f"{metric}_szn"]
-            + 0.20 * df[f"{metric}_10g"]
-        )
-        # Totals: Pure recent 50% 10G + 50% 5G form
+        df[f"{metric}_side_raw"] = 0.60 * df[f"{metric}_szn"] + 0.40 * df[f"{metric}_10g"]
         df[f"{metric}_tot_raw"] = 0.50 * df[f"{metric}_10g"] + 0.50 * df[f"{metric}_5g"]
 
     df["sh_pct_tot_raw"] = 0.50 * df["sh_pct_10g"] + 0.50 * df["sh_pct_5g"]
@@ -405,7 +359,6 @@ def _compute_pass1_team_stats(logs: pd.DataFrame) -> pd.DataFrame:
 
 
 def _compute_pass2_sos(pass1_df: pd.DataFrame) -> pd.DataFrame:
-    """Pass 2 (Two-Pass Pre-Game SOS Adjustments on Goals, Shots & xG with HL=35 decay)."""
     df = pass1_df.copy()
 
     opp_lookup = df[
@@ -478,8 +431,6 @@ def _compute_pass2_sos(pass1_df: pd.DataFrame) -> pd.DataFrame:
 
     ts_grp = df.groupby(["team", "season"], sort=False)
     t_grp = df.groupby("team", sort=False)
-    total_cnt = t_grp["gf"].transform(lambda s: s.shift(1).expanding().count()).fillna(0.0)
-    w_hl = total_cnt / (4.0 + total_cnt)
 
     for col, fallback_col in [
         ("sos_gf", "gf_szn"),
@@ -495,11 +446,6 @@ def _compute_pass2_sos(pass1_df: pd.DataFrame) -> pd.DataFrame:
             SEASON_SHRINK_GAMES + df["szn_gp"]
         )
 
-        ewm_rolled = t_grp[g_col].transform(
-            lambda s: s.shift(1).ewm(halflife=HALFLIFE_GAMES, min_periods=1).mean()
-        )
-        df[f"{col}_hl35"] = w_hl * ewm_rolled.fillna(df[f"{col}_szn"]) + (1.0 - w_hl) * df[f"{col}_szn"]
-
         for win in (10, 5):
             rolled = t_grp[g_col].transform(
                 lambda s: s.shift(1).rolling(window=win, min_periods=1).mean()
@@ -510,11 +456,7 @@ def _compute_pass2_sos(pass1_df: pd.DataFrame) -> pd.DataFrame:
             w = (cnt / float(win)).clip(0.0, 1.0)
             df[f"{col}_{win}g"] = w * rolled.fillna(df[f"{col}_szn"]) + (1.0 - w) * df[f"{col}_szn"]
 
-        df[f"{col}_side"] = (
-            0.45 * df[f"{col}_hl35"]
-            + 0.35 * df[f"{col}_szn"]
-            + 0.20 * df[f"{col}_10g"]
-        )
+        df[f"{col}_side"] = 0.60 * df[f"{col}_szn"] + 0.40 * df[f"{col}_10g"]
         df[f"{col}_tot"] = 0.50 * df[f"{col}_10g"] + 0.50 * df[f"{col}_5g"]
 
     return df
@@ -541,11 +483,9 @@ def _latest_team_snapshots(
                 "season_type": 2,
                 "game_date_et": anchor_dt,
                 "commence_time_utc": f"{anchor_dt}T23:59:00Z",
-                "team_raw": team,
                 "team": team,
                 "opponent": last_opp,
                 "is_home": 1,
-                "win_ind": PRIOR_WIN_RATE,
                 "gf": PRIOR_GF,
                 "ga": PRIOR_GA,
                 "reg_gf": PRIOR_GF,
@@ -634,7 +574,6 @@ def _assemble_matchup_features(
         "att_sos_gf_side": float(h["sos_gf_side"]),
         "att_xg_pct_5v5_side": float(h["xg_pct_5v5_side_raw"]),
         "att_corsi_5v5_side": float(h["corsi_5v5_side_raw"]),
-        "att_win_rate_side": float(h["win_ind_side_raw"]),
         "att_sh_pct_10g": float(h["sh_pct_10g"]),
         "att_pp_pct_side": float(h["pp_pct_side_raw"]),
         "att_ppo_f_side": float(h["ppo_f_side_raw"]),
@@ -642,7 +581,6 @@ def _assemble_matchup_features(
         "def_sos_ga_side": float(a["sos_ga_side"]),
         "def_xg_pct_5v5_side": float(a["xg_pct_5v5_side_raw"]),
         "def_corsi_5v5_side": float(a["corsi_5v5_side_raw"]),
-        "def_win_rate_side": float(a["win_ind_side_raw"]),
         "def_sv_pct_10g": float(a["sv_pct_10g"]),
         "def_pk_pct_side": float(a["pk_pct_side_raw"]),
         "def_ppo_a_side": float(a["ppo_a_side_raw"]),
@@ -657,7 +595,6 @@ def _assemble_matchup_features(
         "att_sos_gf_side": float(a["sos_gf_side"]),
         "att_xg_pct_5v5_side": float(a["xg_pct_5v5_side_raw"]),
         "att_corsi_5v5_side": float(a["corsi_5v5_side_raw"]),
-        "att_win_rate_side": float(a["win_ind_side_raw"]),
         "att_sh_pct_10g": float(a["sh_pct_10g"]),
         "att_pp_pct_side": float(a["pp_pct_side_raw"]),
         "att_ppo_f_side": float(a["ppo_f_side_raw"]),
@@ -665,7 +602,6 @@ def _assemble_matchup_features(
         "def_sos_ga_side": float(h["sos_ga_side"]),
         "def_xg_pct_5v5_side": float(h["xg_pct_5v5_side_raw"]),
         "def_corsi_5v5_side": float(h["corsi_5v5_side_raw"]),
-        "def_win_rate_side": float(h["win_ind_side_raw"]),
         "def_sv_pct_10g": float(h["sv_pct_10g"]),
         "def_pk_pct_side": float(h["pk_pct_side_raw"]),
         "def_ppo_a_side": float(h["ppo_a_side_raw"]),
@@ -738,7 +674,6 @@ def _assemble_matchup_features(
 def build_feature_table(
     games_df: pd.DataFrame, mp_df: Optional[pd.DataFrame] = None
 ) -> pd.DataFrame:
-    """Build complete causal HL=35 + MoneyPuck xG + ESPN boxscore feature table."""
     if games_df.empty:
         return pd.DataFrame()
 
