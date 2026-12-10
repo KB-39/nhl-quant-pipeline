@@ -26,12 +26,7 @@ def _needs_training(games_df, force_retrain: bool = False) -> bool:
         with open(config.MODEL_META_JSON, "r", encoding="utf-8") as f:
             meta = json.load(f)
         cal = meta.get("calibration") or {}
-        val = meta.get("validation") or {}
-        if (
-            cal.get("cal_version") != 2
-            or "tot_platt_a" not in cal
-            or "ou_calibration" not in val
-        ):
+        if cal.get("cal_version") != 3 or "weights" not in (meta.get("home_model") or {}):
             return True
         prev_max_date = str(meta.get("date_max") or "")
         post_df = games_df[games_df["game_state"] == "post"]
@@ -67,7 +62,7 @@ def run_pipeline(
 
     # 4. Run live Poisson Score Grid projections for today's slate & tomorrow's early look
     proj_df, inj_report = project.project_slate(feat_df, slate_date_et)
-    tomorrow_df, _ = project.project_slate(feat_df, tomorrow_et)
+    tomorrow_df, tomorrow_inj = project.project_slate(feat_df, tomorrow_et)
     print(
         f"[main] Projected {len(proj_df)} game(s) for {slate_date_et} "
         f"(+{len(tomorrow_df)} early-look games for {tomorrow_et})."
@@ -84,6 +79,7 @@ def run_pipeline(
         slate_date_et,
         tomorrow_df=tomorrow_df,
         tomorrow_et=tomorrow_et,
+        tomorrow_inj=tomorrow_inj,
     )
     print("[main] Pipeline finished successfully.")
 
