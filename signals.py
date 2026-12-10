@@ -274,6 +274,9 @@ def _action_board_rows(proj_df: pd.DataFrame) -> List[str]:
         h_ml = project.format_american(espn_client.parse_american_odds(r.get("home_ml")))
         t_line = espn_client.safe_float(r.get("total_line"))
         t_str = f"O/U {t_line:g}" if t_line is not None else "O/U N/A"
+        aw_pct = round(float(r.get("away_win_prob", 0.5)) * 100)
+        hm_pct = round(float(r.get("home_win_prob", 0.5)) * 100)
+        fair_str = f"Model {aw_pct}/{hm_pct}%"
 
         if ml_pick != "PASS":
             icon = "🔥" if int(r.get("ml_sweet", 0)) == 1 else "🟢"
@@ -283,9 +286,9 @@ def _action_board_rows(proj_df: pd.DataFrame) -> List[str]:
             prob_tag = " [<45%]" if ml_lean_ev_val >= config.EV_EDGE_ML_MIN else ""
             ml_col = f"👀 *{ml_lean}* ({_fmt_ev(ml_lean_ev_val)}){prob_tag} · {t_str}"
         elif a_ml != "N/A" and h_ml != "N/A":
-            ml_col = f"— · {r['away_team']} {a_ml} / {r['home_team']} {h_ml} · {t_str}"
+            ml_col = f"— · {fair_str} · {r['away_team']} {a_ml} / {r['home_team']} {h_ml} · {t_str}"
         else:
-            ml_col = f"— · {t_str}"
+            ml_col = f"— · {fair_str} · {t_str}"
 
         rows.append(f"| {m_str} | {pl_col} | {tot_col} | {ml_col} |")
 
@@ -683,7 +686,7 @@ def render_dashboard(
             "",
             "## 📋 Today's Action Board",
             "",
-            "🔥 Sweet Spot (≥6% EV) · 🟢 Official +EV · 👀 Lean (1–3% EV, ungraded) · 🥅 Goalies (✅Conf 🟡Prob 🔄Proj) · ⚠️ B2B · — Pass",
+            "🔥 Sweet Spot (≥6% EV) · 🟢 Official +EV · 👀 Lean (+0.5–3% EV, ungraded) · 🥅 Goalies (✅Conf 🟡Prob 🔄Proj) · ⚠️ B2B · — Pass",
             "",
             "| Matchup (CT) | Puck Line Play (Juice) | Total Play (Juice) | Moneyline & Book Odds |",
             "| :--- | :--- | :--- | :--- |",
