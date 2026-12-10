@@ -1,5 +1,5 @@
 {
-  "trained_utc": "2026-12-10T03:26:57.754072+00:00",
+  "trained_utc": "2026-12-10T03:41:11.630021+00:00",
   "n_games": 3206,
   "date_min": "2024-10-19",
   "date_max": "2026-12-09",
@@ -81,6 +81,49 @@
       "sum_rest_days",
       "tot_share_mismatch",
       "is_playoff_game"
+    ]
+  },
+  "calibration": {
+    "tau_tie_pull": 0.2184,
+    "eps_empty_net": 0.1719,
+    "obs_ot_so_pct": 23.3,
+    "cal_ot_so_pct": 23.3,
+    "obs_2plus_margin_pct": 58.2,
+    "cal_2plus_margin_pct": 58.2
+  },
+  "validation": {
+    "oof_games": 2670,
+    "ml_accuracy_pct": 57.6,
+    "ml_brier": 0.2413,
+    "ml_log_loss": 0.6754,
+    "pl_home_m15_brier": 0.2121,
+    "pl_away_m15_brier": 0.1909,
+    "ou55_accuracy_pct": 56.3,
+    "ml_buckets": [
+      {
+        "bucket": "<42%",
+        "n": 88,
+        "pred_win_pct": 39.2,
+        "actual_win_pct": 29.5
+      },
+      {
+        "bucket": "42\u201350%",
+        "n": 585,
+        "pred_win_pct": 47.1,
+        "actual_win_pct": 44.3
+      },
+      {
+        "bucket": "50\u201358%",
+        "n": 1205,
+        "pred_win_pct": 54.0,
+        "actual_win_pct": 52.4
+      },
+      {
+        "bucket": "58%+",
+        "n": 792,
+        "pred_win_pct": 62.4,
+        "actual_win_pct": 65.4
+      }
     ]
   }
 }
