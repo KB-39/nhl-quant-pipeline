@@ -69,9 +69,16 @@ def _fmt_ev(ev: Any) -> str:
     return f"+{pct:.1f}% EV" if pct >= 0 else f"{pct:.1f}% EV"
 
 
+def _clean_opt_str(val: Any) -> str:
+    if val is None or (isinstance(val, float) and pd.isna(val)) or pd.isna(val):
+        return ""
+    s = str(val).strip()
+    return "" if s.lower() in {"nan", "none", "null"} else s
+
+
 def _count_slate_signals(proj_df: pd.DataFrame) -> Dict[str, int]:
     if proj_df is None or proj_df.empty:
-        return {"games": 0, "pre": 0, "plays": 0, "sweet": 0, "b2b": 0}
+        return {"games": 0, "pre": 0, "plays": 0, "sweet": 0, "leans": 0, "b2b": 0}
     pre = int((proj_df["game_state"] == "pre").sum())
     ml_n = int((proj_df["ml_pick"].astype(str) != "PASS").sum())
     pl_n = int((proj_df["pl_pick"].astype(str) != "PASS").sum())
@@ -81,6 +88,10 @@ def _count_slate_signals(proj_df: pd.DataFrame) -> Dict[str, int]:
         + (pd.to_numeric(proj_df["pl_sweet"], errors="coerce").fillna(0) == 1).sum()
         + (pd.to_numeric(proj_df["total_sweet"], errors="coerce").fillna(0) == 1).sum()
     )
+    leans_n = 0
+    for col in ("ml_lean", "pl_lean", "total_lean"):
+        if col in proj_df.columns:
+            leans_n += int(proj_df[col].apply(lambda x: bool(_clean_opt_str(x))).sum())
     b2b_n = int(
         (pd.to_numeric(proj_df["home_is_b2b"], errors="coerce").fillna(0) == 1).sum()
         + (pd.to_numeric(proj_df["away_is_b2b"], errors="coerce").fillna(0) == 1).sum()
@@ -90,6 +101,7 @@ def _count_slate_signals(proj_df: pd.DataFrame) -> Dict[str, int]:
         "pre": pre,
         "plays": ml_n + pl_n + tot_n,
         "sweet": sweet_n,
+        "leans": leans_n,
         "b2b": b2b_n,
     }
 
@@ -99,11 +111,12 @@ def _top_edges_lines(proj_df: pd.DataFrame) -> List[str]:
     if proj_df is None or proj_df.empty:
         return ["- ⚪ No NHL games scheduled on today's slate."]
 
-    # Prioritize pre-game edges if any unstarted games exist
     active = proj_df[proj_df["game_state"] == "pre"]
     pool = active if not active.empty else proj_df
 
     edges: List[Dict[str, Any]] = []
+    leans: List[Dict[str, Any]] = []
+
     for _, r in pool.iterrows():
         matchup = f"{r['away_team']} @ {r['home_team']}"
         lam_pair = f"{float(r['lambda_away']):.2f}–{float(r['lambda_home']):.2f}"
@@ -111,8 +124,7 @@ def _top_edges_lines(proj_df: pd.DataFrame) -> List[str]:
 
         if str(r.get("ml_pick") or "PASS") != "PASS":
             ev = float(r["ml_ev"])
-            sweet = int(r.get("ml_sweet", 0)) == 1
-            icon = "🔥" if sweet else "🟢"
+            icon = "🔥" if int(r.get("ml_sweet", 0)) == 1 else "🟢"
             edges.append(
                 {
                     "ev": ev,
@@ -123,10 +135,18 @@ def _top_edges_lines(proj_df: pd.DataFrame) -> List[str]:
                     ),
                 }
             )
+        elif _clean_opt_str(r.get("ml_lean")):
+            ev = float(r["ml_lean_ev"])
+            leans.append(
+                {
+                    "ev": ev,
+                    "line": f"- 👀 *Lean:* **{r['ml_lean']}** ({matchup}{state_tag}) · **+{ev * 100:.1f}% EV** · λ {lam_pair}",
+                }
+            )
+
         if str(r.get("pl_pick") or "PASS") != "PASS":
             ev = float(r["pl_ev"])
-            sweet = int(r.get("pl_sweet", 0)) == 1
-            icon = "🔥" if sweet else "🟢"
+            icon = "🔥" if int(r.get("pl_sweet", 0)) == 1 else "🟢"
             edges.append(
                 {
                     "ev": ev,
@@ -137,10 +157,18 @@ def _top_edges_lines(proj_df: pd.DataFrame) -> List[str]:
                     ),
                 }
             )
+        elif _clean_opt_str(r.get("pl_lean")):
+            ev = float(r["pl_lean_ev"])
+            leans.append(
+                {
+                    "ev": ev,
+                    "line": f"- 👀 *Lean:* **{r['pl_lean']}** ({matchup}{state_tag}) · **+{ev * 100:.1f}% EV** · λ {lam_pair}",
+                }
+            )
+
         if str(r.get("total_pick") or "PASS") != "PASS":
             ev = float(r["total_ev"])
-            sweet = int(r.get("total_sweet", 0)) == 1
-            icon = "🔥" if sweet else "🟢"
+            icon = "🔥" if int(r.get("total_sweet", 0)) == 1 else "🟢"
             edges.append(
                 {
                     "ev": ev,
@@ -151,16 +179,26 @@ def _top_edges_lines(proj_df: pd.DataFrame) -> List[str]:
                     ),
                 }
             )
+        elif _clean_opt_str(r.get("total_lean")):
+            ev = float(r["total_lean_ev"])
+            leans.append(
+                {
+                    "ev": ev,
+                    "line": f"- 👀 *Lean:* **{r['total_lean']}** ({matchup}{state_tag}) · **+{ev * 100:.1f}% EV** · λ_tot {float(r['lambda_total']):.2f}",
+                }
+            )
 
-    if not edges:
-        return ["- ⚪ No plays cleared strict calibrated `+EV%` thresholds on today's slate — full card **PASS**."]
-
-    edges.sort(key=lambda x: x["ev"], reverse=True)
-    return [item["line"] for item in edges[:3]]
+    if edges:
+        edges.sort(key=lambda x: x["ev"], reverse=True)
+        return [item["line"] for item in edges[:3]]
+    if leans:
+        leans.sort(key=lambda x: x["ev"], reverse=True)
+        return [item["line"] for item in leans[:3]]
+    return ["- ⚪ No plays or leans cleared calibrated `+EV%` thresholds — full card **PASS**."]
 
 
 def _action_board_rows(proj_df: pd.DataFrame) -> List[str]:
-    """Build clean 4-column Action Board rows with live status markers and '—' for passes."""
+    """Build clean 4-column Action Board rows with official plays, leans, and '—' for passes."""
     if proj_df is None or proj_df.empty:
         return ["| No games scheduled | — | — | — |"]
 
@@ -185,21 +223,31 @@ def _action_board_rows(proj_df: pd.DataFrame) -> List[str]:
 
         m_str = f"**{r['away_team']} @ {r['home_team']}** · {status_str}{b2b_flag}"
 
+        # Puck Line cell
         pl_pick = str(r.get("pl_pick") or "PASS")
+        pl_lean = _clean_opt_str(r.get("pl_lean"))
         if pl_pick != "PASS":
             icon = "🔥" if int(r.get("pl_sweet", 0)) == 1 else "🟢"
             pl_col = f"{icon} **{pl_pick}** ({_fmt_ev(r.get('pl_ev'))})"
+        elif pl_lean:
+            pl_col = f"👀 *{pl_lean}* ({_fmt_ev(r.get('pl_lean_ev'))})"
         else:
             pl_col = "—"
 
+        # Total cell
         tot_pick = str(r.get("total_pick") or "PASS")
+        tot_lean = _clean_opt_str(r.get("total_lean"))
         if tot_pick != "PASS":
             icon = "🔥" if int(r.get("total_sweet", 0)) == 1 else "🟢"
             tot_col = f"{icon} **{tot_pick}** ({_fmt_ev(r.get('total_ev'))})"
+        elif tot_lean:
+            tot_col = f"👀 *{tot_lean}* ({_fmt_ev(r.get('total_lean_ev'))})"
         else:
             tot_col = "—"
 
+        # Moneyline & Book Odds cell
         ml_pick = str(r.get("ml_pick") or "PASS")
+        ml_lean = _clean_opt_str(r.get("ml_lean"))
         a_ml = project.format_american(espn_client.parse_american_odds(r.get("away_ml")))
         h_ml = project.format_american(espn_client.parse_american_odds(r.get("home_ml")))
         t_line = espn_client.safe_float(r.get("total_line"))
@@ -208,6 +256,8 @@ def _action_board_rows(proj_df: pd.DataFrame) -> List[str]:
         if ml_pick != "PASS":
             icon = "🔥" if int(r.get("ml_sweet", 0)) == 1 else "🟢"
             ml_col = f"{icon} **{ml_pick}** ({_fmt_ev(r.get('ml_ev'))}) · {t_str}"
+        elif ml_lean:
+            ml_col = f"👀 *{ml_lean}* ({_fmt_ev(r.get('ml_lean_ev'))}) · {t_str}"
         elif a_ml != "N/A" and h_ml != "N/A":
             ml_col = f"— · {r['away_team']} {a_ml} / {r['home_team']} {h_ml} · {t_str}"
         else:
@@ -230,10 +280,16 @@ def _tomorrow_preview_section(
     if tomorrow_df is None or tomorrow_df.empty or not tomorrow_et:
         return []
 
+    t_pulse = _count_slate_signals(tomorrow_df)
     header_title = f"📅 Tomorrow's Early Look ({tomorrow_et} ET · Preview Only — Logged at 8 AM / 5 PM CT)"
     lines: List[str] = []
     if promote_open:
         lines.append(f"## {header_title}")
+        lines.append("")
+        lines.append(
+            f"⚡ **Early Pulse:** {t_pulse['games']} Games · 🎯 **{t_pulse['plays']} +EV Plays** "
+            f"({t_pulse['sweet']} 🔥 Sweet Spot) · 👀 {t_pulse['leans']} Leans · ⚠️ {t_pulse['b2b']} B2B"
+        )
         lines.append("")
     else:
         lines.extend(["<details>", f"<summary>{header_title} — {len(tomorrow_df)} Games</summary>", ""])
@@ -249,7 +305,7 @@ def _tomorrow_preview_section(
 
 def _previous_slate_section(log_df: pd.DataFrame, today_et: str) -> List[str]:
     """Render Previous Slate Results audit from strict pre-game logged rows in forward_log.csv."""
-    lines = ["## Previous Slate Results", ""]
+    lines = ["## 🧾 Previous Slate Results", ""]
     if log_df is None or log_df.empty:
         lines.append("⏳ No prior pre-game logged slate completed yet — forward audit begins with upcoming pre-game picks.")
         return lines
@@ -411,7 +467,7 @@ def _math_drawer(proj_df: pd.DataFrame) -> List[str]:
 def _validation_and_chart_drawer(
     meta: Dict[str, Any], log_df: pd.DataFrame
 ) -> List[str]:
-    """Collapsible Walk-Forward Calibration Audit & Cumulative P&L Chart."""
+    """Collapsible Unseen Out-of-Sample Calibration Audit & Cumulative P&L Chart."""
     lines = [
         "<details>",
         "<summary>🧪 Model Validation, Calibration Audit & P&L Curve</summary>",
@@ -422,15 +478,19 @@ def _validation_and_chart_drawer(
     cal = meta.get("calibration") or {}
 
     if val:
-        lines.append("### Out-of-Sample Walk-Forward Backtest (Real Historical NHL Games)")
+        lines.append("### Unseen Out-of-Sample Walk-Forward Backtest (Real Historical NHL Games)")
         lines.append("")
         lines.append("| Validation Metric | Result |")
         lines.append("| :--- | :--- |")
-        lines.append(f"| Out-of-Fold Sample | {val.get('oof_games', 0):,} Games ({meta.get('date_min', '')} to {meta.get('date_max', '')}) |")
+        lines.append(f"| Unseen Holdout OOF Sample | {val.get('oof_games', 0):,} Games ({meta.get('date_min', '')} to {meta.get('date_max', '')}) |")
         lines.append(f"| Moneyline Accuracy / Brier / LogLoss | **{val.get('ml_accuracy_pct', 0.0)}%** · Brier {val.get('ml_brier', 0.0)} · LogLoss {val.get('ml_log_loss', 0.0)} |")
-        lines.append(f"| Totals (O/U 5.5) Walk-Forward Accuracy | **{val.get('ou55_accuracy_pct', 0.0)}%** |")
+        lines.append(f"| Totals (O/U 5.5) Accuracy | **{val.get('ou55_accuracy_pct', 0.0)}%** |")
         lines.append(
-            f"| Goalie-Pull Calibration (τ tie={cal.get('tau_tie_pull', 0.0)}, ε empty-net={cal.get('eps_empty_net', 0.0)}) | "
+            f"| Spread Slope & NB Dispersion | Margin Slope `{cal.get('margin_slope', 1.0)}` · "
+            f"Tot Shift `{cal.get('tot_mean_shift', 0.0):+g}` · NB φ `{cal.get('tot_dispersion_phi', 0.0)}` |"
+        )
+        lines.append(
+            f"| Goalie-Pull Calibration (τ={cal.get('tau_tie_pull', 0.0)}, ε={cal.get('eps_empty_net', 0.0)}) | "
             f"OT/SO: {cal.get('cal_ot_so_pct', 0.0)}% vs {cal.get('obs_ot_so_pct', 0.0)}% actual · "
             f"2+ Margin: {cal.get('cal_2plus_margin_pct', 0.0)}% vs {cal.get('obs_2plus_margin_pct', 0.0)}% actual |"
         )
@@ -438,7 +498,7 @@ def _validation_and_chart_drawer(
 
         buckets = val.get("ml_buckets") or []
         if buckets:
-            lines.append("**Home Win Probability Calibration (Out-of-Fold):**")
+            lines.append("**Home Win Probability Calibration (Unseen OOF):**")
             lines.append("")
             lines.append("| Pred Prob Bucket | Games | Model Avg Win% | Actual Win% |")
             lines.append("| :--- | :--- | :--- | :--- |")
@@ -447,11 +507,22 @@ def _validation_and_chart_drawer(
                     f"| {b['bucket']} | {b['n']} | {b['pred_win_pct']}% | {b['actual_win_pct']}% |"
                 )
             lines.append("")
+
+        ou_cal = val.get("ou_calibration") or []
+        if ou_cal:
+            lines.append("**Totals O/U Calibration (Unseen OOF):**")
+            lines.append("")
+            lines.append("| Book Line | Model Avg Over% | Actual Over% | O/U Accuracy |")
+            lines.append("| :--- | :--- | :--- | :--- |")
+            for o in ou_cal:
+                lines.append(
+                    f"| {o['line']} | {o['pred_over_pct']}% | {o['actual_over_pct']}% | {o['acc_pct']}% |"
+                )
+            lines.append("")
     else:
         lines.append("Model validation metrics will appear after next retrain.")
         lines.append("")
 
-    # Live Cumulative Unit P&L Mermaid Chart (once 2+ graded slates exist)
     pnl_series = forward_log.compute_daily_pnl_series(log_df)
     if len(pnl_series) >= 2:
         x_labels = ", ".join(f'"{p["date_et"][5:]}"' for p in pnl_series[-20:])
@@ -533,7 +604,7 @@ def render_dashboard(
         "",
         f"**Last Sync:** {now_ct} | **Engine:** Calibrated 11×11 Poisson Grid · Shootout-Normalized `RidgeCV` · Strict `.shift(1)` + Two-Pass SOS · `+EV%` Filtered",
         "",
-        f"⚡ **Slate Pulse:** {pulse['games']} Games ({pulse['pre']} Pre-Game) · 🎯 **{pulse['plays']} +EV Plays** ({pulse['sweet']} 🔥 Sweet Spot) · ⚠️ {pulse['b2b']} B2B Spots",
+        f"⚡ **Slate Pulse:** {pulse['games']} Games ({pulse['pre']} Pre-Game) · 🎯 **{pulse['plays']} +EV Plays** ({pulse['sweet']} 🔥 Sweet Spot) · 👀 {pulse['leans']} Leans · ⚠️ {pulse['b2b']} B2B",
         "",
         "## 📈 Live Model Performance & P&L",
         "",
@@ -555,6 +626,8 @@ def render_dashboard(
             "",
             "## 📋 Today's Action Board",
             "",
+            "🔥 Sweet Spot (≥6% EV) · 🟢 Official +EV · 👀 Lean (1–3% EV, ungraded) · ⚠️ B2B · — Pass",
+            "",
             "| Matchup (CT) | Puck Line Play (Juice) | Total Play (Juice) | Moneyline & Book Odds |",
             "| :--- | :--- | :--- | :--- |",
         ]
@@ -562,7 +635,6 @@ def render_dashboard(
     lines.extend(_action_board_rows(proj_df))
     lines.append("")
 
-    # Tomorrow's early look (promoted automatically if tonight's slate is already live/final)
     tomorrow_lines = _tomorrow_preview_section(tomorrow_df, tomorrow_et, promote_open=all_started)
     if tomorrow_lines:
         lines.extend(tomorrow_lines)
