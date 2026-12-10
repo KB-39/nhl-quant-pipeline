@@ -1,6 +1,6 @@
 # NHL Quantitative Betting Dashboard
 
-**Status:** LIVE | **Slate Date (ET):** 2026-12-09 | **Last Sync:** Dec 9, 2026 · 9:38 PM CT | **Sample:** 3,206 Real NHL Games
+**Status:** LIVE | **Slate Date (ET):** 2026-12-09 | **Last Sync:** Dec 9, 2026 · 9:39 PM CT | **Sample:** 3,206 Real NHL Games
 
 Joint Poisson Score Grid (11x11) · Shootout-Normalized RidgeCV · Strict `.shift(1)` + Two-Pass SOS · `+EV%` Filtered
 
@@ -8,11 +8,11 @@ Joint Poisson Score Grid (11x11) · Shootout-Normalized RidgeCV · Strict `.shif
 
 | Market Tier | Record (W-L-P) | Win % | Net Units | ROI % | Goal MAE |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| Moneyline (+EV) | 0-0 | 0.0% | 0.00u | 0.0% | Side: Live 2.07 |
-| Puck Line (ATS) | 0-1 | 0.0% | -1.55u | -100.0% | — |
-| Dedicated Totals | 0-0 | 0.0% | 0.00u | 0.0% | Total: Live 2.55 |
-| Sweet Spot (EV >= 6%) | 0-1 | 0.0% | -1.55u | -100.0% | — |
-| **All Graded Plays** | **0-1** | **0.0%** | **-1.55u** | **-100.0%** | — |
+| Moneyline (+EV) | 0-0 | 0.0% | 0.00u | 0.0% | Side: CV 1.38 |
+| Puck Line (ATS) | 0-0 | 0.0% | 0.00u | 0.0% | — |
+| Dedicated Totals | 0-0 | 0.0% | 0.00u | 0.0% | Total: CV 1.86 |
+| Sweet Spot (EV >= 6%) | 0-0 | 0.0% | 0.00u | 0.0% | — |
+| **All Graded Plays** | **0-0** | **0.0%** | **0.00u** | **0.0%** | — |
 
 ## Today's Top Edges
 
@@ -28,7 +28,7 @@ Joint Poisson Score Grid (11x11) · Shootout-Normalized RidgeCV · Strict `.shif
 
 ## Previous Slate Results
 
-No completed prior logged slate yet — awaiting final scores.
+No prior logged slate available yet — tracking begins with today's card.
 
 <details>
 <summary>Active Injuries & B2B Goalie Adjustments (Impact >= 0.10G)</summary>
