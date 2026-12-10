@@ -30,6 +30,7 @@ def load_calibration_params() -> Dict[str, float]:
         "margin_intercept": 0.0,
         "tau_tie_pull": 0.0,
         "eps_empty_net": 0.0,
+        "w_logit_ml": 0.5,
         "tot_mean_shift": 0.0,
         "tot_platt_a": 0.0,
         "tot_platt_b": 1.0,
@@ -45,6 +46,7 @@ def load_calibration_params() -> Dict[str, float]:
             "margin_intercept": float(cal.get("margin_intercept", 0.0)),
             "tau_tie_pull": float(cal.get("tau_tie_pull", 0.0)),
             "eps_empty_net": float(cal.get("eps_empty_net", 0.0)),
+            "w_logit_ml": float(cal.get("w_logit_ml", 0.5)),
             "tot_mean_shift": float(cal.get("tot_mean_shift", 0.0)),
             "tot_platt_a": float(cal.get("tot_platt_a", 0.0)),
             "tot_platt_b": float(cal.get("tot_platt_b", 1.0)),
@@ -218,13 +220,18 @@ def _evaluate_matchup_markets(
     eps: float,
     platt_a: float,
     platt_b: float,
+    blended_home_win_prob: Optional[float] = None,
 ) -> Dict[str, Any]:
     home = str(row["home_team"])
     away = str(row["away_team"])
 
     grid_info = build_poisson_grid(lambda_home, lambda_away, tau_tie=tau, eps_en=eps)
-    home_win_prob = grid_info["home_win_prob"]
-    away_win_prob = grid_info["away_win_prob"]
+    home_win_prob = (
+        float(np.clip(blended_home_win_prob, 0.02, 0.98))
+        if blended_home_win_prob is not None
+        else grid_info["home_win_prob"]
+    )
+    away_win_prob = 1.0 - home_win_prob
 
     # 1. Moneyline +EV & Lean Evaluation
     home_ml = espn_client.parse_american_odds(row.get("home_ml"))
@@ -468,16 +475,23 @@ def project_slate(
         by=["commence_time_utc", "game_id"], ascending=[True, True]
     ).reset_index(drop=True)
 
-    model_home, model_away, model_total = model.load_models()
+    unified_goal_pipe, _, model_total, model_ml = model.load_models()
     cal = load_calibration_params()
 
     X_home = features.get_side_feature_matrix(slate, "home")
     X_away = features.get_side_feature_matrix(slate, "away")
     X_tot = features.get_total_feature_matrix(slate)
 
-    raw_lam_h = model_home.predict(X_home)
-    raw_lam_a = model_away.predict(X_away)
+    Xh_u = X_home.copy()
+    Xh_u["is_home"] = 1.0
+    Xa_u = X_away.copy()
+    Xa_u["is_home"] = 0.0
+    X_diff = (X_home - X_away).astype(float)
+
+    raw_lam_h = unified_goal_pipe.predict(Xh_u)
+    raw_lam_a = unified_goal_pipe.predict(Xa_u)
     raw_lam_t = model_total.predict(X_tot)
+    p_logit_ml = model_ml.predict_proba(X_diff)[:, 1]
 
     b2b_teams: Dict[str, bool] = {}
     for _, r in slate.iterrows():
@@ -489,6 +503,7 @@ def project_slate(
         slate, target_date_et, inj_report, use_dailyfaceoff=use_dailyfaceoff
     )
 
+    w_log = cal["w_logit_ml"]
     proj_rows: List[Dict[str, Any]] = []
     for idx, row in slate.iterrows():
         home = str(row["home_team"])
@@ -511,8 +526,8 @@ def project_slate(
         ra_base = float(raw_lam_a[idx])
         lam_sum = rh_base + ra_base
         cal_diff = cal["margin_intercept"] + cal["margin_slope"] * (rh_base - ra_base)
-        cal_h_base = 0.5 * (lam_sum + cal_diff)
-        cal_a_base = 0.5 * (lam_sum - cal_diff)
+        cal_h_base = float(np.clip(0.5 * (lam_sum + cal_diff), config.MIN_EXPECTED_GOALS, config.MAX_EXPECTED_GOALS))
+        cal_a_base = float(np.clip(0.5 * (lam_sum - cal_diff), config.MIN_EXPECTED_GOALS, config.MAX_EXPECTED_GOALS))
 
         lam_h = float(
             np.clip(
@@ -540,6 +555,17 @@ def project_slate(
             )
         )
 
+        # Blend LogisticRegressionCV + Poisson Base, then apply exact live Goalie & Injury Poisson delta
+        base_grid = build_poisson_grid(
+            cal_h_base, cal_a_base, tau_tie=cal["tau_tie_pull"], eps_en=cal["eps_empty_net"]
+        )
+        adj_grid = build_poisson_grid(
+            lam_h, lam_a, tau_tie=cal["tau_tie_pull"], eps_en=cal["eps_empty_net"]
+        )
+        base_blend = w_log * float(p_logit_ml[idx]) + (1.0 - w_log) * base_grid["home_win_prob"]
+        live_delta = adj_grid["home_win_prob"] - base_grid["home_win_prob"]
+        blended_home_ml = float(np.clip(base_blend + live_delta, 0.02, 0.98))
+
         mkt = _evaluate_matchup_markets(
             row,
             lam_h,
@@ -549,6 +575,7 @@ def project_slate(
             cal["eps_empty_net"],
             cal["tot_platt_a"],
             cal["tot_platt_b"],
+            blended_home_win_prob=blended_home_ml,
         )
 
         proj_rows.append(
