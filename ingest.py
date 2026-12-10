@@ -24,6 +24,12 @@ GAME_COLUMNS = [
     "away_team",
     "home_team_id",
     "away_team_id",
+    "home_probable_goalie",
+    "home_probable_goalie_id",
+    "home_probable_status",
+    "away_probable_goalie",
+    "away_probable_goalie_id",
+    "away_probable_status",
     "home_score",
     "away_score",
     "home_reg_goals",
@@ -103,12 +109,10 @@ PLAYER_COLUMNS = [
 
 
 def today_et_str() -> str:
-    """Return today's date string (YYYY-MM-DD) locked to America/New_York."""
     return datetime.now(ET_ZONE).strftime("%Y-%m-%d")
 
 
 def tomorrow_et_str(base_date_et: str | None = None) -> str:
-    """Return tomorrow's date string (YYYY-MM-DD) locked to America/New_York."""
     if base_date_et:
         d0 = datetime.strptime(base_date_et, "%Y-%m-%d").date()
     else:
@@ -122,7 +126,13 @@ def _load_existing_games() -> pd.DataFrame:
     try:
         df = pd.read_csv(
             config.GAMES_CSV,
-            dtype={"game_id": str, "home_team_id": str, "away_team_id": str},
+            dtype={
+                "game_id": str,
+                "home_team_id": str,
+                "away_team_id": str,
+                "home_probable_goalie_id": str,
+                "away_probable_goalie_id": str,
+            },
         )
         for col in GAME_COLUMNS:
             if col not in df.columns:
@@ -148,9 +158,6 @@ def _load_existing_player_logs() -> pd.DataFrame:
 
 
 def _build_dates_to_fetch(existing_games: pd.DataFrame) -> List[str]:
-    """
-    Build the exact list of ET dates (YYYYMMDD) to query from ESPN scoreboard.
-    """
     today_et = datetime.now(ET_ZONE).date()
     tomorrow_str = (today_et + timedelta(days=1)).strftime("%Y-%m-%d")
 
@@ -243,8 +250,20 @@ def run_ingest(force_full: bool = False) -> Tuple[pd.DataFrame, pd.DataFrame]:
                 "over_odds",
                 "under_odds",
             }
+            probable_keys = {
+                "home_probable_goalie",
+                "home_probable_goalie_id",
+                "home_probable_status",
+                "away_probable_goalie",
+                "away_probable_goalie_id",
+                "away_probable_status",
+            }
             for k, v in parsed.items():
                 if k in odds_keys:
+                    continue
+                if k in probable_keys:
+                    if v:
+                        merged_row[k] = v
                     continue
                 merged_row[k] = v
 
@@ -268,8 +287,6 @@ def run_ingest(force_full: bool = False) -> Tuple[pd.DataFrame, pd.DataFrame]:
     today_str = today_et_str()
     tomorrow_str = tomorrow_et_str(today_str)
 
-    # Fetch summaries for completed games needing boxscores/players AND
-    # for today's/tomorrow's 'pre' or 'in' games missing pickcenter odds
     summaries_needed: List[str] = []
     for gid, row in games_map.items():
         state = str(row.get("game_state") or "pre")
@@ -283,11 +300,15 @@ def run_ingest(force_full: bool = False) -> Tuple[pd.DataFrame, pd.DataFrame]:
             if needs_box or needs_players:
                 summaries_needed.append(gid)
         elif state in ("pre", "in") and today_str <= gdate <= tomorrow_str:
-            if espn_client.odds_incomplete(row):
+            missing_prob = not (
+                str(row.get("home_probable_goalie") or "").strip()
+                and str(row.get("away_probable_goalie") or "").strip()
+            )
+            if espn_client.odds_incomplete(row) or (gdate == today_str and missing_prob):
                 summaries_needed.append(gid)
 
     print(
-        f"[ingest] Fetching {len(summaries_needed)} ESPN game summaries (boxscores & pickcenter)..."
+        f"[ingest] Fetching {len(summaries_needed)} ESPN game summaries (boxscores, pickcenter & probables)..."
     )
     summaries = espn_client.fetch_summaries_parallel(summaries_needed)
 
@@ -309,6 +330,11 @@ def run_ingest(force_full: bool = False) -> Tuple[pd.DataFrame, pd.DataFrame]:
                 odds_cache, gid, str(row.get("game_state") or "pre"), pick_odds
             )
             row.update(merged_odds)
+
+        prob_dict = parsed_sum.get("probables") or {}
+        for k, v in prob_dict.items():
+            if v:
+                row[k] = v
 
         if str(row.get("game_state")) == "post":
             stats_dict = parsed_sum.get("stats") or {}
