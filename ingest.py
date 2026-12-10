@@ -1,0 +1,377 @@
+from __future__ import annotations
+
+from datetime import datetime, timedelta
+from typing import Any, Dict, List, Set, Tuple
+from zoneinfo import ZoneInfo
+
+import pandas as pd
+
+import config
+import espn_client
+
+ET_ZONE = ZoneInfo(config.TZ_ET)
+
+GAME_COLUMNS = [
+    "game_id",
+    "season",
+    "season_type",
+    "game_date_et",
+    "commence_time_utc",
+    "commence_time_ct",
+    "game_state",
+    "status_desc",
+    "home_team",
+    "away_team",
+    "home_team_id",
+    "away_team_id",
+    "home_score",
+    "away_score",
+    "home_reg_goals",
+    "away_reg_goals",
+    "home_real_goals",
+    "away_real_goals",
+    "is_ot",
+    "is_so",
+    "is_ot_so",
+    "home_winner",
+    "odds_provider",
+    "home_ml",
+    "away_ml",
+    "home_spread",
+    "away_spread",
+    "home_spread_odds",
+    "away_spread_odds",
+    "total_line",
+    "over_odds",
+    "under_odds",
+    "boxscore_loaded",
+    "home_sog",
+    "away_sog",
+    "home_pp_goals",
+    "away_pp_goals",
+    "home_pp_opps",
+    "away_pp_opps",
+    "home_sh_goals",
+    "away_sh_goals",
+    "home_pim",
+    "away_pim",
+    "home_penalties",
+    "away_penalties",
+    "home_hits",
+    "away_hits",
+    "home_blocked_shots",
+    "away_blocked_shots",
+    "home_takeaways",
+    "away_takeaways",
+    "home_giveaways",
+    "away_giveaways",
+    "home_fo_won",
+    "away_fo_won",
+    "home_fo_pct",
+    "away_fo_pct",
+]
+
+PLAYER_COLUMNS = [
+    "game_id",
+    "season",
+    "game_date_et",
+    "team",
+    "opponent",
+    "home_away",
+    "athlete_id",
+    "player_name",
+    "position",
+    "stat_group",
+    "is_goalie",
+    "starter",
+    "toi_min",
+    "goals",
+    "assists",
+    "points",
+    "sog",
+    "plus_minus",
+    "blocked_shots",
+    "hits",
+    "pim",
+    "pp_toi_min",
+    "sh_toi_min",
+    "goalie_sa",
+    "goalie_ga",
+    "goalie_saves",
+    "goalie_sv_pct",
+]
+
+
+def today_et_str() -> str:
+    """Return today's date string (YYYY-MM-DD) locked to America/New_York."""
+    return datetime.now(ET_ZONE).strftime("%Y-%m-%d")
+
+
+def _load_existing_games() -> pd.DataFrame:
+    if not config.GAMES_CSV.exists():
+        return pd.DataFrame(columns=GAME_COLUMNS)
+    try:
+        df = pd.read_csv(config.GAMES_CSV, dtype={"game_id": str, "home_team_id": str, "away_team_id": str})
+        for col in GAME_COLUMNS:
+            if col not in df.columns:
+                df[col] = pd.NA
+        return df[GAME_COLUMNS].copy()
+    except Exception:
+        return pd.DataFrame(columns=GAME_COLUMNS)
+
+
+def _load_existing_player_logs() -> pd.DataFrame:
+    if not config.PLAYER_LOGS_CSV.exists():
+        return pd.DataFrame(columns=PLAYER_COLUMNS)
+    try:
+        df = pd.read_csv(config.PLAYER_LOGS_CSV, dtype={"game_id": str, "athlete_id": str})
+        for col in PLAYER_COLUMNS:
+            if col not in df.columns:
+                df[col] = pd.NA
+        return df[PLAYER_COLUMNS].copy()
+    except Exception:
+        return pd.DataFrame(columns=PLAYER_COLUMNS)
+
+
+def _build_dates_to_fetch(existing_games: pd.DataFrame) -> List[str]:
+    """
+    Build the exact list of ET dates (YYYYMMDD) to query from ESPN scoreboard:
+    - Initial bootstrap: all season windows from 2024-10-04 through tomorrow ET.
+    - Incremental runs: any missing historical season dates + rolling lookback window
+      (today - INGEST_REFRESH_LOOKBACK_DAYS through today + 1).
+    """
+    today_et = datetime.now(ET_ZONE).date()
+    tomorrow_str = (today_et + timedelta(days=1)).strftime("%Y-%m-%d")
+
+    all_expected_dates: List[str] = []
+    for _, (start_str, end_str) in sorted(config.SEASON_WINDOWS.items()):
+        bound_end = end_str if end_str is not None else tomorrow_str
+        if bound_end > tomorrow_str:
+            bound_end = tomorrow_str
+        if start_str <= bound_end:
+            all_expected_dates.extend(espn_client.date_range_yyyymmdd(start_str, bound_end))
+
+    if existing_games.empty:
+        return all_expected_dates
+
+    # Identify the rolling refresh window (recent days + today + tomorrow)
+    lookback_start = (today_et - timedelta(days=config.INGEST_REFRESH_LOOKBACK_DAYS)).strftime("%Y-%m-%d")
+    refresh_dates = set(espn_client.date_range_yyyymmdd(lookback_start, tomorrow_str))
+
+    # Also ensure any unfinished/in-progress games' dates or unscraped recent dates get checked
+    unfinished_mask = existing_games["game_state"].isin(["pre", "in"])
+    for d in existing_games.loc[unfinished_mask, "game_date_et"].dropna().astype(str):
+        try:
+            refresh_dates.add(d.replace("-", ""))
+        except Exception:
+            continue
+
+    # Check if we already have completed historical seasons loaded
+    covered_seasons = set(existing_games["season"].dropna().astype(int).tolist())
+    max_existing_date = str(existing_games["game_date_et"].dropna().max() or "")
+    missing_dates: Set[str] = set()
+
+    for season_year, (start_str, end_str) in sorted(config.SEASON_WINDOWS.items()):
+        bound_end = end_str if end_str is not None else tomorrow_str
+        if bound_end > tomorrow_str:
+            bound_end = tomorrow_str
+        if season_year not in covered_seasons:
+            missing_dates.update(espn_client.date_range_yyyymmdd(start_str, bound_end))
+        elif max_existing_date and season_year == config.CURRENT_SEASON:
+            gap_start = max(start_str, max_existing_date)
+            if gap_start <= bound_end:
+                missing_dates.update(espn_client.date_range_yyyymmdd(gap_start, bound_end))
+
+    target_dates = sorted(refresh_dates | missing_dates)
+    return target_dates
+
+
+def run_ingest(force_full: bool = False) -> Tuple[pd.DataFrame, pd.DataFrame]:
+    """
+    Synchronize real historical and live ESPN NHL data into data/nhl_games.csv,
+    data/player_gamelogs_2026.csv, and data/odds_cache.csv.
+    Returns (games_df, player_logs_df).
+    """
+    config.ensure_directories()
+
+    existing_games = pd.DataFrame(columns=GAME_COLUMNS) if force_full else _load_existing_games()
+    existing_players = pd.DataFrame(columns=PLAYER_COLUMNS) if force_full else _load_existing_player_logs()
+    odds_cache = espn_client.load_odds_cache()
+
+    dates_to_fetch = _build_dates_to_fetch(existing_games)
+    print(f"[ingest] Fetching {len(dates_to_fetch)} scoreboard date(s) from ESPN...")
+    scoreboards = espn_client.fetch_scoreboards_parallel(dates_to_fetch)
+
+    # Index existing games by game_id so unrefetched historical rows remain intact
+    games_map: Dict[str, Dict[str, Any]] = {}
+    if not existing_games.empty:
+        for _, row in existing_games.iterrows():
+            gid = str(row["game_id"])
+            games_map[gid] = row.to_dict()
+
+    # Merge freshly fetched scoreboard events
+    refreshed_ids: Set[str] = set()
+    for _, payload in sorted(scoreboards.items()):
+        for event in payload.get("events") or []:
+            parsed = espn_client.parse_scoreboard_event(event)
+            if not parsed or not parsed.get("game_id"):
+                continue
+            gid = str(parsed["game_id"])
+            refreshed_ids.add(gid)
+
+            prior = games_map.get(gid, {})
+            # Preserve existing loaded boxscore stats if game is already finalized
+            merged_row = dict(prior)
+            for k, v in parsed.items():
+                if k in (
+                    "odds_provider",
+                    "home_ml",
+                    "away_ml",
+                    "home_spread",
+                    "away_spread",
+                    "home_spread_odds",
+                    "away_spread_odds",
+                    "total_line",
+                    "over_odds",
+                    "under_odds",
+                ):
+                    continue
+                merged_row[k] = v
+
+            # Sticky odds merge + cache update
+            fresh_odds = {
+                k: parsed.get(k)
+                for k in (
+                    "odds_provider",
+                    "home_ml",
+                    "away_ml",
+                    "home_spread",
+                    "away_spread",
+                    "home_spread_odds",
+                    "away_spread_odds",
+                    "total_line",
+                    "over_odds",
+                    "under_odds",
+                )
+            }
+            sticky = espn_client.update_odds_cache(
+                odds_cache, gid, str(parsed["game_state"]), fresh_odds
+            )
+            merged_row.update(sticky)
+
+            if pd.isna(merged_row.get("boxscore_loaded")):
+                merged_row["boxscore_loaded"] = 0
+
+            games_map[gid] = merged_row
+
+    # Track which games already exist in player_gamelogs_2026.csv
+    logged_player_game_ids: Set[str] = set()
+    if not existing_players.empty:
+        logged_player_game_ids = set(existing_players["game_id"].dropna().astype(str).unique())
+
+    today_str = today_et_str()
+    tomorrow_str = (datetime.now(ET_ZONE).date() + timedelta(days=1)).strftime("%Y-%m-%d")
+
+    # Determine which events need a summary?event={id} call:
+    # 1. Completed games missing boxscore stats (boxscore_loaded != 1)
+    # 2. Completed games (season >= 2026) missing from player_gamelogs_2026.csv
+    # 3. Upcoming / today's / tomorrow's 'pre' games with incomplete scoreboard odds (pickcenter fallback)
+    summaries_needed: List[str] = []
+    for gid, row in games_map.items():
+        state = str(row.get("game_state") or "pre")
+        season_val = espn_client.safe_int(row.get("season")) or 0
+        box_loaded = espn_client.safe_int(row.get("boxscore_loaded")) or 0
+        gdate = str(row.get("game_date_et") or "")
+
+        if state == "post":
+            needs_box = box_loaded != 1
+            needs_players = (season_val >= 2026) and (gid not in logged_player_game_ids)
+            if needs_box or needs_players:
+                summaries_needed.append(gid)
+        elif state == "pre" and today_str <= gdate <= tomorrow_str:
+            if espn_client.odds_incomplete(row):
+                summaries_needed.append(gid)
+
+    print(f"[ingest] Fetching {len(summaries_needed)} ESPN game summaries (boxscores & pickcenter)...")
+    summaries = espn_client.fetch_summaries_parallel(summaries_needed)
+
+    new_player_rows: List[Dict[str, Any]] = []
+    updated_player_gids: Set[str] = set()
+
+    for gid, summary in summaries.items():
+        row = games_map.get(gid)
+        if not row:
+            continue
+        parsed_sum, p_rows = espn_client.parse_summary_boxscore_and_odds(summary, row)
+
+        # Update sticky odds from pickcenter fallback
+        pick_odds = parsed_sum.get("odds") or {}
+        if any(pick_odds.get(k) is not None for k in ("home_ml", "away_ml", "home_spread", "total_line")):
+            merged_odds = espn_client.update_odds_cache(
+                odds_cache, gid, str(row.get("game_state") or "pre"), pick_odds
+            )
+            row.update(merged_odds)
+
+        # Update team boxscore stats for completed games
+        if str(row.get("game_state")) == "post":
+            stats_dict = parsed_sum.get("stats") or {}
+            row.update(stats_dict)
+
+            season_val = espn_client.safe_int(row.get("season")) or 0
+            if season_val >= 2026 and p_rows:
+                new_player_rows.extend(p_rows)
+                updated_player_gids.add(gid)
+
+        games_map[gid] = row
+
+    # Persist sticky odds cache
+    espn_client.save_odds_cache(odds_cache)
+
+    # Assemble & save games DataFrame sorted chronologically
+    games_df = pd.DataFrame(list(games_map.values()))
+    for col in GAME_COLUMNS:
+        if col not in games_df.columns:
+            games_df[col] = pd.NA
+    games_df = games_df[GAME_COLUMNS].copy()
+    games_df = games_df.drop_duplicates(subset=["game_id"], keep="last")
+    games_df = games_df.sort_values(
+        by=["game_date_et", "commence_time_utc", "game_id"],
+        ascending=[True, True, True],
+    ).reset_index(drop=True)
+    games_df.to_csv(config.GAMES_CSV, index=False)
+
+    # Assemble & save player_gamelogs_2026.csv (season >= 2026)
+    if new_player_rows:
+        new_p_df = pd.DataFrame(new_player_rows)[PLAYER_COLUMNS]
+        if not existing_players.empty:
+            existing_players = existing_players[
+                ~existing_players["game_id"].astype(str).isin(updated_player_gids)
+            ].copy()
+            players_df = pd.concat([existing_players, new_p_df], ignore_index=True)
+        else:
+            players_df = new_p_df
+    else:
+        players_df = existing_players.copy()
+
+    if not players_df.empty:
+        players_df = players_df.drop_duplicates(
+            subset=["game_id", "team", "athlete_id"], keep="last"
+        )
+        players_df = players_df.sort_values(
+            by=["game_date_et", "game_id", "team", "is_goalie", "toi_min"],
+            ascending=[True, True, True, True, False],
+        ).reset_index(drop=True)
+        players_df.to_csv(config.PLAYER_LOGS_CSV, index=False)
+    else:
+        pd.DataFrame(columns=PLAYER_COLUMNS).to_csv(config.PLAYER_LOGS_CSV, index=False)
+
+    post_count = int((games_df["game_state"] == "post").sum()) if not games_df.empty else 0
+    print(
+        f"[ingest] Complete: {len(games_df)} total games ({post_count} final), "
+        f"{len(players_df)} skater/goalie gamelog rows."
+    )
+    return games_df, players_df
+
+
+if __name__ == "__main__":
+    run_ingest()
