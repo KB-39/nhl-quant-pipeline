@@ -28,7 +28,7 @@ def _needs_training(games_df, force_retrain: bool = False) -> bool:
             meta = json.load(f)
         cal = meta.get("calibration") or {}
         home_feats = set((meta.get("home_model") or {}).get("features") or [])
-        if cal.get("cal_version") != 5 or "att_sos_xgf_side" not in home_feats:
+        if cal.get("cal_version") != 6 or "att_win_rate_side" not in home_feats:
             return True
         prev_max_date = str(meta.get("date_max") or "")
         post_df = games_df[games_df["game_state"] == "post"]
@@ -48,16 +48,16 @@ def run_pipeline(
     tomorrow_et = ingest.tomorrow_et_str(slate_date_et)
     print(f"[main] Starting NHL Quant Pipeline for ET slate date: {slate_date_et}")
 
-    # 1. Ingest real ESPN historical + live games, boxscores, player logs, odds, & probables
+    # 1. Ingest real ESPN historical (2023-2026) + live games, boxscores, player logs, odds, & probables
     games_df, _ = ingest.run_ingest(force_full=force_full_ingest)
 
-    # 2. Sync MoneyPuck game-by-game xG/Corsi + season goalie GSAx/60
+    # 2. Sync MoneyPuck game-by-game xG/Corsi (2023-2026) + multi-season goalie GSAx/60
     post_df = games_df[games_df["game_state"] == "post"]
     latest_post_date = str(post_df["game_date_et"].max() or "") if not post_df.empty else ""
     mp_df = moneypuck_client.sync_moneypuck_games(latest_post_date)
     moneypuck_client.sync_moneypuck_goalies()
 
-    # 3. Build strictly causal .shift(1) + Two-Pass SOS feature table (MoneyPuck xG + ESPN)
+    # 3. Build strictly causal HL=35 + MoneyPuck xG + Two-Pass SOS feature table
     feat_df = features.build_feature_table(games_df, mp_df=mp_df)
     if feat_df.empty:
         raise RuntimeError("Feature table is empty — check ESPN ingestion data.")
