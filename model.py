@@ -10,7 +10,7 @@ import pandas as pd
 from scipy.optimize import minimize
 from scipy.special import expit, logit
 from scipy.stats import poisson
-from sklearn.linear_model import RidgeCV
+from sklearn.linear_model import LogisticRegressionCV, RidgeCV
 from sklearn.metrics import brier_score_loss, log_loss, mean_absolute_error, mean_squared_error
 from sklearn.model_selection import TimeSeriesSplit
 from sklearn.pipeline import Pipeline
@@ -20,49 +20,144 @@ import config
 import features
 
 ALPHA_GRID = np.logspace(-1, 5, 61)
+MODEL_ML_PKL = config.MODELS_DIR / "model_ml.pkl"
 
 
-def _walk_forward_predict(
-    X: pd.DataFrame, y: pd.Series, n_splits: int = 5
-) -> Tuple[np.ndarray, Dict[str, float]]:
+def _interleave_home_away(
+    X_h: pd.DataFrame, y_h: pd.Series, X_a: pd.DataFrame, y_a: pd.Series
+) -> Tuple[pd.DataFrame, pd.Series]:
+    """Chronologically interleave (home, away) rows per game for leak-free TimeSeriesSplit."""
+    xh = X_h.copy()
+    xh["is_home"] = 1.0
+    xh["_g_idx"] = np.arange(len(xh))
+    xh["_side_ord"] = 0
+
+    xa = X_a.copy()
+    xa["is_home"] = 0.0
+    xa["_g_idx"] = np.arange(len(xa))
+    xa["_side_ord"] = 1
+
+    yh = pd.Series(y_h.to_numpy(dtype=float), index=xh.index)
+    ya = pd.Series(y_a.to_numpy(dtype=float), index=xa.index)
+
+    comb_X = pd.concat([xh, xa], ignore_index=True)
+    comb_y = pd.concat([yh, ya], ignore_index=True)
+    order = np.lexsort((comb_X["_side_ord"].to_numpy(), comb_X["_g_idx"].to_numpy()))
+
+    comb_X = comb_X.iloc[order].drop(columns=["_g_idx", "_side_ord"]).reset_index(drop=True)
+    comb_y = comb_y.iloc[order].reset_index(drop=True)
+    return comb_X, comb_y
+
+
+def _walk_forward_unified_and_tot(
+    X_home: pd.DataFrame,
+    y_home: pd.Series,
+    X_away: pd.DataFrame,
+    y_away: pd.Series,
+    X_tot: pd.DataFrame,
+    y_tot: pd.Series,
+    y_win: pd.Series,
+    n_splits: int = 5,
+) -> Tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray, Dict[str, Any]]:
+    """
+    Chronological walk-forward CV over game indices:
+      - Unified symmetric team-goal RidgeCV (2*N rows with is_home flag)
+      - Direct Moneyline LogisticRegressionCV on (X_home - X_away) differentials
+      - Dedicated Totals RidgeCV
+    """
+    n_games = len(X_home)
+    X_diff = (X_home - X_away).astype(float)
+
+    oof_home = np.full(n_games, np.nan, dtype=float)
+    oof_away = np.full(n_games, np.nan, dtype=float)
+    oof_tot = np.full(n_games, np.nan, dtype=float)
+    oof_logit = np.full(n_games, np.nan, dtype=float)
+
     tscv = TimeSeriesSplit(n_splits=n_splits)
-    preds = np.full(len(y), np.nan, dtype=float)
-
-    for train_idx, test_idx in tscv.split(X):
-        pipe = Pipeline(
+    for tr_idx, te_idx in tscv.split(X_home):
+        # 1. Unified symmetric goal model
+        X_u_tr, y_u_tr = _interleave_home_away(
+            X_home.iloc[tr_idx], y_home.iloc[tr_idx], X_away.iloc[tr_idx], y_away.iloc[tr_idx]
+        )
+        goal_pipe = Pipeline(
             [
                 ("scaler", StandardScaler()),
                 ("ridge", RidgeCV(alphas=ALPHA_GRID, cv=TimeSeriesSplit(n_splits=4))),
             ]
         )
-        pipe.fit(X.iloc[train_idx], y.iloc[train_idx])
-        preds[test_idx] = pipe.predict(X.iloc[test_idx])
+        goal_pipe.fit(X_u_tr, y_u_tr)
 
-    valid = ~np.isnan(preds)
-    y_val = y.to_numpy(dtype=float)[valid]
-    p_val = preds[valid]
-    metrics = {
-        "cv_mae": round(float(mean_absolute_error(y_val, p_val)), 4),
-        "cv_rmse": round(float(np.sqrt(mean_squared_error(y_val, p_val))), 4),
-        "cv_samples": int(valid.sum()),
-    }
-    return preds, metrics
+        Xh_te = X_home.iloc[te_idx].copy()
+        Xh_te["is_home"] = 1.0
+        Xa_te = X_away.iloc[te_idx].copy()
+        Xa_te["is_home"] = 0.0
+        oof_home[te_idx] = goal_pipe.predict(Xh_te)
+        oof_away[te_idx] = goal_pipe.predict(Xa_te)
 
+        # 2. Direct Moneyline LogisticRegressionCV on feature differentials
+        ml_pipe = Pipeline(
+            [
+                ("scaler", StandardScaler()),
+                (
+                    "logit",
+                    LogisticRegressionCV(
+                        Cs=np.logspace(-3, 1, 15),
+                        cv=TimeSeriesSplit(n_splits=4),
+                        scoring="neg_log_loss",
+                        max_iter=1000,
+                    ),
+                ),
+            ]
+        )
+        ml_pipe.fit(X_diff.iloc[tr_idx], y_win.iloc[tr_idx])
+        oof_logit[te_idx] = ml_pipe.predict_proba(X_diff.iloc[te_idx])[:, 1]
 
-def _fit_ridge_pipeline(X: pd.DataFrame, y: pd.Series) -> Tuple[Pipeline, float]:
-    pipe = Pipeline(
-        [
-            ("scaler", StandardScaler()),
-            ("ridge", RidgeCV(alphas=ALPHA_GRID, cv=TimeSeriesSplit(n_splits=5))),
-        ]
+        # 3. Dedicated Totals model
+        tot_pipe = Pipeline(
+            [
+                ("scaler", StandardScaler()),
+                ("ridge", RidgeCV(alphas=ALPHA_GRID, cv=TimeSeriesSplit(n_splits=4))),
+            ]
+        )
+        tot_pipe.fit(X_tot.iloc[tr_idx], y_tot.iloc[tr_idx])
+        oof_tot[te_idx] = tot_pipe.predict(X_tot.iloc[te_idx])
+
+    valid = ~np.isnan(oof_home)
+    yh_v = y_home.to_numpy(dtype=float)[valid]
+    ya_v = y_away.to_numpy(dtype=float)[valid]
+    yt_v = y_tot.to_numpy(dtype=float)[valid]
+    ph_v = oof_home[valid]
+    pa_v = oof_away[valid]
+    pt_v = oof_tot[valid]
+
+    side_mae = 0.5 * (mean_absolute_error(yh_v, ph_v) + mean_absolute_error(ya_v, pa_v))
+    side_rmse = 0.5 * (
+        np.sqrt(mean_squared_error(yh_v, ph_v)) + np.sqrt(mean_squared_error(ya_v, pa_v))
     )
-    pipe.fit(X, y)
-    chosen_alpha = float(pipe.named_steps["ridge"].alpha_)
-    return pipe, chosen_alpha
+
+    metrics = {
+        "home_cv": {
+            "cv_mae": round(float(mean_absolute_error(yh_v, ph_v)), 4),
+            "cv_rmse": round(float(np.sqrt(mean_squared_error(yh_v, ph_v))), 4),
+            "cv_samples": int(valid.sum()),
+        },
+        "away_cv": {
+            "cv_mae": round(float(mean_absolute_error(ya_v, pa_v)), 4),
+            "cv_rmse": round(float(np.sqrt(mean_squared_error(ya_v, pa_v))), 4),
+            "cv_samples": int(valid.sum()),
+        },
+        "tot_cv": {
+            "cv_mae": round(float(mean_absolute_error(yt_v, pt_v)), 4),
+            "cv_rmse": round(float(np.sqrt(mean_squared_error(yt_v, pt_v))), 4),
+            "cv_samples": int(valid.sum()),
+        },
+        "side_cv_mae": round(float(side_mae), 4),
+        "side_cv_rmse": round(float(side_rmse), 4),
+    }
+    return oof_home, oof_away, oof_tot, oof_logit, metrics
 
 
-def _extract_feature_weights(pipe: Pipeline, feature_names: List[str]) -> Dict[str, float]:
-    coefs = pipe.named_steps["ridge"].coef_
+def _extract_feature_weights(coefs: np.ndarray, feature_names: List[str]) -> Dict[str, float]:
     pairs = sorted(
         zip(feature_names, coefs),
         key=lambda x: abs(float(x[1])),
@@ -94,13 +189,13 @@ def _fit_calibration_params(
     raw_h: np.ndarray,
     raw_a: np.ndarray,
     raw_t: np.ndarray,
+    p_logit: np.ndarray,
     y_home_win: np.ndarray,
     y_is_ot: np.ndarray,
     h_sc: np.ndarray,
     a_sc: np.ndarray,
 ) -> Dict[str, float]:
     n = len(raw_h)
-    # Smooth exponential recency weights so modern NHL scoring & home-ice dynamics dominate calibration
     age = np.arange(n - 1, -1, -1, dtype=float)
     rec_w = np.exp(-age / 1200.0)
     rec_w = rec_w / np.mean(rec_w)
@@ -134,12 +229,12 @@ def _fit_calibration_params(
 
     opt = minimize(
         ml_obj,
-        x0=np.array([0.0, 1.30]),
-        bounds=[(-0.08, 0.08), (1.00, 2.25)],
+        x0=np.array([0.0, 1.15]),
+        bounds=[(-0.08, 0.08), (0.85, 2.00)],
         method="L-BFGS-B",
     )
     intercept = float(opt.x[0]) if opt.success else 0.0
-    slope = float(opt.x[1]) if opt.success else 1.30
+    slope = float(opt.x[1]) if opt.success else 1.15
 
     cal_diff = intercept + slope * raw_diff
     lam_h = np.clip(0.5 * (lam_sum + cal_diff), config.MIN_EXPECTED_GOALS, config.MAX_EXPECTED_GOALS)
@@ -169,6 +264,26 @@ def _fit_calibration_params(
         sc = 0.58 / (tau + eps)
         tau *= sc
         eps *= sc
+
+    # Compute optimal convex blend weight w_logit between LogisticRegressionCV and Poisson Grid ML
+    ch2p = raw_h2p + eps * raw_h1
+    ca2p = raw_a2p + eps * raw_a1
+    ch1 = (1.0 - eps - tau) * raw_h1
+    ca1 = (1.0 - eps - tau) * raw_a1
+    ctie = raw_tie + tau * (raw_h1 + raw_a1)
+    h_reg = ch2p + ch1
+    a_reg = ca2p + ca1
+    ot_share = np.clip(0.50 + config.OT_SKILL_TILT * (h_reg - a_reg), 0.38, 0.62)
+    p_grid_ml = np.clip(h_reg + ot_share * ctie, 0.01, 0.99)
+    p_log_c = np.clip(p_logit, 0.01, 0.99)
+
+    def blend_obj(w_arr: np.ndarray) -> float:
+        w = float(w_arr[0])
+        p_b = np.clip(w * p_log_c + (1.0 - w) * p_grid_ml, 0.01, 0.99)
+        return float(log_loss(y_home_win, p_b, sample_weight=rec_w))
+
+    b_opt = minimize(blend_obj, x0=np.array([0.50]), bounds=[(0.0, 1.0)], method="L-BFGS-B")
+    w_logit = float(b_opt.x[0]) if b_opt.success else 0.50
 
     obs_tot = h_sc + a_sc
     tot_shift = float(np.clip(np.average(obs_tot - raw_t, weights=rec_w), -0.35, 0.35))
@@ -209,6 +324,7 @@ def _fit_calibration_params(
         "margin_intercept": round(intercept, 4),
         "tau_tie_pull": round(tau, 4),
         "eps_empty_net": round(eps, 4),
+        "w_logit_ml": round(w_logit, 4),
         "tot_mean_shift": round(tot_shift, 4),
         "tot_platt_a": round(platt_a, 4),
         "tot_platt_b": round(platt_b, 4),
@@ -220,6 +336,7 @@ def _evaluate_calibrated_oos(
     raw_h: np.ndarray,
     raw_a: np.ndarray,
     raw_t: np.ndarray,
+    p_logit: np.ndarray,
     cal: Dict[str, float],
 ) -> Dict[str, Any]:
     y_home_win = pd.to_numeric(sub["home_winner"], errors="coerce").fillna(0).to_numpy(dtype=int)
@@ -259,7 +376,10 @@ def _evaluate_calibrated_oos(
     h_reg = cal_h2p + cal_h1
     a_reg = cal_a2p + cal_a1
     ot_share = np.clip(0.50 + config.OT_SKILL_TILT * (h_reg - a_reg), 0.38, 0.62)
-    cal_home_ml = np.clip(h_reg + ot_share * cal_tie, 0.01, 0.99)
+    p_grid_ml = np.clip(h_reg + ot_share * cal_tie, 0.01, 0.99)
+
+    w_log = cal.get("w_logit_ml", 0.5)
+    cal_home_ml = np.clip(w_log * p_logit + (1.0 - w_log) * p_grid_ml, 0.01, 0.99)
 
     ml_acc = float(np.mean((cal_home_ml >= 0.50).astype(int) == y_home_win))
     ml_brier = float(brier_score_loss(y_home_win, cal_home_ml))
@@ -338,12 +458,14 @@ def _fit_poisson_grid_calibration_and_audit(
     oof_home: np.ndarray,
     oof_away: np.ndarray,
     oof_total: np.ndarray,
+    oof_logit: np.ndarray,
 ) -> Dict[str, Any]:
-    valid = (~np.isnan(oof_home)) & (~np.isnan(oof_away)) & (~np.isnan(oof_total))
+    valid = (~np.isnan(oof_home)) & (~np.isnan(oof_away)) & (~np.isnan(oof_total)) & (~np.isnan(oof_logit))
     sub = train_df.loc[valid].copy().reset_index(drop=True)
     rh = oof_home[valid]
     ra = oof_away[valid]
     rt = oof_total[valid]
+    pl = oof_logit[valid]
 
     y_win = pd.to_numeric(sub["home_winner"], errors="coerce").fillna(0).to_numpy(dtype=int)
     y_ot = pd.to_numeric(sub["is_ot_so"], errors="coerce").fillna(0).to_numpy(dtype=float)
@@ -355,6 +477,7 @@ def _fit_poisson_grid_calibration_and_audit(
         rh[:split_idx],
         ra[:split_idx],
         rt[:split_idx],
+        pl[:split_idx],
         y_win[:split_idx],
         y_ot[:split_idx],
         h_sc[:split_idx],
@@ -365,12 +488,13 @@ def _fit_poisson_grid_calibration_and_audit(
         rh[split_idx:],
         ra[split_idx:],
         rt[split_idx:],
+        pl[split_idx:],
         fit_cal,
     )
 
-    prod_cal = _fit_calibration_params(rh, ra, rt, y_win, y_ot, h_sc, a_sc)
+    prod_cal = _fit_calibration_params(rh, ra, rt, pl, y_win, y_ot, h_sc, a_sc)
     prod_cal.update(audit["calibration_check"])
-    prod_cal["cal_version"] = 7
+    prod_cal["cal_version"] = 8
     return {
         "calibration": prod_cal,
         "validation": audit["validation"],
@@ -378,6 +502,12 @@ def _fit_poisson_grid_calibration_and_audit(
 
 
 def train_models(feat_df: pd.DataFrame) -> Dict[str, Any]:
+    """
+    Train:
+      - Unified symmetric Team-Goal RidgeCV (9,218 team-games -> model_home.pkl & model_away.pkl)
+      - Direct Moneyline LogisticRegressionCV (model_ml.pkl)
+      - Dedicated Totals RidgeCV (model_total.pkl)
+    """
     config.ensure_directories()
 
     train = feat_df[feat_df["game_state"] == "post"].copy()
@@ -410,29 +540,81 @@ def train_models(feat_df: pd.DataFrame) -> Dict[str, Any]:
     X_tot = features.get_total_feature_matrix(train)
     y_tot = train["target_official_total"].astype(float)
 
-    print(f"[model] Training & validating 18-feature MoneyPuck xG + ESPN models on {len(train)} real NHL games...")
+    y_win = pd.to_numeric(train["home_winner"], errors="coerce").fillna(0).astype(int)
 
-    oof_home, home_cv = _walk_forward_predict(X_home, y_home)
-    oof_away, away_cv = _walk_forward_predict(X_away, y_away)
-    oof_tot, tot_cv = _walk_forward_predict(X_tot, y_tot)
-
-    audit = _fit_poisson_grid_calibration_and_audit(train, oof_home, oof_away, oof_tot)
-
-    model_home, alpha_home = _fit_ridge_pipeline(X_home, y_home)
-    model_away, alpha_away = _fit_ridge_pipeline(X_away, y_away)
-    model_total, alpha_total = _fit_ridge_pipeline(X_tot, y_tot)
-
-    pred_h_in = np.clip(
-        model_home.predict(X_home), config.MIN_EXPECTED_GOALS, config.MAX_EXPECTED_GOALS
+    print(
+        f"[model] Training Unified Symmetric RidgeCV ({2 * len(train)} team-games) "
+        f"+ Direct ML LogisticRegressionCV on {len(train)} real NHL games..."
     )
-    pred_a_in = np.clip(
-        model_away.predict(X_away), config.MIN_EXPECTED_GOALS, config.MAX_EXPECTED_GOALS
+
+    oof_home, oof_away, oof_tot, oof_logit, cv_metrics = _walk_forward_unified_and_tot(
+        X_home, y_home, X_away, y_away, X_tot, y_tot, y_win
     )
+
+    audit = _fit_poisson_grid_calibration_and_audit(
+        train, oof_home, oof_away, oof_tot, oof_logit
+    )
+
+    # Fit final production pipelines on 100% of real history
+    X_u_all, y_u_all = _interleave_home_away(X_home, y_home, X_away, y_away)
+    unified_goal_pipe = Pipeline(
+        [
+            ("scaler", StandardScaler()),
+            ("ridge", RidgeCV(alphas=ALPHA_GRID, cv=TimeSeriesSplit(n_splits=5))),
+        ]
+    )
+    unified_goal_pipe.fit(X_u_all, y_u_all)
+    alpha_goal = float(unified_goal_pipe.named_steps["ridge"].alpha_)
+
+    X_diff_all = (X_home - X_away).astype(float)
+    ml_pipe = Pipeline(
+        [
+            ("scaler", StandardScaler()),
+            (
+                "logit",
+                LogisticRegressionCV(
+                    Cs=np.logspace(-3, 1, 15),
+                    cv=TimeSeriesSplit(n_splits=5),
+                    scoring="neg_log_loss",
+                    max_iter=1000,
+                ),
+            ),
+        ]
+    )
+    ml_pipe.fit(X_diff_all, y_win)
+
+    model_total = Pipeline(
+        [
+            ("scaler", StandardScaler()),
+            ("ridge", RidgeCV(alphas=ALPHA_GRID, cv=TimeSeriesSplit(n_splits=5))),
+        ]
+    )
+    model_total.fit(X_tot, y_tot)
+    alpha_total = float(model_total.named_steps["ridge"].alpha_)
+
+    Xh_in = X_home.copy()
+    Xh_in["is_home"] = 1.0
+    Xa_in = X_away.copy()
+    Xa_in["is_home"] = 0.0
+    pred_h_in = np.clip(unified_goal_pipe.predict(Xh_in), config.MIN_EXPECTED_GOALS, config.MAX_EXPECTED_GOALS)
+    pred_a_in = np.clip(unified_goal_pipe.predict(Xa_in), config.MIN_EXPECTED_GOALS, config.MAX_EXPECTED_GOALS)
     pred_t_in = np.clip(model_total.predict(X_tot), 3.5, 9.5)
 
-    joblib.dump(model_home, config.MODEL_HOME_PKL)
-    joblib.dump(model_away, config.MODEL_AWAY_PKL)
+    # Persist unified goal model to both model_home.pkl & model_away.pkl + model_ml.pkl + model_total.pkl
+    joblib.dump(unified_goal_pipe, config.MODEL_HOME_PKL)
+    joblib.dump(unified_goal_pipe, config.MODEL_AWAY_PKL)
     joblib.dump(model_total, config.MODEL_TOTAL_PKL)
+    joblib.dump(ml_pipe, MODEL_ML_PKL)
+
+    goal_weights = _extract_feature_weights(
+        unified_goal_pipe.named_steps["ridge"].coef_, list(X_u_all.columns)
+    )
+    ml_weights = _extract_feature_weights(
+        ml_pipe.named_steps["logit"].coef_[0], list(X_diff_all.columns)
+    )
+    tot_weights = _extract_feature_weights(
+        model_total.named_steps["ridge"].coef_, list(X_tot.columns)
+    )
 
     meta = {
         "trained_utc": datetime.now(timezone.utc).isoformat(),
@@ -440,31 +622,31 @@ def train_models(feat_df: pd.DataFrame) -> Dict[str, Any]:
         "date_min": str(train["game_date_et"].min()),
         "date_max": str(train["game_date_et"].max()),
         "home_model": {
-            "alpha": round(alpha_home, 4),
-            "target": "target_home_reg",
+            "alpha": round(alpha_goal, 4),
+            "target": "unified_team_reg_goals",
             "train_mean_target": round(float(y_home.mean()), 4),
             "train_mean_pred": round(float(pred_h_in.mean()), 4),
-            **home_cv,
+            **cv_metrics["home_cv"],
             "features": list(X_home.columns),
-            "weights": _extract_feature_weights(model_home, list(X_home.columns)),
+            "weights": goal_weights,
         },
         "away_model": {
-            "alpha": round(alpha_away, 4),
-            "target": "target_away_reg",
+            "alpha": round(alpha_goal, 4),
+            "target": "unified_team_reg_goals",
             "train_mean_target": round(float(y_away.mean()), 4),
             "train_mean_pred": round(float(pred_a_in.mean()), 4),
-            **away_cv,
+            **cv_metrics["away_cv"],
             "features": list(X_away.columns),
-            "weights": _extract_feature_weights(model_away, list(X_away.columns)),
+            "weights": ml_weights,
         },
         "total_model": {
             "alpha": round(alpha_total, 4),
             "target": "target_official_total",
             "train_mean_target": round(float(y_tot.mean()), 4),
             "train_mean_pred": round(float(pred_t_in.mean()), 4),
-            **tot_cv,
+            **cv_metrics["tot_cv"],
             "features": list(X_tot.columns),
-            "weights": _extract_feature_weights(model_total, list(X_tot.columns)),
+            "weights": tot_weights,
         },
         **audit,
     }
@@ -475,24 +657,26 @@ def train_models(feat_df: pd.DataFrame) -> Dict[str, Any]:
     val = audit["validation"]
     cal = audit["calibration"]
     print(
-        f"[model] Side CV MAE={home_cv['cv_mae']}/{away_cv['cv_mae']} | Total CV MAE={tot_cv['cv_mae']} | "
-        f"Unseen OOS ML Acc={val['ml_accuracy_pct']}% (Brier={val['ml_brier']}) | "
-        f"slope={cal['margin_slope']}, platt=({cal['tot_platt_a']},{cal['tot_platt_b']})"
+        f"[model] Unified Side CV MAE={cv_metrics['side_cv_mae']} (alpha={alpha_goal:.1f}) | "
+        f"Total CV MAE={cv_metrics['tot_cv']['cv_mae']} | "
+        f"Unseen OOS ML Acc={val['ml_accuracy_pct']}% (Brier={val['ml_brier']}, LogLoss={val['ml_log_loss']}) | "
+        f"w_logit={cal['w_logit_ml']}, slope={cal['margin_slope']}"
     )
     return meta
 
 
-def load_models() -> Tuple[Pipeline, Pipeline, Pipeline]:
+def load_models() -> Tuple[Pipeline, Pipeline, Pipeline, Pipeline]:
     if not (
         config.MODEL_HOME_PKL.exists()
-        and config.MODEL_AWAY_PKL.exists()
         and config.MODEL_TOTAL_PKL.exists()
+        and MODEL_ML_PKL.exists()
     ):
         raise FileNotFoundError("Trained model artifacts not found in models/.")
     return (
         joblib.load(config.MODEL_HOME_PKL),
         joblib.load(config.MODEL_AWAY_PKL),
         joblib.load(config.MODEL_TOTAL_PKL),
+        joblib.load(MODEL_ML_PKL),
     )
 
 
