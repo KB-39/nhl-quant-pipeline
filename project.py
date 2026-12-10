@@ -12,6 +12,7 @@ from scipy.stats import poisson
 import config
 import espn_client
 import features
+import goalies
 import injuries
 import model
 
@@ -53,7 +54,6 @@ def load_calibration_params() -> Dict[str, float]:
 
 
 def american_to_implied_prob(odds: Optional[int]) -> Optional[float]:
-    """Convert valid American odds (abs >= 100) to implied probability [0, 1]."""
     parsed = espn_client.parse_american_odds(odds)
     if parsed is None:
         return None
@@ -63,7 +63,6 @@ def american_to_implied_prob(odds: Optional[int]) -> Optional[float]:
 
 
 def american_to_profit_per_unit(odds: Optional[int]) -> Optional[float]:
-    """Return net profit for a 1.0u risk bet at American odds."""
     parsed = espn_client.parse_american_odds(odds)
     if parsed is None:
         return None
@@ -88,8 +87,7 @@ def build_poisson_grid(
 ) -> Dict[str, Any]:
     """
     Construct the exact (max_goals+1) x (max_goals+1) joint Poisson regulation score matrix
-    with empirical out-of-fold goalie-pull calibration (tau -> OT ties, eps -> empty-netters)
-    and derive Moneyline and Puck Line probabilities.
+    with empirical out-of-fold goalie-pull calibration (tau -> OT ties, eps -> empty-netters).
     """
     if tau_tie is None or eps_en is None:
         cal = load_calibration_params()
@@ -152,7 +150,6 @@ def build_poisson_grid(
 
 
 def puck_line_prob_for_spread(grid_info: Dict[str, Any], spread: float, is_home: bool) -> float:
-    """Calculate exact cover probability for any NHL Puck Line spread."""
     if abs(spread + 1.5) < 1e-6:
         return grid_info["p_home_minus_1_5"] if is_home else grid_info["p_away_minus_1_5"]
     if abs(spread - 1.5) < 1e-6:
@@ -180,10 +177,6 @@ def discrete_total_probs(
     platt_b: Optional[float] = None,
     max_total: int = 25,
 ) -> Dict[str, float]:
-    """
-    Compute exact discrete Poisson Over/Under probabilities for book lines (5.5, 6.0, 6.5)
-    with out-of-fold Platt recalibration (eliminates Poisson right-skewness Under bias).
-    """
     if platt_a is None or platt_b is None:
         cal = load_calibration_params()
         pa = cal["tot_platt_a"] if platt_a is None else float(platt_a)
@@ -230,7 +223,6 @@ def _evaluate_matchup_markets(
     platt_a: float,
     platt_b: float,
 ) -> Dict[str, Any]:
-    """Evaluate Moneyline (+EV & Lean), Puck Line (-1.5/+1.5 & Lean), and Totals (5.5/6.0/6.5 & Lean)."""
     home = str(row["home_team"])
     away = str(row["away_team"])
 
@@ -470,8 +462,14 @@ def _evaluate_matchup_markets(
 def project_slate(
     feat_df: pd.DataFrame,
     target_date_et: str,
+    use_dailyfaceoff: bool = True,
 ) -> Tuple[pd.DataFrame, Dict[str, Dict[str, Any]]]:
-    """Generate calibrated Poisson projections, +EV signals, and Lean indicators."""
+    """
+    Generate calibrated Poisson projections incorporating:
+      - MoneyPuck xG + ESPN RidgeCV side & total models
+      - Empirical skater/defenseman injuries (injuries.py)
+      - 3-Tier Starting Goalie GSAx/60 + SV% adjustments (goalies.py)
+    """
     slate = feat_df[feat_df["game_date_et"].astype(str) == str(target_date_et)].copy()
     if slate.empty:
         return pd.DataFrame(), {}
@@ -497,6 +495,9 @@ def project_slate(
         b2b_teams[str(r["away_team"])] = bool(float(r.get("away_is_b2b", 0.0)) >= 0.5)
 
     inj_report = injuries.compute_team_injury_report(target_date_et, b2b_teams=b2b_teams)
+    goalie_map = goalies.resolve_slate_goalies(
+        slate, target_date_et, inj_report, use_dailyfaceoff=use_dailyfaceoff
+    )
 
     proj_rows: List[Dict[str, Any]] = []
     for idx, row in slate.iterrows():
@@ -505,15 +506,16 @@ def project_slate(
 
         h_inj = inj_report.get(home, {})
         a_inj = inj_report.get(away, {})
+        h_g = goalie_map.get(home, {})
+        a_g = goalie_map.get(away, {})
 
         h_off_loss = float(h_inj.get("off_loss", 0.0))
-        h_def_loss = float(h_inj.get("def_loss", 0.0)) + float(
-            h_inj.get("b2b_goalie_adj", 0.0)
-        )
+        h_def_loss = float(h_inj.get("def_loss", 0.0))
         a_off_loss = float(a_inj.get("off_loss", 0.0))
-        a_def_loss = float(a_inj.get("def_loss", 0.0)) + float(
-            a_inj.get("b2b_goalie_adj", 0.0)
-        )
+        a_def_loss = float(a_inj.get("def_loss", 0.0))
+
+        h_goalie_adj = float(h_g.get("goalie_ga_adj", 0.0))
+        a_goalie_adj = float(a_g.get("goalie_ga_adj", 0.0))
 
         rh_base = float(raw_lam_h[idx])
         ra_base = float(raw_lam_a[idx])
@@ -524,14 +526,14 @@ def project_slate(
 
         lam_h = float(
             np.clip(
-                cal_h_base - h_off_loss + a_def_loss,
+                cal_h_base - h_off_loss + a_def_loss + a_goalie_adj,
                 config.MIN_EXPECTED_GOALS,
                 config.MAX_EXPECTED_GOALS,
             )
         )
         lam_a = float(
             np.clip(
-                cal_a_base - a_off_loss + h_def_loss,
+                cal_a_base - a_off_loss + h_def_loss + h_goalie_adj,
                 config.MIN_EXPECTED_GOALS,
                 config.MAX_EXPECTED_GOALS,
             )
@@ -541,7 +543,8 @@ def project_slate(
                 float(raw_lam_t[idx])
                 + cal["tot_mean_shift"]
                 - 0.50 * (h_off_loss + a_off_loss)
-                + (h_def_loss + a_def_loss),
+                + (h_def_loss + a_def_loss)
+                + (h_goalie_adj + a_goalie_adj),
                 3.50,
                 9.50,
             )
@@ -572,6 +575,18 @@ def project_slate(
                 "away_team": away,
                 "home_team": home,
                 "odds_provider": str(row.get("odds_provider") or ""),
+                "away_goalie": str(a_g.get("goalie_short") or "TBD"),
+                "away_goalie_status": str(a_g.get("goalie_status") or "Projected"),
+                "away_goalie_icon": str(a_g.get("status_icon") or "🔄"),
+                "away_goalie_sv": float(a_g.get("goalie_sv_pct", 0.902)),
+                "away_goalie_gsax": float(a_g.get("goalie_gsax_60", 0.0)),
+                "away_goalie_adj": a_goalie_adj,
+                "home_goalie": str(h_g.get("goalie_short") or "TBD"),
+                "home_goalie_status": str(h_g.get("goalie_status") or "Projected"),
+                "home_goalie_icon": str(h_g.get("status_icon") or "🔄"),
+                "home_goalie_sv": float(h_g.get("goalie_sv_pct", 0.902)),
+                "home_goalie_gsax": float(h_g.get("goalie_gsax_60", 0.0)),
+                "home_goalie_adj": h_goalie_adj,
                 "raw_lambda_home": round(rh_base, 3),
                 "raw_lambda_away": round(ra_base, 3),
                 "raw_lambda_total": round(float(raw_lam_t[idx]), 3),
@@ -583,6 +598,8 @@ def project_slate(
                 "away_is_b2b": int(float(row.get("away_is_b2b", 0.0)) >= 0.5),
                 "home_sv_pct_10g": round(float(row.get("home_sv_pct_10g", 0.900)), 4),
                 "away_sv_pct_10g": round(float(row.get("away_sv_pct_10g", 0.900)), 4),
+                "home_xg_pct_5v5": round(float(row.get("home_xg_pct_5v5", 0.500)), 4),
+                "away_xg_pct_5v5": round(float(row.get("away_xg_pct_5v5", 0.500)), 4),
                 "home_shot_share": round(float(row.get("home_shot_share_side", 0.500)), 4),
                 "away_shot_share": round(float(row.get("away_shot_share_side", 0.500)), 4),
                 **mkt,
