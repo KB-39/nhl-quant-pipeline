@@ -28,7 +28,7 @@ def _needs_training(games_df, force_retrain: bool = False) -> bool:
             meta = json.load(f)
         cal = meta.get("calibration") or {}
         home_feats = set((meta.get("home_model") or {}).get("features") or [])
-        if cal.get("cal_version") != 6 or "att_win_rate_side" not in home_feats:
+        if cal.get("cal_version") != 7 or "att_win_rate_side" in home_feats:
             return True
         prev_max_date = str(meta.get("date_max") or "")
         post_df = games_df[games_df["game_state"] == "post"]
@@ -57,7 +57,7 @@ def run_pipeline(
     mp_df = moneypuck_client.sync_moneypuck_games(latest_post_date)
     moneypuck_client.sync_moneypuck_goalies()
 
-    # 3. Build strictly causal HL=35 + MoneyPuck xG + Two-Pass SOS feature table
+    # 3. Build strictly causal MoneyPuck xG + Two-Pass SOS feature table
     feat_df = features.build_feature_table(games_df, mp_df=mp_df)
     if feat_df.empty:
         raise RuntimeError("Feature table is empty — check ESPN ingestion data.")
