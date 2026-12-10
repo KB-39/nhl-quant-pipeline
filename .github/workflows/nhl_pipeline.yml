@@ -7,8 +7,9 @@ on:
       - master
   workflow_dispatch:
   schedule:
-    - cron: '0 14 * * *'   # 8:00 AM CT (CST) morning slate & audit
-    - cron: '0 23 * * *'   # 5:00 PM CT (CST) pre-puck-drop closing run
+    - cron: '15 14 * * *'   # 8:15 AM CT (CST): overnight audit & morning slate
+    - cron: '20 23 * * *'   # 5:20 PM CT (CST): closing lines & East/Central confirmed goalies
+    - cron: '35 0 * * *'    # 6:35 PM CT (CST): late Mountain/Pacific goalie confirmations
 
 permissions:
   contents: write
