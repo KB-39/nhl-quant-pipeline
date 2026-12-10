@@ -19,10 +19,10 @@ from sklearn.preprocessing import StandardScaler
 import config
 import features
 
-ALPHA_GRID = np.logspace(0.0, 4.5, 25)
-C_GRID = np.logspace(-3.0, 0.5, 15)
+ALPHA_GRID = np.logspace(1.5, 4.5, 25)
+C_GRID = np.logspace(-3.0, 0.2, 15)
 MODEL_ML_PKL = config.MODELS_DIR / "model_ml.pkl"
-TRAIN_DECAY_SCALE_GAMES = 2000.0  # Half-life ~ 1,386 games (~1 NHL season)
+TRAIN_DECAY_SCALE_GAMES = 2500.0
 
 
 def _interleave_home_away(
@@ -55,7 +55,6 @@ def _interleave_home_away(
 def _fit_weighted_ridge_ts(
     X: pd.DataFrame, y: pd.Series, sample_weight: np.ndarray
 ) -> Tuple[Pipeline, float]:
-    """Chronological TimeSeriesSplit weighted Ridge alpha selector."""
     tscv = TimeSeriesSplit(n_splits=4)
     best_alpha = float(ALPHA_GRID[len(ALPHA_GRID) // 2])
     best_loss = float("inf")
@@ -87,7 +86,6 @@ def _fit_weighted_ridge_ts(
 def _fit_weighted_logit_ts(
     X: pd.DataFrame, y: pd.Series, sample_weight: np.ndarray
 ) -> Tuple[Pipeline, float]:
-    """Chronological TimeSeriesSplit weighted LogisticRegression C selector."""
     tscv = TimeSeriesSplit(n_splits=4)
     best_c = 0.05
     best_ll = float("inf")
@@ -266,7 +264,7 @@ def _fit_calibration_params(
     opt = minimize(
         ml_obj,
         x0=np.array([0.0, 1.05]),
-        bounds=[(-0.08, 0.08), (0.85, 1.85)],
+        bounds=[(-0.08, 0.08), (0.95, 1.30)],
         method="L-BFGS-B",
     )
     intercept = float(opt.x[0]) if opt.success else 0.0
@@ -320,13 +318,13 @@ def _fit_calibration_params(
 
     b_opt = minimize(
         blend_obj,
-        x0=np.array([0.50, 0.0, 0.92]),
-        bounds=[(0.0, 1.0), (-0.25, 0.15), (0.65, 1.35)],
+        x0=np.array([0.50, 0.0, 0.90]),
+        bounds=[(0.0, 1.0), (-0.25, 0.15), (0.75, 1.05)],
         method="L-BFGS-B",
     )
     w_logit = float(b_opt.x[0]) if b_opt.success else 0.50
     temp_a = float(b_opt.x[1]) if b_opt.success else 0.0
-    temp_b = float(b_opt.x[2]) if b_opt.success else 1.0
+    temp_b = float(b_opt.x[2]) if b_opt.success else 0.90
 
     obs_tot = h_sc + a_sc
     tot_shift = float(np.clip(np.average(obs_tot - raw_t, weights=rec_w), -0.35, 0.35))
@@ -542,7 +540,7 @@ def _fit_poisson_grid_calibration_and_audit(
 
     prod_cal = _fit_calibration_params(rh, ra, rt, pl, y_win, y_ot, h_sc, a_sc)
     prod_cal.update(audit["calibration_check"])
-    prod_cal["cal_version"] = 9
+    prod_cal["cal_version"] = 10
     return {
         "calibration": prod_cal,
         "validation": audit["validation"],
@@ -550,10 +548,6 @@ def _fit_poisson_grid_calibration_and_audit(
 
 
 def train_models(feat_df: pd.DataFrame) -> Dict[str, Any]:
-    """
-    Train time-decayed Unified Symmetric RidgeCV, Direct LogisticRegression ML,
-    and Dedicated Totals RidgeCV with historical starting goalies inside the features.
-    """
     config.ensure_directories()
 
     train = feat_df[feat_df["game_state"] == "post"].copy()
@@ -594,7 +588,7 @@ def train_models(feat_df: pd.DataFrame) -> Dict[str, Any]:
     w_games = w_games / np.mean(w_games)
 
     print(
-        f"[model] Training Time-Decayed Goalie-Aware Unified RidgeCV ({2 * n} team-games) "
+        f"[model] Training Time-Decayed Stationary Goalie-Aware Unified RidgeCV ({2 * n} team-games) "
         f"+ Weighted ML Logistic on {n} real NHL games..."
     )
 
