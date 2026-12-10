@@ -105,7 +105,7 @@ def _fit_calibration_params(
 ) -> Dict[str, float]:
     """
     Fit:
-      1. Direct Moneyline Log-Loss optimal (margin_intercept, margin_slope).
+      1. Direct Moneyline Log-Loss optimal (margin_intercept, margin_slope) with tight intercept bounds.
       2. Empirical goalie-pull (tau_tie_pull, eps_empty_net).
       3. Out-of-fold Totals Platt calibration (tot_platt_a, tot_platt_b).
     """
@@ -138,12 +138,12 @@ def _fit_calibration_params(
 
     opt = minimize(
         ml_obj,
-        x0=np.array([0.0, 1.50]),
-        bounds=[(-0.22, 0.15), (1.00, 2.50)],
+        x0=np.array([0.0, 1.35]),
+        bounds=[(-0.08, 0.08), (1.00, 2.25)],
         method="L-BFGS-B",
     )
     intercept = float(opt.x[0]) if opt.success else 0.0
-    slope = float(opt.x[1]) if opt.success else 1.50
+    slope = float(opt.x[1]) if opt.success else 1.35
 
     cal_diff = intercept + slope * raw_diff
     lam_h = np.clip(0.5 * (lam_sum + cal_diff), config.MIN_EXPECTED_GOALS, config.MAX_EXPECTED_GOALS)
@@ -373,7 +373,7 @@ def _fit_poisson_grid_calibration_and_audit(
 
     prod_cal = _fit_calibration_params(rh, ra, rt, y_win, y_ot, h_sc, a_sc)
     prod_cal.update(audit["calibration_check"])
-    prod_cal["cal_version"] = 3
+    prod_cal["cal_version"] = 4
     return {
         "calibration": prod_cal,
         "validation": audit["validation"],
