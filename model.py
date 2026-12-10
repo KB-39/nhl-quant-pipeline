@@ -19,10 +19,13 @@ from sklearn.preprocessing import StandardScaler
 import config
 import features
 
-ALPHA_GRID = np.logspace(1.5, 4.5, 25)
-C_GRID = np.logspace(-3.0, 0.2, 15)
+ALPHA_GRID = np.logspace(1.8, 4.5, 25)
+C_GRID = np.logspace(-3.0, -0.3, 15)
 MODEL_ML_PKL = config.MODELS_DIR / "model_ml.pkl"
-TRAIN_DECAY_SCALE_GAMES = 2500.0
+TRAIN_DECAY_SCALE_GAMES = 1600.0
+
+SIDE_TRAIN_COLS = [c for c in features.SIDE_FEATURE_COLS if c != "def_goalie_sv_pct"]
+TOTAL_TRAIN_COLS = [c for c in features.TOTAL_FEATURE_COLS if c != "tot_goalie_sv_combined"]
 
 
 def _interleave_home_away(
@@ -87,7 +90,7 @@ def _fit_weighted_logit_ts(
     X: pd.DataFrame, y: pd.Series, sample_weight: np.ndarray
 ) -> Tuple[Pipeline, float]:
     tscv = TimeSeriesSplit(n_splits=4)
-    best_c = 0.05
+    best_c = 0.02
     best_ll = float("inf")
 
     y_arr = y.to_numpy(dtype=int)
@@ -263,12 +266,12 @@ def _fit_calibration_params(
 
     opt = minimize(
         ml_obj,
-        x0=np.array([0.0, 1.05]),
-        bounds=[(-0.08, 0.08), (0.95, 1.30)],
+        x0=np.array([0.0, 1.15]),
+        bounds=[(-0.08, 0.08), (0.95, 1.45)],
         method="L-BFGS-B",
     )
     intercept = float(opt.x[0]) if opt.success else 0.0
-    slope = float(opt.x[1]) if opt.success else 1.05
+    slope = float(opt.x[1]) if opt.success else 1.15
 
     cal_diff = intercept + slope * raw_diff
     lam_h = np.clip(0.5 * (lam_sum + cal_diff), config.MIN_EXPECTED_GOALS, config.MAX_EXPECTED_GOALS)
@@ -318,13 +321,13 @@ def _fit_calibration_params(
 
     b_opt = minimize(
         blend_obj,
-        x0=np.array([0.50, 0.0, 0.90]),
-        bounds=[(0.0, 1.0), (-0.25, 0.15), (0.75, 1.05)],
+        x0=np.array([0.50, 0.0, 0.95]),
+        bounds=[(0.0, 1.0), (-0.20, 0.15), (0.80, 1.05)],
         method="L-BFGS-B",
     )
     w_logit = float(b_opt.x[0]) if b_opt.success else 0.50
     temp_a = float(b_opt.x[1]) if b_opt.success else 0.0
-    temp_b = float(b_opt.x[2]) if b_opt.success else 0.90
+    temp_b = float(b_opt.x[2]) if b_opt.success else 0.95
 
     obs_tot = h_sc + a_sc
     tot_shift = float(np.clip(np.average(obs_tot - raw_t, weights=rec_w), -0.35, 0.35))
@@ -540,7 +543,7 @@ def _fit_poisson_grid_calibration_and_audit(
 
     prod_cal = _fit_calibration_params(rh, ra, rt, pl, y_win, y_ot, h_sc, a_sc)
     prod_cal.update(audit["calibration_check"])
-    prod_cal["cal_version"] = 10
+    prod_cal["cal_version"] = 11
     return {
         "calibration": prod_cal,
         "validation": audit["validation"],
@@ -548,19 +551,18 @@ def _fit_poisson_grid_calibration_and_audit(
 
 
 def train_models(feat_df: pd.DataFrame) -> Dict[str, Any]:
+    """
+    Train modern (2024-2026, season >= 2025) time-decayed Unified RidgeCV + Logistic ML
+    + Dedicated Totals RidgeCV on 18 orthogonal MoneyPuck xG & ESPN features.
+    (2023-24 remains cached in features.py purely for warm 2024-25 season priors.)
+    """
     config.ensure_directories()
 
-    train = feat_df[feat_df["game_state"] == "post"].copy()
+    train = feat_df[(feat_df["game_state"] == "post") & (pd.to_numeric(feat_df["season"], errors="coerce") >= 2025)].copy()
     train = train.dropna(
         subset=["target_home_reg", "target_away_reg", "target_official_total"]
     ).copy()
 
-    min_season = int(train["season"].min()) if not train.empty else 2024
-    warmup_mask = ~(
-        (train["season"] == min_season)
-        & ((train["home_szn_gp"] < 5) | (train["away_szn_gp"] < 5))
-    )
-    train = train[warmup_mask].copy()
     train = train.sort_values(
         by=["game_date_et", "commence_time_utc", "game_id"],
         ascending=[True, True, True],
@@ -571,13 +573,13 @@ def train_models(feat_df: pd.DataFrame) -> Dict[str, Any]:
             f"Insufficient real historical training rows ({len(train)}). Need at least 200."
         )
 
-    X_home = features.get_side_feature_matrix(train, "home")
+    X_home = features.get_side_feature_matrix(train, "home")[SIDE_TRAIN_COLS].copy()
     y_home = train["target_home_reg"].astype(float)
 
-    X_away = features.get_side_feature_matrix(train, "away")
+    X_away = features.get_side_feature_matrix(train, "away")[SIDE_TRAIN_COLS].copy()
     y_away = train["target_away_reg"].astype(float)
 
-    X_tot = features.get_total_feature_matrix(train)
+    X_tot = features.get_total_feature_matrix(train)[TOTAL_TRAIN_COLS].copy()
     y_tot = train["target_official_total"].astype(float)
 
     y_win = pd.to_numeric(train["home_winner"], errors="coerce").fillna(0).astype(int)
@@ -588,8 +590,8 @@ def train_models(feat_df: pd.DataFrame) -> Dict[str, Any]:
     w_games = w_games / np.mean(w_games)
 
     print(
-        f"[model] Training Time-Decayed Stationary Goalie-Aware Unified RidgeCV ({2 * n} team-games) "
-        f"+ Weighted ML Logistic on {n} real NHL games..."
+        f"[model] Training Time-Decayed Unified RidgeCV ({2 * n} team-games) "
+        f"+ Weighted ML Logistic on {n} modern NHL games (2024-2026)..."
     )
 
     oof_home, oof_away, oof_tot, oof_logit, cv_metrics = _walk_forward_unified_and_tot(
