@@ -33,7 +33,6 @@ def _badge(label: str, message: str, color: str) -> str:
 
 
 def _prob_meter(away_prob: float, home_prob: float, blocks: int = 8) -> str:
-    """Compact visual probability split bar readable on mobile screens."""
     h_blocks = int(round(max(0.0, min(1.0, home_prob)) * blocks))
     a_blocks = blocks - h_blocks
     return f"{'🟦' * a_blocks}{'🟧' * h_blocks}"
@@ -76,6 +75,14 @@ def _clean_opt_str(val: Any) -> str:
     return "" if s.lower() in {"nan", "none", "null"} else s
 
 
+def _goalie_last(short_name: Any) -> str:
+    s = _clean_opt_str(short_name)
+    if not s:
+        return "TBD"
+    parts = s.split()
+    return parts[-1] if parts else s
+
+
 def _count_slate_signals(proj_df: pd.DataFrame) -> Dict[str, int]:
     if proj_df is None or proj_df.empty:
         return {"games": 0, "pre": 0, "plays": 0, "sweet": 0, "leans": 0, "b2b": 0}
@@ -111,7 +118,6 @@ def _top_edges_lines(
     tomorrow_df: Optional[pd.DataFrame] = None,
     tomorrow_et: Optional[str] = None,
 ) -> List[str]:
-    """Build concise 3-line Top Edges summary (uses Tomorrow's Early Look if Today has 0 pre-game left)."""
     has_today_pre = proj_df is not None and not proj_df.empty and (proj_df["game_state"] == "pre").any()
     if has_today_pre:
         pool = proj_df[proj_df["game_state"] == "pre"]
@@ -132,6 +138,10 @@ def _top_edges_lines(
         matchup = f"{r['away_team']} @ {r['home_team']}"
         lam_pair = f"{float(r['lambda_away']):.2f}–{float(r['lambda_home']):.2f}"
         tag = prefix_note if r["game_state"] == "pre" else f" [{str(r['game_state']).upper()}]"
+        g_pair = (
+            f"{_clean_opt_str(r.get('away_goalie_icon'))}{_goalie_last(r.get('away_goalie'))}"
+            f"/{_clean_opt_str(r.get('home_goalie_icon'))}{_goalie_last(r.get('home_goalie'))}"
+        )
 
         if str(r.get("ml_pick") or "PASS") != "PASS":
             ev = float(r["ml_ev"])
@@ -142,7 +152,7 @@ def _top_edges_lines(
                     "line": (
                         f"- {icon} **{r['ml_pick']}** ({matchup}{tag}) — "
                         f"Model {float(r['ml_prob']) * 100:.1f}% vs Book {float(r['ml_imp_prob']) * 100:.1f}% "
-                        f"(**+{ev * 100:.1f}% EV**) · λ {lam_pair}"
+                        f"(**+{ev * 100:.1f}% EV**) · λ {lam_pair} · 🥅 {g_pair}"
                     ),
                 }
             )
@@ -152,7 +162,7 @@ def _top_edges_lines(
             leans.append(
                 {
                     "ev": ev,
-                    "line": f"- 👀 *Lean:* **{r['ml_lean']}** ({matchup}{tag}) · **+{ev * 100:.1f}% EV**{guard_note} · λ {lam_pair}",
+                    "line": f"- 👀 *Lean:* **{r['ml_lean']}** ({matchup}{tag}) · **+{ev * 100:.1f}% EV**{guard_note} · 🥅 {g_pair}",
                 }
             )
 
@@ -165,7 +175,7 @@ def _top_edges_lines(
                     "line": (
                         f"- {icon} **{r['pl_pick']}** ({matchup}{tag}) — "
                         f"Model {float(r['pl_prob']) * 100:.1f}% vs Book {float(r['pl_imp_prob']) * 100:.1f}% "
-                        f"(**+{ev * 100:.1f}% EV**) · λ {lam_pair}"
+                        f"(**+{ev * 100:.1f}% EV**) · λ {lam_pair} · 🥅 {g_pair}"
                     ),
                 }
             )
@@ -174,7 +184,7 @@ def _top_edges_lines(
             leans.append(
                 {
                     "ev": ev,
-                    "line": f"- 👀 *Lean:* **{r['pl_lean']}** ({matchup}{tag}) · **+{ev * 100:.1f}% EV** · λ {lam_pair}",
+                    "line": f"- 👀 *Lean:* **{r['pl_lean']}** ({matchup}{tag}) · **+{ev * 100:.1f}% EV** · 🥅 {g_pair}",
                 }
             )
 
@@ -187,7 +197,7 @@ def _top_edges_lines(
                     "line": (
                         f"- {icon} **{r['total_pick']}** ({matchup}{tag}) — "
                         f"Model {float(r['total_prob']) * 100:.1f}% vs Book {float(r['total_imp_prob']) * 100:.1f}% "
-                        f"(**+{ev * 100:.1f}% EV**) · λ_tot {float(r['lambda_total']):.2f}"
+                        f"(**+{ev * 100:.1f}% EV**) · λ_tot {float(r['lambda_total']):.2f} · 🥅 {g_pair}"
                     ),
                 }
             )
@@ -210,7 +220,6 @@ def _top_edges_lines(
 
 
 def _action_board_rows(proj_df: pd.DataFrame) -> List[str]:
-    """Build clean 4-column Action Board rows with official plays, leans, and '—' for passes."""
     if proj_df is None or proj_df.empty:
         return ["| No games scheduled | — | — | — |"]
 
@@ -233,7 +242,11 @@ def _action_board_rows(proj_df: pd.DataFrame) -> List[str]:
         if int(r.get("home_is_b2b", 0)) == 1:
             b2b_flag += f" ⚠️{r['home_team']} B2B"
 
-        m_str = f"**{r['away_team']} @ {r['home_team']}** · {status_str}{b2b_flag}"
+        ag = f"{_clean_opt_str(r.get('away_goalie_icon'))}{_goalie_last(r.get('away_goalie'))}"
+        hg = f"{_clean_opt_str(r.get('home_goalie_icon'))}{_goalie_last(r.get('home_goalie'))}"
+        goalie_tag = f" · 🥅 {ag} vs {hg}" if state == "pre" else ""
+
+        m_str = f"**{r['away_team']} @ {r['home_team']}** · {status_str}{b2b_flag}{goalie_tag}"
 
         pl_pick = str(r.get("pl_pick") or "PASS")
         pl_lean = _clean_opt_str(r.get("pl_lean"))
@@ -377,10 +390,9 @@ def _injury_drawer(
     today_et: str = "",
     tomorrow_et: Optional[str] = None,
 ) -> List[str]:
-    """Collapsible drawer displaying real >= 0.10G injuries for Today (and Tomorrow preview if active)."""
     lines = [
         "<details>",
-        "<summary>🚑 Active Injuries & B2B Goalie Adjustments (Impact >= 0.10G)</summary>",
+        "<summary>🚑 Active Injuries & Goalie Adjustments (Impact >= 0.10G)</summary>",
         "",
     ]
 
@@ -411,7 +423,7 @@ def _injury_drawer(
 
     if not rows:
         lines.append(
-            "No high-impact (>= 0.10G) absences or B2B goalie cliffs flagged. "
+            "No high-impact (>= 0.10G) skater absences flagged. "
             "(Long-term >14d IR players are baked into team baselines and suppressed.)"
         )
     else:
@@ -429,10 +441,9 @@ def _math_drawer(
     today_et: str = "",
     tomorrow_et: Optional[str] = None,
 ) -> List[str]:
-    """Collapsible drawer with full Poisson lambdas, visual win meters & exact probabilities."""
     lines = [
         "<details>",
-        "<summary>📊 Full Matchup Math, Win% Visuals & Exact Poisson Probabilities</summary>",
+        "<summary>📊 Full Matchup Math, Starting Goalies, 5v5 xG% & Exact Probabilities</summary>",
         "",
     ]
 
@@ -442,15 +453,27 @@ def _math_drawer(
         lines.append(f"**{title}**")
         lines.append("")
         lines.append(
-            "| Matchup | λ Away / λ Home | λ Total | Win% Split (🟦 A / 🟧 H) | "
-            "PL -1.5% (A / H) | O/U% (Over / Under) | Reg Tie% | B2B |"
+            "| Matchup | Goalies (Away vs Home) | λ A / λ H | λ Tot | 5v5 xG% (A/H) | "
+            "Win% Split (🟦 A / 🟧 H) | PL -1.5% (A/H) | O/U% (O/U) |"
         )
         lines.append("| :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |")
         for _, r in df.iterrows():
             a_team = str(r["away_team"])
             h_team = str(r["home_team"])
+            ag_str = (
+                f"{_clean_opt_str(r.get('away_goalie_icon'))}{_clean_opt_str(r.get('away_goalie'))} "
+                f"({float(r.get('away_goalie_gsax', 0.0)):+.2f})"
+            )
+            hg_str = (
+                f"{_clean_opt_str(r.get('home_goalie_icon'))}{_clean_opt_str(r.get('home_goalie'))} "
+                f"({float(r.get('home_goalie_gsax', 0.0)):+.2f})"
+            )
+            g_str = f"{ag_str} vs {hg_str}"
+
             lam_str = f"{float(r['lambda_away']):.2f} / {float(r['lambda_home']):.2f}"
             tot_str = f"{float(r['lambda_total']):.2f}"
+            xg_str = f"{float(r.get('away_xg_pct_5v5', 0.5)) * 100:.1f}% / {float(r.get('home_xg_pct_5v5', 0.5)) * 100:.1f}%"
+
             aw_p = float(r["away_win_prob"])
             hm_p = float(r["home_win_prob"])
             meter = _prob_meter(aw_p, hm_p, blocks=8)
@@ -464,18 +487,10 @@ def _math_drawer(
                 p_h_m15 = g_info["p_home_minus_1_5"]
             pl_str = f"{p_a_m15 * 100:.1f}% / {p_h_m15 * 100:.1f}%"
             ou_str = f"{float(r['over_prob']) * 100:.1f}% / {float(r['under_prob']) * 100:.1f}%"
-            tie_str = f"{float(r['reg_tie_prob']) * 100:.1f}%"
-
-            b2b_flags = []
-            if int(r.get("away_is_b2b", 0)) == 1:
-                b2b_flags.append(a_team)
-            if int(r.get("home_is_b2b", 0)) == 1:
-                b2b_flags.append(h_team)
-            b2b_str = ", ".join(b2b_flags) if b2b_flags else "—"
 
             lines.append(
-                f"| {a_team} @ {h_team} | {lam_str} | {tot_str} | {win_str} | "
-                f"{pl_str} | {ou_str} | {tie_str} | {b2b_str} |"
+                f"| {a_team} @ {h_team} | {g_str} | {lam_str} | {tot_str} | {xg_str} | "
+                f"{win_str} | {pl_str} | {ou_str} |"
             )
         lines.append("")
 
@@ -488,7 +503,6 @@ def _math_drawer(
 def _validation_and_chart_drawer(
     meta: Dict[str, Any], log_df: pd.DataFrame
 ) -> List[str]:
-    """Collapsible Unseen Out-of-Sample Calibration Audit, Feature Weights & Cumulative P&L Chart."""
     lines = [
         "<details>",
         "<summary>🧪 Model Validation, Feature Weights & Calibration Audit</summary>",
@@ -545,10 +559,12 @@ def _validation_and_chart_drawer(
         a_w = (meta.get("away_model") or {}).get("weights") or {}
         t_w = (meta.get("total_model") or {}).get("weights") or {}
         if h_w or t_w:
-            lines.append("**Top Standardized Ridge Feature Weights (α Home="
-                         f"{(meta.get('home_model') or {}).get('alpha')}, "
-                         f"Away={(meta.get('away_model') or {}).get('alpha')}, "
-                         f"Total={(meta.get('total_model') or {}).get('alpha')}):**")
+            lines.append(
+                "**Top Standardized Ridge Feature Weights (α Home="
+                f"{(meta.get('home_model') or {}).get('alpha')}, "
+                f"Away={(meta.get('away_model') or {}).get('alpha')}, "
+                f"Total={(meta.get('total_model') or {}).get('alpha')}):**"
+            )
             lines.append("")
             lines.append("| Home Model Feature | Weight | Away Model Feature | Weight | Total Model Feature | Weight |")
             lines.append("| :--- | :--- | :--- | :--- | :--- | :--- |")
@@ -599,10 +615,6 @@ def render_dashboard(
     tomorrow_et: Optional[str] = None,
     tomorrow_inj: Optional[Dict[str, Dict[str, Any]]] = None,
 ) -> str:
-    """
-    Generate visual, minimalist, mobile-first executive dashboard and write
-    simultaneously to reports/nhl_signals.md and root README.md.
-    """
     config.ensure_directories()
     now_ct = datetime.now(CT_ZONE).strftime("%b %d, %Y · %I:%M %p CT").replace(" 0", " ")
     meta = _load_model_meta()
@@ -647,7 +659,7 @@ def render_dashboard(
         "",
         badges_row,
         "",
-        f"**Last Sync:** {now_ct} | **Engine:** Calibrated 11×11 Poisson Grid · Shootout-Normalized `RidgeCV` · Strict `.shift(1)` + Two-Pass SOS · `+EV%` Filtered",
+        f"**Last Sync:** {now_ct} | **Engine:** Calibrated 11×11 Poisson Grid · MoneyPuck xG & GSAx/60 · Live Goalies (DFO + ESPN) · Strict `.shift(1)` + Two-Pass SOS",
         "",
         f"⚡ **Slate Pulse:** {pulse['games']} Games ({pulse['pre']} Pre-Game) · 🎯 **{pulse['plays']} +EV Plays** ({pulse['sweet']} 🔥 Sweet Spot) · 👀 {pulse['leans']} Leans · ⚠️ {pulse['b2b']} B2B",
         "",
@@ -671,7 +683,7 @@ def render_dashboard(
             "",
             "## 📋 Today's Action Board",
             "",
-            "🔥 Sweet Spot (≥6% EV) · 🟢 Official +EV · 👀 Lean (1–3% EV, ungraded) · ⚠️ B2B · — Pass",
+            "🔥 Sweet Spot (≥6% EV) · 🟢 Official +EV · 👀 Lean (1–3% EV, ungraded) · 🥅 Goalies (✅Conf 🟡Prob 🔄Proj) · ⚠️ B2B · — Pass",
             "",
             "| Matchup (CT) | Puck Line Play (Juice) | Total Play (Juice) | Moneyline & Book Odds |",
             "| :--- | :--- | :--- | :--- |",
