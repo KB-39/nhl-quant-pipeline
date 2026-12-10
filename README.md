@@ -2,7 +2,7 @@
 
 ![Status](https://img.shields.io/badge/Status-LIVE-16a34a?style=flat-square) ![Slate ET](https://img.shields.io/badge/Slate%20ET-2026--12--09-0284c7?style=flat-square) ![Live P&L](https://img.shields.io/badge/Live%20P%26L-0.00u-475569?style=flat-square) ![OOF ML Acc](https://img.shields.io/badge/OOF%20ML%20Acc-56.9%25-7c3aed?style=flat-square) ![Sample](https://img.shields.io/badge/Sample-3%2C206%20Games-334155?style=flat-square)
 
-**Last Sync:** Dec 9, 2026 · 10:31 PM CT | **Engine:** Calibrated 11×11 Poisson Grid · Shootout-Normalized `RidgeCV` · Strict `.shift(1)` + Two-Pass SOS · `+EV%` Filtered
+**Last Sync:** Dec 9, 2026 · 10:51 PM CT | **Engine:** Calibrated 11×11 Poisson Grid · Shootout-Normalized `RidgeCV` · Strict `.shift(1)` + Two-Pass SOS · `+EV%` Filtered
 
 ⚡ **Slate Pulse:** 3 Games (0 Pre-Game) · 🎯 **0 +EV Plays** (0 🔥 Sweet Spot) · 👀 2 Leans · ⚠️ 1 B2B
 
@@ -30,7 +30,7 @@
 | :--- | :--- | :--- | :--- |
 | **DET @ NJD** · 🏁 Final 1–7 | 👀 *DET +1.5 (-155)* (+2.7% EV) | 👀 *OVER 5.5 (-125)* (+1.4% EV) | — · DET +154 / NJD -185 · O/U 5.5 |
 | **TOR @ DAL** · 🏁 Final 0–3 | — | — | — · TOR +154 / DAL -185 · O/U 5.5 |
-| **SJS @ LAK** · 🔴 LIVE (End of 2nd) ⚠️SJS B2B | — | — | — · O/U N/A |
+| **SJS @ LAK** · 🔴 LIVE (14:19 - 3rd) ⚠️SJS B2B | — | — | — · O/U N/A |
 
 ## 📅 Tomorrow's Early Look (2026-12-10 ET · Preview Only — Logged at 8 AM / 5 PM CT)
 
