@@ -2,9 +2,9 @@
 
 ![Status](https://img.shields.io/badge/Status-LIVE-16a34a?style=flat-square) ![Slate ET](https://img.shields.io/badge/Slate%20ET-2026--12--10-0284c7?style=flat-square) ![Live P&L](https://img.shields.io/badge/Live%20P%26L-0.00u-475569?style=flat-square) ![OOF ML Acc](https://img.shields.io/badge/OOF%20ML%20Acc-56.6%25-7c3aed?style=flat-square) ![Sample](https://img.shields.io/badge/Sample-3%2C206%20Games-334155?style=flat-square)
 
-**Last Sync:** Dec 9, 2026 · 11:09 PM CT | **Engine:** Calibrated 11×11 Poisson Grid · MoneyPuck xG & GSAx/60 · Live Goalies (DFO + ESPN) · Strict `.shift(1)` + Two-Pass SOS
+**Last Sync:** Dec 9, 2026 · 11:14 PM CT | **Engine:** Calibrated 11×11 Poisson Grid · MoneyPuck xG & GSAx/60 · Live Goalies (DFO + ESPN) · Strict `.shift(1)` + Two-Pass SOS
 
-⚡ **Slate Pulse:** 11 Games (11 Pre-Game) · 🎯 **12 +EV Plays** (6 🔥 Sweet Spot) · 👀 8 Leans · ⚠️ 0 B2B
+⚡ **Slate Pulse:** 11 Games (11 Pre-Game) · 🎯 **12 +EV Plays** (6 🔥 Sweet Spot) · 👀 13 Leans · ⚠️ 0 B2B
 
 ## 📈 Live Model Performance & P&L
 
@@ -24,20 +24,20 @@
 
 ## 📋 Today's Action Board
 
-🔥 Sweet Spot (≥6% EV) · 🟢 Official +EV · 👀 Lean (1–3% EV, ungraded) · 🥅 Goalies (✅Conf 🟡Prob 🔄Proj) · ⚠️ B2B · — Pass
+🔥 Sweet Spot (≥6% EV) · 🟢 Official +EV · 👀 Lean (+0.5–3% EV, ungraded) · 🥅 Goalies (✅Conf 🟡Prob 🔄Proj) · ⚠️ B2B · — Pass
 
 | Matchup (CT) | Puck Line Play (Juice) | Total Play (Juice) | Moneyline & Book Odds |
 | :--- | :--- | :--- | :--- |
 | **EDM @ BUF** · ⏳ 6:00 PM CT · 🥅 🟡Levi vs 🟡Luukkonen | 👀 *EDM -1.5 (+200)* (+1.4% EV) | — | 👀 *EDM ML (-118)* (+2.9% EV) · O/U 6.5 |
 | **ANA @ MTL** · ⏳ 6:00 PM CT · 🥅 🟡Dostal vs ✅Fowler | 🟢 **MTL -1.5 (+142)** (+4.6% EV) | 🔥 **UNDER 6.5 (+114)** (+6.2% EV) | 🔥 **MTL ML (-162)** (+6.7% EV) · O/U 6.5 |
-| **VGK @ OTT** · ⏳ 6:00 PM CT · 🥅 🟡Hart vs 🟡Ullmark | — | — | — · VGK +105 / OTT -125 · O/U 5.5 |
+| **VGK @ OTT** · ⏳ 6:00 PM CT · 🥅 🟡Hart vs 🟡Ullmark | 👀 *OTT -1.5 (+195)* (+0.9% EV) | 👀 *OVER 5.5 (-125)* (+0.8% EV) | 👀 *OTT ML (-125)* (+1.5% EV) · O/U 5.5 |
 | **BOS @ TBL** · ⏳ 6:00 PM CT · 🥅 🟡Swayman vs 🟡Vasilevskiy | 🟢 **TBL -1.5 (+170)** (+3.5% EV) | — | 👀 *TBL ML (-155)* (+3.9% EV) · O/U 5.5 |
 | **PIT @ FLA** · ⏳ 6:00 PM CT · 🥅 🟡Silovs vs 🟡Markstrom | 🟢 **PIT +1.5 (-162)** (+6.0% EV) | 👀 *UNDER 6.5 (-105)* (+1.1% EV) | 🔥 **PIT ML (+150)** (+6.2% EV) · O/U 6.5 |
 | **CGY @ NYI** · ⏳ 6:00 PM CT · 🥅 🟡Cooley vs 🟡Sorokin | 🟢 **CGY +1.5 (-180)** (+5.2% EV) | — | 🔥 **CGY ML (+145)** (+6.4% EV) · O/U 5.5 |
-| **MIN @ CBJ** · ⏳ 6:00 PM CT · 🥅 🟡Wallstedt vs 🟡Talbot | — | — | 👀 *CBJ ML (+136)* (+2.9% EV) · O/U 5.5 |
-| **CHI @ WPG** · ⏳ 6:00 PM CT · 🥅 🟡Knight vs 🟡Skinner | 👀 *CHI +1.5 (-135)* (+1.9% EV) | 🟢 **OVER 6.5 (+114)** (+3.4% EV) | — · CHI +190 / WPG -230 · O/U 6.5 |
-| **STL @ UTA** · ⏳ 8:00 PM CT · 🥅 🟡Hofer vs 🟡Vejmelka | — | 👀 *UNDER 6.5 (-118)* (+2.5% EV) | — · STL +110 / UTA -130 · O/U 6.5 |
-| **NSH @ VAN** · ⏳ 8:00 PM CT · 🥅 🟡Saros vs 🟡Merilainen | — | 👀 *UNDER 6.5 (-112)* (+1.3% EV) | — · NSH -225 / VAN +185 · O/U 6.5 |
+| **MIN @ CBJ** · ⏳ 6:00 PM CT · 🥅 🟡Wallstedt vs 🟡Talbot | 👀 *CBJ +1.5 (-205)* (+0.7% EV) | — | 👀 *CBJ ML (+136)* (+2.9% EV) · O/U 5.5 |
+| **CHI @ WPG** · ⏳ 6:00 PM CT · 🥅 🟡Knight vs 🟡Skinner | 👀 *CHI +1.5 (-135)* (+1.9% EV) | 🟢 **OVER 6.5 (+114)** (+3.4% EV) | — · Model 37/63% · CHI +190 / WPG -230 · O/U 6.5 |
+| **STL @ UTA** · ⏳ 8:00 PM CT · 🥅 🟡Hofer vs 🟡Vejmelka | — | 👀 *UNDER 6.5 (-118)* (+2.5% EV) | 👀 *UTA ML (-130)* (+0.6% EV) · O/U 6.5 |
+| **NSH @ VAN** · ⏳ 8:00 PM CT · 🥅 🟡Saros vs 🟡Merilainen | — | 👀 *UNDER 6.5 (-112)* (+1.3% EV) | — · Model 68/32% · NSH -225 / VAN +185 · O/U 6.5 |
 | **WSH @ SEA** · ⏳ 8:30 PM CT · 🥅 🟡Thompson vs 🟡Daccord | 🔥 **WSH -1.5 (+136)** (+9.4% EV) | 🟢 **UNDER 6.5 (+102)** (+3.3% EV) | 🔥 **WSH ML (-180)** (+9.7% EV) · O/U 6.5 |
 
 <details>
@@ -45,10 +45,10 @@
 
 | Matchup (CT) | Puck Line Play (Juice) | Total Play (Juice) | Moneyline & Book Odds |
 | :--- | :--- | :--- | :--- |
-| **NYR @ DET** · ⏳ 6:00 PM CT · 🥅 🟡Korpisalo vs 🟡Gibson | — | — | — · O/U N/A |
-| **CGY @ PHI** · ⏳ 6:00 PM CT ⚠️CGY B2B · 🥅 🟡Wolf vs 🟡Woll | — | — | — · O/U N/A |
-| **NYI @ CAR** · ⏳ 6:00 PM CT ⚠️NYI B2B · 🥅 🟡Varlamov vs 🟡Kochetkov | — | — | — · O/U N/A |
-| **LAK @ SJS** · ⏳ 9:00 PM CT · 🥅 🟡Kuemper vs 🟡Askarov | — | — | — · O/U N/A |
+| **NYR @ DET** · ⏳ 6:00 PM CT · 🥅 🟡Korpisalo vs 🟡Gibson | — | — | — · Model 50/50% · O/U N/A |
+| **CGY @ PHI** · ⏳ 6:00 PM CT ⚠️CGY B2B · 🥅 🟡Wolf vs 🟡Woll | — | — | — · Model 32/68% · O/U N/A |
+| **NYI @ CAR** · ⏳ 6:00 PM CT ⚠️NYI B2B · 🥅 🟡Varlamov vs 🟡Kochetkov | — | — | — · Model 12/88% · O/U N/A |
+| **LAK @ SJS** · ⏳ 9:00 PM CT · 🥅 🟡Kuemper vs 🟡Askarov | — | — | — · Model 49/51% · O/U N/A |
 
 </details>
 
