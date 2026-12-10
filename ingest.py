@@ -107,6 +107,23 @@ PLAYER_COLUMNS = [
     "goalie_sv_pct",
 ]
 
+GOALIE_COLUMNS = [
+    "game_id",
+    "season",
+    "game_date_et",
+    "team",
+    "opponent",
+    "home_away",
+    "athlete_id",
+    "player_name",
+    "starter",
+    "toi_min",
+    "goalie_sa",
+    "goalie_ga",
+    "goalie_saves",
+    "goalie_sv_pct",
+]
+
 
 def today_et_str() -> str:
     return datetime.now(ET_ZONE).strftime("%Y-%m-%d")
@@ -157,6 +174,33 @@ def _load_existing_player_logs() -> pd.DataFrame:
         return pd.DataFrame(columns=PLAYER_COLUMNS)
 
 
+def _load_existing_goalie_logs(existing_players: pd.DataFrame) -> pd.DataFrame:
+    if config.GOALIE_LOGS_CSV.exists():
+        try:
+            df = pd.read_csv(
+                config.GOALIE_LOGS_CSV, dtype={"game_id": str, "athlete_id": str}
+            )
+            for col in GOALIE_COLUMNS:
+                if col not in df.columns:
+                    df[col] = pd.NA
+            return df[GOALIE_COLUMNS].copy()
+        except Exception:
+            pass
+
+    # Seed immediately from existing player_gamelogs_2026.csv so 2026-27 games aren't re-fetched
+    if existing_players is not None and not existing_players.empty:
+        g = existing_players[
+            pd.to_numeric(existing_players["is_goalie"], errors="coerce").fillna(0) == 1
+        ].copy()
+        if not g.empty:
+            for col in GOALIE_COLUMNS:
+                if col not in g.columns:
+                    g[col] = pd.NA
+            return g[GOALIE_COLUMNS].copy()
+
+    return pd.DataFrame(columns=GOALIE_COLUMNS)
+
+
 def _build_dates_to_fetch(existing_games: pd.DataFrame) -> List[str]:
     today_et = datetime.now(ET_ZONE).date()
     tomorrow_str = (today_et + timedelta(days=1)).strftime("%Y-%m-%d")
@@ -204,8 +248,11 @@ def _build_dates_to_fetch(existing_games: pd.DataFrame) -> List[str]:
 
 def run_ingest(force_full: bool = False) -> Tuple[pd.DataFrame, pd.DataFrame]:
     """
-    Synchronize real historical and live ESPN NHL data into data/nhl_games.csv,
-    data/player_gamelogs_2026.csv, and data/odds_cache.csv.
+    Synchronize real historical (2023-2026) and live ESPN NHL data into:
+      - data/nhl_games.csv
+      - data/player_gamelogs_2026.csv (season >= 2026 skaters & goalies)
+      - data/goalie_gamelogs.csv (all seasons 2024-2027 goalie starts for causal training)
+      - data/odds_cache.csv
     """
     config.ensure_directories()
 
@@ -216,6 +263,11 @@ def run_ingest(force_full: bool = False) -> Tuple[pd.DataFrame, pd.DataFrame]:
         pd.DataFrame(columns=PLAYER_COLUMNS)
         if force_full
         else _load_existing_player_logs()
+    )
+    existing_goalies = (
+        pd.DataFrame(columns=GOALIE_COLUMNS)
+        if force_full
+        else _load_existing_goalie_logs(existing_players)
     )
     odds_cache = espn_client.load_odds_cache()
 
@@ -284,6 +336,12 @@ def run_ingest(force_full: bool = False) -> Tuple[pd.DataFrame, pd.DataFrame]:
             existing_players["game_id"].dropna().astype(str).unique()
         )
 
+    logged_goalie_game_ids: Set[str] = set()
+    if not existing_goalies.empty:
+        logged_goalie_game_ids = set(
+            existing_goalies["game_id"].dropna().astype(str).unique()
+        )
+
     today_str = today_et_str()
     tomorrow_str = tomorrow_et_str(today_str)
 
@@ -297,7 +355,8 @@ def run_ingest(force_full: bool = False) -> Tuple[pd.DataFrame, pd.DataFrame]:
         if state == "post":
             needs_box = box_loaded != 1
             needs_players = (season_val >= 2026) and (gid not in logged_player_game_ids)
-            if needs_box or needs_players:
+            needs_goalies = (season_val >= 2024) and (gid not in logged_goalie_game_ids)
+            if needs_box or needs_players or needs_goalies:
                 summaries_needed.append(gid)
         elif state in ("pre", "in") and today_str <= gdate <= tomorrow_str:
             missing_prob = not (
@@ -308,12 +367,14 @@ def run_ingest(force_full: bool = False) -> Tuple[pd.DataFrame, pd.DataFrame]:
                 summaries_needed.append(gid)
 
     print(
-        f"[ingest] Fetching {len(summaries_needed)} ESPN game summaries (boxscores, pickcenter & probables)..."
+        f"[ingest] Fetching {len(summaries_needed)} ESPN game summaries (boxscores, goalies & pickcenter)..."
     )
     summaries = espn_client.fetch_summaries_parallel(summaries_needed)
 
     new_player_rows: List[Dict[str, Any]] = []
     updated_player_gids: Set[str] = set()
+    new_goalie_rows: List[Dict[str, Any]] = []
+    updated_goalie_gids: Set[str] = set()
 
     for gid, summary in summaries.items():
         row = games_map.get(gid)
@@ -341,9 +402,14 @@ def run_ingest(force_full: bool = False) -> Tuple[pd.DataFrame, pd.DataFrame]:
             row.update(stats_dict)
 
             season_val = espn_client.safe_int(row.get("season")) or 0
-            if season_val >= 2026 and p_rows:
-                new_player_rows.extend(p_rows)
-                updated_player_gids.add(gid)
+            if p_rows:
+                g_only = [r for r in p_rows if int(r.get("is_goalie", 0)) == 1]
+                if g_only:
+                    new_goalie_rows.extend(g_only)
+                    updated_goalie_gids.add(gid)
+                if season_val >= 2026:
+                    new_player_rows.extend(p_rows)
+                    updated_player_gids.add(gid)
 
         games_map[gid] = row
 
@@ -387,10 +453,36 @@ def run_ingest(force_full: bool = False) -> Tuple[pd.DataFrame, pd.DataFrame]:
             config.PLAYER_LOGS_CSV, index=False
         )
 
+    if new_goalie_rows:
+        new_g_df = pd.DataFrame(new_goalie_rows)[GOALIE_COLUMNS]
+        if not existing_goalies.empty:
+            existing_goalies = existing_goalies[
+                ~existing_goalies["game_id"].astype(str).isin(updated_goalie_gids)
+            ].copy()
+            goalies_df = pd.concat([existing_goalies, new_g_df], ignore_index=True)
+        else:
+            goalies_df = new_g_df
+    else:
+        goalies_df = existing_goalies.copy()
+
+    if not goalies_df.empty:
+        goalies_df = goalies_df.drop_duplicates(
+            subset=["game_id", "team", "athlete_id"], keep="last"
+        )
+        goalies_df = goalies_df.sort_values(
+            by=["game_date_et", "game_id", "team", "toi_min"],
+            ascending=[True, True, True, False],
+        ).reset_index(drop=True)
+        goalies_df.to_csv(config.GOALIE_LOGS_CSV, index=False)
+    else:
+        pd.DataFrame(columns=GOALIE_COLUMNS).to_csv(
+            config.GOALIE_LOGS_CSV, index=False
+        )
+
     post_count = int((games_df["game_state"] == "post").sum()) if not games_df.empty else 0
     print(
         f"[ingest] Complete: {len(games_df)} total games ({post_count} final), "
-        f"{len(players_df)} skater/goalie gamelog rows."
+        f"{len(players_df)} player rows, {len(goalies_df)} historical goalie rows."
     )
     return games_df, players_df
 
