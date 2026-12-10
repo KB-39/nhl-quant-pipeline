@@ -25,7 +25,13 @@ def _needs_training(games_df, force_retrain: bool = False) -> bool:
     try:
         with open(config.MODEL_META_JSON, "r", encoding="utf-8") as f:
             meta = json.load(f)
-        if "calibration" not in meta or "validation" not in meta:
+        cal = meta.get("calibration") or {}
+        val = meta.get("validation") or {}
+        if (
+            "margin_slope" not in cal
+            or "tot_dispersion_phi" not in cal
+            or "ou_calibration" not in val
+        ):
             return True
         prev_max_date = str(meta.get("date_max") or "")
         post_df = games_df[games_df["game_state"] == "post"]
