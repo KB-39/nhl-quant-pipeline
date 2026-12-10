@@ -7,8 +7,9 @@ from typing import Any, Dict, Tuple
 import joblib
 import numpy as np
 import pandas as pd
-from scipy.stats import poisson
-from sklearn.linear_model import RidgeCV
+from scipy.optimize import minimize_scalar
+from scipy.stats import nbinom, poisson
+from sklearn.linear_model import Ridge, RidgeCV
 from sklearn.metrics import brier_score_loss, log_loss, mean_absolute_error, mean_squared_error
 from sklearn.model_selection import TimeSeriesSplit
 from sklearn.pipeline import Pipeline
@@ -61,47 +62,64 @@ def _fit_ridge_pipeline(X: pd.DataFrame, y: pd.Series) -> Tuple[Pipeline, float]
     return pipe, chosen_alpha
 
 
-def _fit_poisson_grid_calibration_and_audit(
-    train_df: pd.DataFrame,
-    oof_home: np.ndarray,
-    oof_away: np.ndarray,
-    oof_total: np.ndarray,
-) -> Dict[str, Any]:
-    """
-    Strictly out-of-fold validation & empty-net/OT-tie calibration on real NHL outcomes:
-    1. Fit tau (1-goal lead -> OT tie rate) and eps (1-goal lead -> 2-goal empty-net rate)
-       so the Poisson grid matches empirical NHL OT/SO frequency & -1.5/+1.5 cover rates.
-    2. Compute out-of-sample Moneyline Accuracy, Log-Loss, Brier Score, Puck Line Brier,
-       and Totals (O/U 5.5 / 6.0 / 6.5) accuracy/calibration.
-    """
-    valid = (~np.isnan(oof_home)) & (~np.isnan(oof_away)) & (~np.isnan(oof_total))
-    sub = train_df.loc[valid].copy()
-    lam_h = np.clip(oof_home[valid], config.MIN_EXPECTED_GOALS, config.MAX_EXPECTED_GOALS)
-    lam_a = np.clip(oof_away[valid], config.MIN_EXPECTED_GOALS, config.MAX_EXPECTED_GOALS)
-    lam_t = np.clip(oof_total[valid], 3.5, 9.5)
+def _total_over_probs(lam_t: np.ndarray, line: float, phi: float) -> np.ndarray:
+    """Compute discrete P(Total > line) under Poisson (phi=0) or Negative Binomial (phi>0)."""
+    t = np.arange(0, 26)
+    out = np.zeros(len(lam_t), dtype=float)
+    for idx, mu in enumerate(lam_t):
+        mu_c = float(max(mu, 1.0))
+        if phi <= 1e-4:
+            pmf = poisson.pmf(t, mu_c)
+        else:
+            n_param = 1.0 / phi
+            p_param = n_param / (n_param + mu_c)
+            pmf = nbinom.pmf(t, n_param, p_param)
+        s = pmf.sum()
+        if s > 0:
+            pmf /= s
+        p_over = float(pmf[t > line + 1e-9].sum())
+        p_under = float(pmf[t < line - 1e-9].sum())
+        dec = p_over + p_under
+        out[idx] = (p_over / dec) if dec > 1e-9 else 0.5
+    return np.clip(out, 0.01, 0.99)
 
-    y_home_win = pd.to_numeric(sub["home_winner"], errors="coerce").fillna(0).to_numpy(dtype=int)
-    h_sc = pd.to_numeric(sub["home_score"], errors="coerce").to_numpy(dtype=float)
-    a_sc = pd.to_numeric(sub["away_score"], errors="coerce").to_numpy(dtype=float)
-    y_is_ot = pd.to_numeric(sub["is_ot_so"], errors="coerce").fillna(0).to_numpy(dtype=float)
-    y_home_m15 = ((h_sc - a_sc) >= 2.0).astype(int)
-    y_away_m15 = ((a_sc - h_sc) >= 2.0).astype(int)
-    y_any_2plus = ((np.abs(h_sc - a_sc)) >= 2.0).astype(float)
 
+def _fit_calibration_params(
+    raw_h: np.ndarray,
+    raw_a: np.ndarray,
+    raw_t: np.ndarray,
+    y_reg_h: np.ndarray,
+    y_reg_a: np.ndarray,
+    y_is_ot: np.ndarray,
+    h_sc: np.ndarray,
+    a_sc: np.ndarray,
+) -> Dict[str, float]:
+    """Fit unshrunk spread slope (b0, b1), goalie-pull (tau, eps), and total dispersion (phi)."""
+    # 1. Fit margin slope calibration on actual regulation goal differential
+    # Restores Ridge-compressed spread amplitude while preserving exact mean sum
+    raw_diff = raw_h - raw_a
+    obs_diff = y_reg_h - y_reg_a
+    reg = Ridge(alpha=10.0)
+    reg.fit(raw_diff.reshape(-1, 1), obs_diff)
+    slope = float(np.clip(reg.coef_[0], 1.0, 2.25))
+    intercept = float(np.clip(reg.intercept_, -0.15, 0.15))
+
+    lam_sum = raw_h + raw_a
+    cal_diff = intercept + slope * raw_diff
+    lam_h = np.clip(0.5 * (lam_sum + cal_diff), config.MIN_EXPECTED_GOALS, config.MAX_EXPECTED_GOALS)
+    lam_a = np.clip(0.5 * (lam_sum - cal_diff), config.MIN_EXPECTED_GOALS, config.MAX_EXPECTED_GOALS)
+
+    # 2. Fit goalie-pull tie & empty-net rates
     k = np.arange(0, config.POISSON_MAX_GOALS + 1)
-    i_idx = k[:, None]
-    j_idx = k[None, :]
-    margin = i_idx - j_idx
+    margin = k[:, None] - k[None, :]
 
-    raw_h2p = np.zeros(len(sub))
-    raw_a2p = np.zeros(len(sub))
-    raw_h1 = np.zeros(len(sub))
-    raw_a1 = np.zeros(len(sub))
-    raw_tie = np.zeros(len(sub))
-    raw_h_reg = np.zeros(len(sub))
-    raw_a_reg = np.zeros(len(sub))
+    raw_h2p = np.zeros(len(lam_h))
+    raw_a2p = np.zeros(len(lam_h))
+    raw_h1 = np.zeros(len(lam_h))
+    raw_a1 = np.zeros(len(lam_h))
+    raw_tie = np.zeros(len(lam_h))
 
-    for idx in range(len(sub)):
+    for idx in range(len(lam_h)):
         ph = poisson.pmf(k, lam_h[idx])
         pa = poisson.pmf(k, lam_a[idx])
         ph /= ph.sum()
@@ -112,52 +130,120 @@ def _fit_poisson_grid_calibration_and_audit(
         raw_h1[idx] = float(grid[margin == 1].sum())
         raw_a1[idx] = float(grid[margin == -1].sum())
         raw_tie[idx] = float(grid[margin == 0].sum())
-        raw_h_reg[idx] = raw_h2p[idx] + raw_h1[idx]
-        raw_a_reg[idx] = raw_a2p[idx] + raw_a1[idx]
 
     mean_1goal = float(np.mean(raw_h1 + raw_a1))
     obs_tie = float(np.mean(y_is_ot))
     raw_tie_mean = float(np.mean(raw_tie))
-    obs_2plus = float(np.mean(y_any_2plus))
+    obs_2plus = float(np.mean(np.abs(h_sc - a_sc) >= 2.0))
     raw_2plus_mean = float(np.mean(raw_h2p + raw_a2p))
 
-    # Closed-form empirical goalie-pull calibration (bounded cleanly)
     tau = float(np.clip((obs_tie - raw_tie_mean) / max(mean_1goal, 0.05), 0.0, 0.28))
-    eps = float(np.clip((obs_2plus - raw_2plus_mean) / max(mean_1goal, 0.05), 0.0, 0.32))
-    # Ensure tau + eps never exceeds 0.55 of 1-goal regulation leads
-    if tau + eps > 0.55:
-        scale = 0.55 / (tau + eps)
-        tau *= scale
-        eps *= scale
+    eps = float(np.clip((obs_2plus - raw_2plus_mean) / max(mean_1goal, 0.05), 0.0, 0.34))
+    if tau + eps > 0.58:
+        sc = 0.58 / (tau + eps)
+        tau *= sc
+        eps *= sc
 
-    # Calibrated probabilities on OOF validation set
-    cal_h2p = raw_h2p + eps * raw_h1
-    cal_a2p = raw_a2p + eps * raw_a1
-    cal_h1 = (1.0 - eps - tau) * raw_h1
-    cal_a1 = (1.0 - eps - tau) * raw_a1
-    cal_tie = raw_tie + tau * (raw_h1 + raw_a1)
+    # 3. Fit Totals Negative Binomial overdispersion & small mean calibration
+    obs_tot = h_sc + a_sc
+    tot_shift = float(np.clip(np.mean(obs_tot) - np.mean(raw_t), -0.25, 0.25))
+    lam_t_cal = np.clip(raw_t + tot_shift, 3.5, 9.5)
 
-    cal_h_reg = cal_h2p + cal_h1
-    cal_a_reg = cal_a2p + cal_a1
-    ot_share = np.clip(0.50 + config.OT_SKILL_TILT * (cal_h_reg - cal_a_reg), 0.38, 0.62)
-    cal_home_ml = np.clip(cal_h_reg + ot_share * cal_tie, 0.01, 0.99)
+    # Optimize phi in [0, 0.30] to minimize log-loss across 5.5, 6.0 (non-push), and 6.5
+    y55 = (obs_tot > 5.5).astype(int)
+    y65 = (obs_tot > 6.5).astype(int)
+    mask60 = obs_tot != 6.0
+    y60 = (obs_tot[mask60] > 6.0).astype(int)
+
+    def tot_loss(phi_val: float) -> float:
+        p55 = _total_over_probs(lam_t_cal, 5.5, phi_val)
+        p65 = _total_over_probs(lam_t_cal, 6.5, phi_val)
+        p60 = _total_over_probs(lam_t_cal[mask60], 6.0, phi_val)
+        return float(
+            log_loss(y55, p55) + log_loss(y65, p65) + log_loss(y60, p60)
+        )
+
+    res = minimize_scalar(tot_loss, bounds=(0.0, 0.25), method="bounded")
+    phi_tot = float(np.clip(res.x if res.success else 0.05, 0.0, 0.25))
+
+    return {
+        "margin_slope": round(slope, 4),
+        "margin_intercept": round(intercept, 4),
+        "tau_tie_pull": round(tau, 4),
+        "eps_empty_net": round(eps, 4),
+        "tot_mean_shift": round(tot_shift, 4),
+        "tot_dispersion_phi": round(phi_tot, 4),
+    }
+
+
+def _evaluate_calibrated_oos(
+    sub: pd.DataFrame,
+    raw_h: np.ndarray,
+    raw_a: np.ndarray,
+    raw_t: np.ndarray,
+    cal: Dict[str, float],
+) -> Dict[str, Any]:
+    """Evaluate calibrated probabilities on strictly held-out OOF games."""
+    y_home_win = pd.to_numeric(sub["home_winner"], errors="coerce").fillna(0).to_numpy(dtype=int)
+    h_sc = pd.to_numeric(sub["home_score"], errors="coerce").to_numpy(dtype=float)
+    a_sc = pd.to_numeric(sub["away_score"], errors="coerce").to_numpy(dtype=float)
+    y_is_ot = pd.to_numeric(sub["is_ot_so"], errors="coerce").fillna(0).to_numpy(dtype=float)
+
+    lam_sum = raw_h + raw_a
+    cal_diff = cal["margin_intercept"] + cal["margin_slope"] * (raw_h - raw_a)
+    lam_h = np.clip(0.5 * (lam_sum + cal_diff), config.MIN_EXPECTED_GOALS, config.MAX_EXPECTED_GOALS)
+    lam_a = np.clip(0.5 * (lam_sum - cal_diff), config.MIN_EXPECTED_GOALS, config.MAX_EXPECTED_GOALS)
+    lam_t = np.clip(raw_t + cal["tot_mean_shift"], 3.5, 9.5)
+
+    k = np.arange(0, config.POISSON_MAX_GOALS + 1)
+    margin = k[:, None] - k[None, :]
+    tau = cal["tau_tie_pull"]
+    eps = cal["eps_empty_net"]
+    phi = cal["tot_dispersion_phi"]
+
+    cal_h2p = np.zeros(len(sub))
+    cal_a2p = np.zeros(len(sub))
+    cal_tie = np.zeros(len(sub))
+    cal_home_ml = np.zeros(len(sub))
+
+    for idx in range(len(sub)):
+        ph = poisson.pmf(k, lam_h[idx])
+        pa = poisson.pmf(k, lam_a[idx])
+        ph /= ph.sum()
+        pa /= pa.sum()
+        grid = np.outer(ph, pa)
+
+        rh2 = float(grid[margin >= 2].sum())
+        ra2 = float(grid[margin <= -2].sum())
+        rh1 = float(grid[margin == 1].sum())
+        ra1 = float(grid[margin == -1].sum())
+        rtie = float(grid[margin == 0].sum())
+
+        ch2 = rh2 + eps * rh1
+        ca2 = ra2 + eps * ra1
+        ch1 = (1.0 - eps - tau) * rh1
+        ca1 = (1.0 - eps - tau) * ra1
+        ctie = rtie + tau * (rh1 + ra1)
+
+        h_reg = ch2 + ch1
+        a_reg = ca2 + ca1
+        ot_share = float(np.clip(0.50 + config.OT_SKILL_TILT * (h_reg - a_reg), 0.38, 0.62))
+
+        cal_h2p[idx] = ch2
+        cal_a2p[idx] = ca2
+        cal_tie[idx] = ctie
+        cal_home_ml[idx] = float(np.clip(h_reg + ot_share * ctie, 0.01, 0.99))
 
     ml_acc = float(np.mean((cal_home_ml >= 0.50).astype(int) == y_home_win))
     ml_brier = float(brier_score_loss(y_home_win, cal_home_ml))
     ml_logloss = float(log_loss(y_home_win, cal_home_ml))
 
+    y_home_m15 = ((h_sc - a_sc) >= 2.0).astype(int)
+    y_away_m15 = ((a_sc - h_sc) >= 2.0).astype(int)
     pl_h_brier = float(brier_score_loss(y_home_m15, np.clip(cal_h2p, 0.01, 0.99)))
     pl_a_brier = float(brier_score_loss(y_away_m15, np.clip(cal_a2p, 0.01, 0.99)))
 
-    # Totals 5.5 / 6.0 / 6.5 out-of-sample calibration check
-    tot_actual = h_sc + a_sc
-    t_arr = np.arange(0, 25)
-    p_over55 = np.array(
-        [float(poisson.pmf(t_arr, lt)[t_arr > 5.5].sum() / poisson.pmf(t_arr, lt).sum()) for lt in lam_t]
-    )
-    ou55_acc = float(np.mean((p_over55 >= 0.50) == (tot_actual > 5.5)))
-
-    # Bucketed ML calibration check (Model predicted vs Actual Win%)
+    # Probability bucket calibration
     buckets = []
     edges = [(0.0, 0.42, "<42%"), (0.42, 0.50, "42–50%"), (0.50, 0.58, "50–58%"), (0.58, 1.01, "58%+")]
     for lo, hi, lbl in edges:
@@ -172,13 +258,39 @@ def _fit_poisson_grid_calibration_and_audit(
                 }
             )
 
+    # Totals O/U calibration check across 5.5, 6.0, 6.5
+    tot_actual = h_sc + a_sc
+    p55 = _total_over_probs(lam_t, 5.5, phi)
+    p60 = _total_over_probs(lam_t, 6.0, phi)
+    p65 = _total_over_probs(lam_t, 6.5, phi)
+    m60 = tot_actual != 6.0
+
+    ou_summary = [
+        {
+            "line": "O/U 5.5",
+            "pred_over_pct": round(float(p55.mean() * 100.0), 1),
+            "actual_over_pct": round(float((tot_actual > 5.5).mean() * 100.0), 1),
+            "acc_pct": round(float(np.mean((p55 >= 0.50) == (tot_actual > 5.5)) * 100.0), 1),
+        },
+        {
+            "line": "O/U 6.0",
+            "pred_over_pct": round(float(p60[m60].mean() * 100.0), 1),
+            "actual_over_pct": round(float((tot_actual[m60] > 6.0).mean() * 100.0), 1),
+            "acc_pct": round(float(np.mean((p60[m60] >= 0.50) == (tot_actual[m60] > 6.0)) * 100.0), 1),
+        },
+        {
+            "line": "O/U 6.5",
+            "pred_over_pct": round(float(p65.mean() * 100.0), 1),
+            "actual_over_pct": round(float((tot_actual > 6.5).mean() * 100.0), 1),
+            "acc_pct": round(float(np.mean((p65 >= 0.50) == (tot_actual > 6.5)) * 100.0), 1),
+        },
+    ]
+
     return {
-        "calibration": {
-            "tau_tie_pull": round(tau, 4),
-            "eps_empty_net": round(eps, 4),
-            "obs_ot_so_pct": round(obs_tie * 100.0, 1),
+        "calibration_check": {
+            "obs_ot_so_pct": round(float(y_is_ot.mean() * 100.0), 1),
             "cal_ot_so_pct": round(float(cal_tie.mean() * 100.0), 1),
-            "obs_2plus_margin_pct": round(obs_2plus * 100.0, 1),
+            "obs_2plus_margin_pct": round(float((np.abs(h_sc - a_sc) >= 2.0).mean() * 100.0), 1),
             "cal_2plus_margin_pct": round(float((cal_h2p + cal_a2p).mean() * 100.0), 1),
         },
         "validation": {
@@ -188,17 +300,68 @@ def _fit_poisson_grid_calibration_and_audit(
             "ml_log_loss": round(ml_logloss, 4),
             "pl_home_m15_brier": round(pl_h_brier, 4),
             "pl_away_m15_brier": round(pl_a_brier, 4),
-            "ou55_accuracy_pct": round(ou55_acc * 100.0, 1),
+            "ou55_accuracy_pct": ou_summary[0]["acc_pct"],
             "ml_buckets": buckets,
+            "ou_calibration": ou_summary,
         },
+    }
+
+
+def _fit_poisson_grid_calibration_and_audit(
+    train_df: pd.DataFrame,
+    oof_home: np.ndarray,
+    oof_away: np.ndarray,
+    oof_total: np.ndarray,
+) -> Dict[str, Any]:
+    """
+    Strictly out-of-sample split:
+    - Fit calibration parameters on first 50% of OOF predictions, audit on truly unseen
+      final 50% of OOF games.
+    - Then fit final production calibration parameters on 100% of OOF predictions.
+    """
+    valid = (~np.isnan(oof_home)) & (~np.isnan(oof_away)) & (~np.isnan(oof_total))
+    sub = train_df.loc[valid].copy().reset_index(drop=True)
+    rh = oof_home[valid]
+    ra = oof_away[valid]
+    rt = oof_total[valid]
+
+    y_reg_h = pd.to_numeric(sub["target_home_reg"], errors="coerce").to_numpy(dtype=float)
+    y_reg_a = pd.to_numeric(sub["target_away_reg"], errors="coerce").to_numpy(dtype=float)
+    y_ot = pd.to_numeric(sub["is_ot_so"], errors="coerce").fillna(0).to_numpy(dtype=float)
+    h_sc = pd.to_numeric(sub["home_score"], errors="coerce").to_numpy(dtype=float)
+    a_sc = pd.to_numeric(sub["away_score"], errors="coerce").to_numpy(dtype=float)
+
+    split_idx = max(len(sub) // 2, 100)
+    fit_cal = _fit_calibration_params(
+        rh[:split_idx],
+        ra[:split_idx],
+        rt[:split_idx],
+        y_reg_h[:split_idx],
+        y_reg_a[:split_idx],
+        y_ot[:split_idx],
+        h_sc[:split_idx],
+        a_sc[:split_idx],
+    )
+    audit = _evaluate_calibrated_oos(
+        sub.iloc[split_idx:].reset_index(drop=True),
+        rh[split_idx:],
+        ra[split_idx:],
+        rt[split_idx:],
+        fit_cal,
+    )
+
+    prod_cal = _fit_calibration_params(rh, ra, rt, y_reg_h, y_reg_a, y_ot, h_sc, a_sc)
+    prod_cal.update(audit["calibration_check"])
+    return {
+        "calibration": prod_cal,
+        "validation": audit["validation"],
     }
 
 
 def train_models(feat_df: pd.DataFrame) -> Dict[str, Any]:
     """
-    Train model_home.pkl (regulation home goals), model_away.pkl (regulation away goals),
-    and model_total.pkl (dedicated official game total) on 100% real historical NHL games,
-    plus out-of-fold calibration & walk-forward validation diagnostics.
+    Train model_home.pkl, model_away.pkl, and model_total.pkl on 100% real historical
+    NHL games, plus strictly unseen out-of-sample calibration & validation audit.
     """
     config.ensure_directories()
 
@@ -295,8 +458,8 @@ def train_models(feat_df: pd.DataFrame) -> Dict[str, Any]:
     cal = audit["calibration"]
     print(
         f"[model] Side CV MAE={home_cv['cv_mae']}/{away_cv['cv_mae']} | Total CV MAE={tot_cv['cv_mae']} | "
-        f"OOF ML Acc={val['ml_accuracy_pct']}% (Brier={val['ml_brier']}) | "
-        f"Cal tau={cal['tau_tie_pull']}, eps={cal['eps_empty_net']}"
+        f"Unseen OOS ML Acc={val['ml_accuracy_pct']}% (Brier={val['ml_brier']}) | "
+        f"slope={cal['margin_slope']}, tau={cal['tau_tie_pull']}, eps={cal['eps_empty_net']}, phi={cal['tot_dispersion_phi']}"
     )
     return meta
 
