@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 import math
 from typing import Any, Dict, List, Optional, Tuple
 
@@ -12,6 +13,21 @@ import espn_client
 import features
 import injuries
 import model
+
+
+def load_calibration_params() -> Tuple[float, float]:
+    """Load empirical out-of-fold goalie-pull calibration (tau, eps) from model_meta.json."""
+    if not config.MODEL_META_JSON.exists():
+        return (0.0, 0.0)
+    try:
+        with open(config.MODEL_META_JSON, "r", encoding="utf-8") as f:
+            meta = json.load(f)
+        cal = meta.get("calibration") or {}
+        tau = float(cal.get("tau_tie_pull", 0.0))
+        eps = float(cal.get("eps_empty_net", 0.0))
+        return (tau, eps)
+    except Exception:
+        return (0.0, 0.0)
 
 
 def american_to_implied_prob(odds: Optional[int]) -> Optional[float]:
@@ -45,42 +61,57 @@ def build_poisson_grid(
     lambda_home: float,
     lambda_away: float,
     max_goals: int = config.POISSON_MAX_GOALS,
+    tau_tie: Optional[float] = None,
+    eps_en: Optional[float] = None,
 ) -> Dict[str, Any]:
     """
     Construct the exact (max_goals+1) x (max_goals+1) joint Poisson regulation score matrix
+    with empirical out-of-fold goalie-pull calibration (tau -> OT ties, eps -> empty-netters)
     and derive Moneyline and Puck Line probabilities.
-    - Regulation ties (k_H == k_A) go to OT/SO where final official margin is always +/-1
-      (so -1.5 never covers in OT/SO, and +1.5 always covers).
     """
+    if tau_tie is None or eps_en is None:
+        loaded_tau, loaded_eps = load_calibration_params()
+        tau = loaded_tau if tau_tie is None else float(tau_tie)
+        eps = loaded_eps if eps_en is None else float(eps_en)
+    else:
+        tau = float(tau_tie)
+        eps = float(eps_en)
+
     k = np.arange(0, max_goals + 1)
     p_h = poisson.pmf(k, lambda_home)
     p_a = poisson.pmf(k, lambda_away)
     p_h = p_h / p_h.sum()
     p_a = p_a / p_a.sum()
 
-    # Joint matrix M[i, j] = P(Home_Reg == i, Away_Reg == j)
     grid = np.outer(p_h, p_a)
 
     i_idx = k[:, None]
     j_idx = k[None, :]
     margin = i_idx - j_idx
 
-    p_reg_home = float(grid[margin > 0].sum())
-    p_reg_away = float(grid[margin < 0].sum())
-    p_reg_tie = float(grid[margin == 0].sum())
+    raw_h2p = float(grid[margin >= 2].sum())
+    raw_a2p = float(grid[margin <= -2].sum())
+    raw_h1 = float(grid[margin == 1].sum())
+    raw_a1 = float(grid[margin == -1].sum())
+    raw_tie = float(grid[margin == 0].sum())
 
-    # Skill-weighted OT/SO tie resolution centered at 50%
+    # Apply probability-conserving late-game goalie-pull calibration
+    p_home_minus_1_5 = raw_h2p + eps * raw_h1
+    p_away_minus_1_5 = raw_a2p + eps * raw_a1
+    p_h1_cal = (1.0 - eps - tau) * raw_h1
+    p_a1_cal = (1.0 - eps - tau) * raw_a1
+    p_reg_tie = raw_tie + tau * (raw_h1 + raw_a1)
+
+    p_reg_home = p_home_minus_1_5 + p_h1_cal
+    p_reg_away = p_away_minus_1_5 + p_a1_cal
+
     reg_edge = p_reg_home - p_reg_away
     ot_home_share = float(np.clip(0.50 + config.OT_SKILL_TILT * reg_edge, 0.38, 0.62))
 
     home_win_prob = p_reg_home + ot_home_share * p_reg_tie
     away_win_prob = 1.0 - home_win_prob
 
-    # Exact Puck Line probabilities (accounting for 0-margin regulation ties -> +/-1 OT/SO)
-    p_home_minus_1_5 = float(grid[margin >= 2].sum())
     p_away_plus_1_5 = 1.0 - p_home_minus_1_5
-
-    p_away_minus_1_5 = float(grid[margin <= -2].sum())
     p_home_plus_1_5 = 1.0 - p_away_minus_1_5
 
     return {
@@ -94,34 +125,30 @@ def build_poisson_grid(
         "p_away_plus_1_5": p_away_plus_1_5,
         "p_away_minus_1_5": p_away_minus_1_5,
         "p_home_plus_1_5": p_home_plus_1_5,
+        "tau": tau,
+        "eps": eps,
     }
 
 
 def puck_line_prob_for_spread(grid_info: Dict[str, Any], spread: float, is_home: bool) -> float:
-    """
-    Calculate exact cover probability for any NHL Puck Line spread (standard +/-1.5,
-    or rare +/-2.5/+/-0.5) directly from the Poisson score matrix.
-    """
-    grid = grid_info["grid"]
-    n = grid.shape[0]
-    k = np.arange(0, n)
-    margin = (k[:, None] - k[None, :]) if is_home else (k[None, :] - k[:, None])
-
+    """Calculate exact cover probability for any NHL Puck Line spread."""
     if abs(spread + 1.5) < 1e-6:
         return grid_info["p_home_minus_1_5"] if is_home else grid_info["p_away_minus_1_5"]
     if abs(spread - 1.5) < 1e-6:
         return grid_info["p_home_plus_1_5"] if is_home else grid_info["p_away_plus_1_5"]
 
+    grid = grid_info["grid"]
+    n = grid.shape[0]
+    k = np.arange(0, n)
+    margin = (k[:, None] - k[None, :]) if is_home else (k[None, :] - k[:, None])
+
     if spread < 0:
-        # Must win in regulation by strictly more than |spread| (ties end +/-1 in OT)
         req_margin = math.floor(abs(spread)) + 1
         return float(grid[margin >= req_margin].sum())
 
-    # Positive spread (+0.5, +1.5, +2.5): loses only if opponent wins in regulation by > spread
-    opp_req = math.floor(spread) + 1
     if spread < 1.0:
-        # +0.5 means winning in regulation or OT/SO
         return grid_info["home_win_prob"] if is_home else grid_info["away_win_prob"]
+    opp_req = math.floor(spread) + 1
     return 1.0 - float(grid[margin <= -opp_req].sum())
 
 
@@ -130,8 +157,7 @@ def discrete_total_probs(
 ) -> Dict[str, float]:
     """
     Compute exact discrete Poisson Over/Under probabilities for book lines (5.5, 6.0, 6.5).
-    On integer lines like 6.0, excludes pushes when computing conditional Over/Under win probs
-    while reporting push probability cleanly.
+    On integer lines like 6.0, excludes pushes when computing conditional Over/Under win probs.
     """
     t = np.arange(0, max_total + 1)
     pmf = poisson.pmf(t, lambda_total)
@@ -163,16 +189,18 @@ def _evaluate_matchup_markets(
     lambda_home: float,
     lambda_away: float,
     lambda_total: float,
+    tau: float,
+    eps: float,
 ) -> Dict[str, Any]:
     """Evaluate Moneyline (+EV), Puck Line (-1.5/+1.5), and Totals (5.5/6.0/6.5) via EV_Edge%."""
     home = str(row["home_team"])
     away = str(row["away_team"])
 
-    grid_info = build_poisson_grid(lambda_home, lambda_away)
+    grid_info = build_poisson_grid(lambda_home, lambda_away, tau_tie=tau, eps_en=eps)
     home_win_prob = grid_info["home_win_prob"]
     away_win_prob = grid_info["away_win_prob"]
 
-    # 1. Moneyline +EV Evaluation (requires EV_Edge >= +4.0% AND Model Win Prob >= 45.0%)
+    # 1. Moneyline +EV Evaluation (EV_Edge >= +4.0% AND Model Win Prob >= 45.0%)
     home_ml = espn_client.parse_american_odds(row.get("home_ml"))
     away_ml = espn_client.parse_american_odds(row.get("away_ml"))
     home_ml_imp = american_to_implied_prob(home_ml)
@@ -218,7 +246,7 @@ def _evaluate_matchup_markets(
             0,
         )
 
-    # 2. Puck Line (-1.5 / +1.5) Evaluation purely by EV_Edge% (requires real juice)
+    # 2. Puck Line (-1.5 / +1.5) Evaluation purely by EV_Edge%
     home_spread = espn_client.safe_float(row.get("home_spread"))
     away_spread = espn_client.safe_float(row.get("away_spread"))
     if home_spread is not None and away_spread is None:
@@ -351,6 +379,8 @@ def _evaluate_matchup_markets(
         "away_win_prob": round(away_win_prob, 4),
         "home_pl_prob": round(home_pl_prob, 4),
         "away_pl_prob": round(away_pl_prob, 4),
+        "p_home_minus_1_5": round(grid_info["p_home_minus_1_5"], 4),
+        "p_away_minus_1_5": round(grid_info["p_away_minus_1_5"], 4),
         "over_prob": round(over_prob, 4),
         "under_prob": round(under_prob, 4),
         "total_push_prob": round(push_prob, 4),
@@ -407,6 +437,7 @@ def project_slate(
     ).reset_index(drop=True)
 
     model_home, model_away, model_total = model.load_models()
+    tau, eps = load_calibration_params()
 
     X_home = features.get_side_feature_matrix(slate, "home")
     X_away = features.get_side_feature_matrix(slate, "away")
@@ -416,7 +447,6 @@ def project_slate(
     raw_lam_a = model_away.predict(X_away)
     raw_lam_t = model_total.predict(X_tot)
 
-    # Identify B2B teams on today's slate for goalie risk audit
     b2b_teams: Dict[str, bool] = {}
     for _, r in slate.iterrows():
         b2b_teams[str(r["home_team"])] = bool(float(r.get("home_is_b2b", 0.0)) >= 0.5)
@@ -433,9 +463,13 @@ def project_slate(
         a_inj = inj_report.get(away, {})
 
         h_off_loss = float(h_inj.get("off_loss", 0.0))
-        h_def_loss = float(h_inj.get("def_loss", 0.0)) + float(h_inj.get("b2b_goalie_adj", 0.0))
+        h_def_loss = float(h_inj.get("def_loss", 0.0)) + float(
+            h_inj.get("b2b_goalie_adj", 0.0)
+        )
         a_off_loss = float(a_inj.get("off_loss", 0.0))
-        a_def_loss = float(a_inj.get("def_loss", 0.0)) + float(a_inj.get("b2b_goalie_adj", 0.0))
+        a_def_loss = float(a_inj.get("def_loss", 0.0)) + float(
+            a_inj.get("b2b_goalie_adj", 0.0)
+        )
 
         lam_h = float(
             np.clip(
@@ -459,7 +493,7 @@ def project_slate(
             )
         )
 
-        mkt = _evaluate_matchup_markets(row, lam_h, lam_a, lam_t)
+        mkt = _evaluate_matchup_markets(row, lam_h, lam_a, lam_t, tau, eps)
 
         proj_rows.append(
             {
@@ -468,6 +502,10 @@ def project_slate(
                 "commence_time_utc": str(row.get("commence_time_utc") or ""),
                 "commence_time_ct": str(row.get("commence_time_ct") or "TBD CT"),
                 "game_state": str(row.get("game_state") or "pre"),
+                "status_desc": str(row.get("status_desc") or ""),
+                "home_score": espn_client.safe_int(row.get("home_score")),
+                "away_score": espn_client.safe_int(row.get("away_score")),
+                "is_ot_so": espn_client.safe_int(row.get("is_ot_so")) or 0,
                 "away_team": away,
                 "home_team": home,
                 "odds_provider": str(row.get("odds_provider") or ""),
@@ -488,5 +526,4 @@ def project_slate(
             }
         )
 
-    proj_df = pd.DataFrame(proj_rows)
-    return proj_df, inj_report
+    return pd.DataFrame(proj_rows), inj_report
