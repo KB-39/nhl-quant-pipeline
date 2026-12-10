@@ -17,10 +17,10 @@ import injuries
 import model
 
 # Lean thresholds (displayed for context; NOT logged in forward_log P&L)
-LEAN_EV_PL_MIN = 0.010
-LEAN_EV_TOTAL_MIN = 0.010
-LEAN_EV_ML_MIN = 0.015
-LEAN_ML_MIN_WIN_PROB = 0.420
+LEAN_EV_PL_MIN = 0.005
+LEAN_EV_TOTAL_MIN = 0.005
+LEAN_EV_ML_MIN = 0.005
+LEAN_ML_MIN_WIN_PROB = 0.400
 
 
 def load_calibration_params() -> Dict[str, float]:
@@ -85,10 +85,6 @@ def build_poisson_grid(
     tau_tie: Optional[float] = None,
     eps_en: Optional[float] = None,
 ) -> Dict[str, Any]:
-    """
-    Construct the exact (max_goals+1) x (max_goals+1) joint Poisson regulation score matrix
-    with empirical out-of-fold goalie-pull calibration (tau -> OT ties, eps -> empty-netters).
-    """
     if tau_tie is None or eps_en is None:
         cal = load_calibration_params()
         tau = cal["tau_tie_pull"] if tau_tie is None else float(tau_tie)
@@ -464,12 +460,6 @@ def project_slate(
     target_date_et: str,
     use_dailyfaceoff: bool = True,
 ) -> Tuple[pd.DataFrame, Dict[str, Dict[str, Any]]]:
-    """
-    Generate calibrated Poisson projections incorporating:
-      - MoneyPuck xG + ESPN RidgeCV side & total models
-      - Empirical skater/defenseman injuries (injuries.py)
-      - 3-Tier Starting Goalie GSAx/60 + SV% adjustments (goalies.py)
-    """
     slate = feat_df[feat_df["game_date_et"].astype(str) == str(target_date_et)].copy()
     if slate.empty:
         return pd.DataFrame(), {}
