@@ -2,7 +2,7 @@
 
 ![Status](https://img.shields.io/badge/Status-LIVE-16a34a?style=flat-square) ![Slate ET](https://img.shields.io/badge/Slate%20ET-2026--12--11-0284c7?style=flat-square) ![Live P&L](https://img.shields.io/badge/Live%20P%26L-%2B3.92u-brightgreen?style=flat-square) ![OOF ML Acc](https://img.shields.io/badge/OOF%20ML%20Acc-57.0%25-7c3aed?style=flat-square) ![Sample](https://img.shields.io/badge/Sample-3%2C295%20Games-334155?style=flat-square)
 
-**Last Sync:** Dec 11, 2026 · 3:31 PM CT | **Engine:** Calibrated 11×11 Poisson Grid · MoneyPuck xG & GSAx/60 · Live Goalies (DFO + ESPN) · Strict `.shift(1)` + Two-Pass SOS
+**Last Sync:** Dec 11, 2026 · 4:26 PM CT | **Engine:** Calibrated 11×11 Poisson Grid · MoneyPuck xG & GSAx/60 · Live Goalies (DFO + ESPN) · Strict `.shift(1)` + Two-Pass SOS
 
 ⚡ **Slate Pulse:** 4 Games (4 Pre-Game) · 🎯 **3 +EV Plays** (2 🔥 Sweet Spot) · 👀 4 Leans · ⚠️ 2 B2B
 
@@ -18,7 +18,7 @@
 
 ## 🎯 Top Upcoming Edges
 
-- 🔥 **CAR -1.5 (-155)** (NYI @ CAR) — Model 72.8% vs Book 60.8% (**+12.0% EV**) · λ 1.56–4.45 · 🥅 ✅Varlamov/🟡Bussi
+- 🔥 **CAR -1.5 (-162)** (NYI @ CAR) — Model 72.8% vs Book 61.8% (**+10.9% EV**) · λ 1.56–4.45 · 🥅 ✅Varlamov/🟡Bussi
 - 🔥 **CAR ML (-395)** (NYI @ CAR) — Model 88.5% vs Book 79.8% (**+8.7% EV**) · λ 1.56–4.45 · 🥅 ✅Varlamov/🟡Bussi
 - 🟢 **OVER 5.5 (-130)** (CGY @ PHI) — Model 60.1% vs Book 56.5% (**+3.6% EV**) · λ_tot 6.42 · 🥅 ✅Cooley/✅Woll
 
@@ -28,10 +28,10 @@
 
 | Matchup (CT) | Puck Line Play (Juice) | Total Play (Juice) | Moneyline & Book Odds |
 | :--- | :--- | :--- | :--- |
-| **NYR @ DET** · ⏳ 6:00 PM CT · 🥅 🟡Korpisalo vs ✅Tarasov | — | 👀 *OVER 5.5 (-135)* (+2.5% EV) | 👀 *NYR ML (+110)* (+2.6% EV) · O/U 5.5 |
+| **NYR @ DET** · ⏳ 6:00 PM CT · 🥅 🟡Korpisalo vs ✅Tarasov | — | 👀 *OVER 6.5 (+114)* (+1.1% EV) | 👀 *NYR ML (+110)* (+2.6% EV) · O/U 6.5 |
 | **CGY @ PHI** · ⏳ 6:00 PM CT ⚠️CGY B2B · 🥅 ✅Cooley vs ✅Woll | 👀 *PHI -1.5 (+124)* (+1.1% EV) | 🟢 **OVER 5.5 (-130)** (+3.6% EV) | 👀 *PHI ML (-205)* (+1.8% EV) · O/U 5.5 |
-| **NYI @ CAR** · ⏳ 6:00 PM CT ⚠️NYI B2B · 🥅 ✅Varlamov vs 🟡Bussi | 🔥 **CAR -1.5 (-155)** (+12.0% EV) | — | 🔥 **CAR ML (-395)** (+8.7% EV) · O/U 6.5 |
-| **LAK @ SJS** · ⏳ 9:00 PM CT · 🥅 🟡Kuemper vs 🟡Nedeljkovic | — | — | — · Model 55/45% · LAK -135 / SJS +114 · O/U 6.5 |
+| **NYI @ CAR** · ⏳ 6:00 PM CT ⚠️NYI B2B · 🥅 ✅Varlamov vs 🟡Bussi | 🔥 **CAR -1.5 (-162)** (+10.9% EV) | — | 🔥 **CAR ML (-395)** (+8.7% EV) · O/U 6.5 |
+| **LAK @ SJS** · ⏳ 9:00 PM CT · 🥅 🟡Kuemper vs ✅Nedeljkovic | — | — | — · Model 55/45% · LAK -135 / SJS +114 · O/U 6.5 |
 
 <details>
 <summary>📅 Tomorrow's Early Look (2026-12-12 ET · Preview Only — Logged at 8 AM / 5 PM CT) — 13 Games</summary>
@@ -90,10 +90,10 @@
 
 | Matchup | Goalies (Away vs Home) | λ A / λ H | λ Tot | 5v5 xG% (A/H) | Win% Split (🟦 A / 🟧 H) | PL -1.5% (A/H) | O/U% (O/U) |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
-| NYR @ DET | 🟡J. Korpisalo (-0.01) vs ✅D. Tarasov (+0.14) | 2.84 / 2.86 | 6.40 | 49.3% / 48.2% | 50.2% 🟦🟦🟦🟦🟧🟧🟧🟧 49.8% | 27.8% / 28.4% | 59.9% / 40.1% |
+| NYR @ DET | 🟡J. Korpisalo (-0.01) vs ✅D. Tarasov (+0.14) | 2.84 / 2.86 | 6.40 | 49.3% / 48.2% | 50.2% 🟦🟦🟦🟦🟧🟧🟧🟧 49.8% | 27.8% / 28.4% | 47.8% / 52.2% |
 | CGY @ PHI | ✅D. Cooley (+0.03) vs ✅J. Woll (-0.04) | 2.35 / 3.49 | 6.42 | 44.6% / 47.8% | 31.0% 🟦🟦🟧🟧🟧🟧🟧🟧 69.0% | 14.8% / 45.7% | 60.1% / 39.9% |
 | NYI @ CAR | ✅S. Varlamov (+0.14) vs 🟡B. Bussi (+0.04) | 1.56 / 4.45 | 6.52 | 48.3% / 60.0% | 11.5% 🟦🟧🟧🟧🟧🟧🟧🟧 88.5% | 3.6% / 72.8% | 49.3% / 50.7% |
-| LAK @ SJS | 🟡D. Kuemper (-0.10) vs 🟡A. Nedeljkovic (-0.07) | 3.13 / 2.83 | 6.55 | 51.0% / 50.2% | 55.0% 🟦🟦🟦🟦🟧🟧🟧🟧 45.0% | 32.7% / 24.6% | 49.6% / 50.4% |
+| LAK @ SJS | 🟡D. Kuemper (-0.10) vs ✅A. Nedeljkovic (-0.07) | 3.13 / 2.83 | 6.55 | 51.0% / 50.2% | 55.0% 🟦🟦🟦🟦🟧🟧🟧🟧 45.0% | 32.7% / 24.6% | 49.6% / 50.4% |
 
 </details>
 
