@@ -2,9 +2,9 @@
 
 ![Status](https://img.shields.io/badge/Status-LIVE-16a34a?style=flat-square) ![Slate ET](https://img.shields.io/badge/Slate%20ET-2026--12--10-0284c7?style=flat-square) ![Live P&L](https://img.shields.io/badge/Live%20P%26L-0.00u-475569?style=flat-square) ![OOF ML Acc](https://img.shields.io/badge/OOF%20ML%20Acc-57.1%25-7c3aed?style=flat-square) ![Sample](https://img.shields.io/badge/Sample-3%2C293%20Games-334155?style=flat-square)
 
-**Last Sync:** Dec 10, 2026 · 6:56 PM CT | **Engine:** Calibrated 11×11 Poisson Grid · MoneyPuck xG & GSAx/60 · Live Goalies (DFO + ESPN) · Strict `.shift(1)` + Two-Pass SOS
+**Last Sync:** Dec 10, 2026 · 7:55 PM CT | **Engine:** Calibrated 11×11 Poisson Grid · MoneyPuck xG & GSAx/60 · Live Goalies (DFO + ESPN) · Strict `.shift(1)` + Two-Pass SOS
 
-⚡ **Slate Pulse:** 11 Games (3 Pre-Game) · 🎯 **13 +EV Plays** (6 🔥 Sweet Spot) · 👀 5 Leans · ⚠️ 0 B2B
+⚡ **Slate Pulse:** 11 Games (3 Pre-Game) · 🎯 **13 +EV Plays** (6 🔥 Sweet Spot) · 👀 7 Leans · ⚠️ 0 B2B
 
 ## 📈 Live Model Performance & P&L
 
@@ -28,16 +28,16 @@
 
 | Matchup (CT) | Puck Line Play (Juice) | Total Play (Juice) | Moneyline & Book Odds |
 | :--- | :--- | :--- | :--- |
-| **EDM @ BUF** · 🔴 LIVE (End of 1st) | 🟢 **EDM -1.5 (+190)** (+3.8% EV) | 👀 *UNDER 6.5 (-108)* (+0.7% EV) | 🟢 **EDM ML (-130)** (+4.8% EV) · O/U 6.5 |
-| **ANA @ MTL** · 🔴 LIVE (End of 1st) | — | 🔥 **UNDER 6.5 (+120)** (+6.9% EV) | — · Model 42/58% · ANA +142 / MTL -170 · O/U 6.5 |
-| **VGK @ OTT** · 🔴 LIVE (End of 1st) | — | 🟢 **OVER 5.5 (-118)** (+3.1% EV) | — · Model 47/53% · VGK +110 / OTT -130 · O/U 5.5 |
-| **BOS @ TBL** · 🔴 LIVE (End of 1st) | — | 👀 *OVER 5.5 (-125)* (+1.1% EV) | — · Model 41/59% · BOS +140 / TBL -166 · O/U 5.5 |
-| **PIT @ FLA** · 🔴 LIVE (End of 1st) | 🔥 **PIT +1.5 (-142)** (+8.9% EV) | — | 🔥 **PIT ML (+164)** (+8.6% EV) · O/U 6.5 |
-| **CGY @ NYI** · 🔴 LIVE (End of 1st) | 🟢 **CGY +1.5 (-175)** (+5.3% EV) | 🟢 **OVER 5.5 (-130)** (+4.4% EV) | 🔥 **CGY ML (+150)** (+7.6% EV) · O/U 5.5 |
-| **MIN @ CBJ** · 🔴 LIVE (End of 1st) | — | 🟢 **OVER 5.5 (-122)** (+4.5% EV) | — · Model 58/42% · MIN -142 / CBJ +120 · O/U 5.5 |
-| **CHI @ WPG** · 🔴 LIVE (End of 1st) | 👀 *CHI +1.5 (-135)* (+2.2% EV) | — | — · Model 37/63% · CHI +185 / WPG -225 · O/U 6.5 |
-| **STL @ UTA** · ⏳ 8:00 PM CT · 🥅 ✅Hofer vs 🟡Vejmelka | 👀 *UTA -1.5 (+164)* (+1.3% EV) | — | 👀 *UTA ML (-162)* (+0.6% EV) · O/U 6.5 |
-| **NSH @ VAN** · ⏳ 8:00 PM CT · 🥅 🟡Saros vs 🟡Merilainen | — | — | — · Model 73/27% · NSH -285 / VAN +230 · O/U 6.5 |
+| **EDM @ BUF** · 🔴 LIVE (End of 2nd) | 🟢 **EDM -1.5 (+190)** (+3.8% EV) | 👀 *UNDER 6.5 (-108)* (+0.7% EV) | 🟢 **EDM ML (-130)** (+4.8% EV) · O/U 6.5 |
+| **ANA @ MTL** · 🔴 LIVE (20:00 - 3rd) | — | 🔥 **UNDER 6.5 (+120)** (+6.9% EV) | — · Model 42/58% · ANA +142 / MTL -170 · O/U 6.5 |
+| **VGK @ OTT** · 🔴 LIVE (End of 2nd) | — | 🟢 **OVER 5.5 (-118)** (+3.1% EV) | — · Model 47/53% · VGK +110 / OTT -130 · O/U 5.5 |
+| **BOS @ TBL** · 🔴 LIVE (End of 2nd) | — | 👀 *OVER 5.5 (-125)* (+1.1% EV) | — · Model 41/59% · BOS +140 / TBL -166 · O/U 5.5 |
+| **PIT @ FLA** · 🔴 LIVE (End of 2nd) | 🔥 **PIT +1.5 (-142)** (+8.9% EV) | — | 🔥 **PIT ML (+164)** (+8.6% EV) · O/U 6.5 |
+| **CGY @ NYI** · 🔴 LIVE (End of 2nd) | 🟢 **CGY +1.5 (-175)** (+5.3% EV) | 🟢 **OVER 5.5 (-130)** (+4.4% EV) | 🔥 **CGY ML (+150)** (+7.6% EV) · O/U 5.5 |
+| **MIN @ CBJ** · 🔴 LIVE (End of 2nd) | — | 🟢 **OVER 5.5 (-122)** (+4.5% EV) | — · Model 58/42% · MIN -142 / CBJ +120 · O/U 5.5 |
+| **CHI @ WPG** · 🔴 LIVE (20:00 - 3rd) | 👀 *CHI +1.5 (-135)* (+2.2% EV) | — | — · Model 37/63% · CHI +185 / WPG -225 · O/U 6.5 |
+| **STL @ UTA** · ⏳ 8:00 PM CT · 🥅 ✅Hofer vs ✅Vejmelka | 👀 *UTA -1.5 (+164)* (+1.3% EV) | — | 👀 *UTA ML (-162)* (+0.6% EV) · O/U 6.5 |
+| **NSH @ VAN** · ⏳ 8:00 PM CT · 🥅 ✅Saros vs ✅Merilainen | 👀 *NSH -1.5 (-105)* (+0.7% EV) | — | 👀 *NSH ML (-270)* (+1.9% EV) · O/U 6.5 |
 | **WSH @ SEA** · ⏳ 8:30 PM CT · 🥅 🟡Thompson vs ✅Daccord | 🔥 **WSH -1.5 (+124)** (+8.1% EV) | 🟢 **UNDER 6.5 (+110)** (+4.6% EV) | 🔥 **WSH ML (-192)** (+10.2% EV) · O/U 6.5 |
 
 <details>
@@ -66,6 +66,7 @@
 | 2026-12-10 | TBL | Nikita Kucherov (RW) | Out | -0.22G | 20.2m TOI | 1.27 P/G |
 | 2026-12-10 | TBL | Brandon Hagel (LW) | Injured Reserve | -0.19G | 19.7m TOI | 1.00 P/G |
 | 2026-12-10 | UTA | Mikhail Sergachev (D) | Injured Reserve | -0.14G | 25.0m TOI | 0.73 P/G |
+| 2026-12-10 | VAN | Jake DeBrusk (LW) | Out | -0.10G | 17.3m TOI | 0.60 P/G |
 | 2026-12-10 | SEA | Berkly Catton (C) | Injured Reserve | -0.15G | 15.0m TOI | 0.87 P/G |
 
 </details>
@@ -85,8 +86,8 @@
 | CGY @ NYI | ✅D. Wolf (-0.12) vs ✅I. Sorokin (+0.24) | 2.91 / 3.08 | 6.50 | 46.0% / 47.2% | 47.6% 🟦🟦🟦🟦🟧🟧🟧🟧 52.4% | 26.2% / 31.0% | 60.9% / 39.1% |
 | MIN @ CBJ | ✅F. Gustavsson (-0.00) vs ✅J. Greaves (+0.02) | 3.15 / 2.72 | 6.37 | 52.1% / 48.6% | 57.8% 🟦🟦🟦🟦🟦🟧🟧🟧 42.2% | 34.6% / 22.7% | 59.4% / 40.6% |
 | CHI @ WPG | ✅D. Commesso (+0.09) vs ✅N. Daws (+0.06) | 2.56 / 3.36 | 6.21 | 43.1% / 47.8% | 37.1% 🟦🟦🟦🟧🟧🟧🟧🟧 62.9% | 18.4% / 40.3% | 45.3% / 54.7% |
-| STL @ UTA | ✅J. Hofer (+0.25) vs 🟡K. Vejmelka (-0.13) | 2.64 / 3.37 | 6.41 | 46.5% / 53.0% | 37.5% 🟦🟦🟦🟧🟧🟧🟧🟧 62.5% | 19.5% / 39.2% | 47.8% / 52.2% |
-| NSH @ VAN | 🟡J. Saros (+0.11) vs 🟡L. Merilainen (-0.32) | 3.87 / 2.45 | 6.44 | 49.8% / 40.0% | 73.2% 🟦🟦🟦🟦🟦🟦🟧🟧 26.8% | 50.2% / 13.1% | 48.2% / 51.8% |
+| STL @ UTA | ✅J. Hofer (+0.25) vs ✅K. Vejmelka (-0.13) | 2.64 / 3.37 | 6.41 | 46.5% / 53.0% | 37.5% 🟦🟦🟦🟧🟧🟧🟧🟧 62.5% | 19.5% / 39.2% | 47.8% / 52.2% |
+| NSH @ VAN | ✅J. Saros (+0.11) vs ✅L. Merilainen (-0.32) | 3.87 / 2.34 | 6.39 | 49.8% / 40.0% | 74.8% 🟦🟦🟦🟦🟦🟦🟧🟧 25.2% | 51.9% / 12.0% | 47.5% / 52.4% |
 | WSH @ SEA | 🟡L. Thompson (-0.04) vs ✅J. Daccord (-0.06) | 3.84 / 2.26 | 6.41 | 56.1% / 44.3% | 75.9% 🟦🟦🟦🟦🟦🟦🟧🟧 24.1% | 52.7% / 11.4% | 47.8% / 52.2% |
 
 </details>
