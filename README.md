@@ -2,7 +2,7 @@
 
 ![Status](https://img.shields.io/badge/Status-LIVE-16a34a?style=flat-square) ![Slate ET](https://img.shields.io/badge/Slate%20ET-2026--12--11-0284c7?style=flat-square) ![Live P&L](https://img.shields.io/badge/Live%20P%26L-%2B3.92u-brightgreen?style=flat-square) ![OOF ML Acc](https://img.shields.io/badge/OOF%20ML%20Acc-57.0%25-7c3aed?style=flat-square) ![Sample](https://img.shields.io/badge/Sample-3%2C295%20Games-334155?style=flat-square)
 
-**Last Sync:** Dec 11, 2026 · 12:17 AM CT | **Engine:** Calibrated 11×11 Poisson Grid · MoneyPuck xG & GSAx/60 · Live Goalies (DFO + ESPN) · Strict `.shift(1)` + Two-Pass SOS
+**Last Sync:** Dec 11, 2026 · 1:10 AM CT | **Engine:** Calibrated 11×11 Poisson Grid · MoneyPuck xG & GSAx/60 · Live Goalies (DFO + ESPN) · Strict `.shift(1)` + Two-Pass SOS
 
 ⚡ **Slate Pulse:** 4 Games (4 Pre-Game) · 🎯 **4 +EV Plays** (2 🔥 Sweet Spot) · 👀 2 Leans · ⚠️ 2 B2B
 
@@ -18,8 +18,8 @@
 
 ## 🎯 Top Upcoming Edges
 
-- 🔥 **CAR -1.5 (-142)** (NYI @ CAR) — Model 74.6% vs Book 58.7% (**+15.9% EV**) · λ 1.46–4.47 · 🥅 🟡Varlamov/🟡Kochetkov
-- 🔥 **CAR ML (-380)** (NYI @ CAR) — Model 89.6% vs Book 79.2% (**+10.4% EV**) · λ 1.46–4.47 · 🥅 🟡Varlamov/🟡Kochetkov
+- 🔥 **CAR -1.5 (-155)** (NYI @ CAR) — Model 74.6% vs Book 60.8% (**+13.8% EV**) · λ 1.46–4.47 · 🥅 🟡Varlamov/🟡Kochetkov
+- 🔥 **CAR ML (-395)** (NYI @ CAR) — Model 89.6% vs Book 79.8% (**+9.8% EV**) · λ 1.46–4.47 · 🥅 🟡Varlamov/🟡Kochetkov
 - 🟢 **PHI -1.5 (+142)** (CGY @ PHI) — Model 45.1% vs Book 41.3% (**+3.7% EV**) · λ 2.37–3.47 · 🥅 🟡Cooley/🟡Woll
 
 ## 📋 Today's Action Board
@@ -30,7 +30,7 @@
 | :--- | :--- | :--- | :--- |
 | **NYR @ DET** · ⏳ 6:00 PM CT · 🥅 🟡Korpisalo vs ✅Tarasov | — | 👀 *OVER 6.5 (+114)* (+1.1% EV) | — · Model 50/50% · NYR -102 / DET -118 · O/U 6.5 |
 | **CGY @ PHI** · ⏳ 6:00 PM CT ⚠️CGY B2B · 🥅 🟡Cooley vs 🟡Woll | 🟢 **PHI -1.5 (+142)** (+3.7% EV) | 🟢 **OVER 5.5 (-130)** (+3.5% EV) | 👀 *PHI ML (-185)* (+3.5% EV) · O/U 5.5 |
-| **NYI @ CAR** · ⏳ 6:00 PM CT ⚠️NYI B2B · 🥅 🟡Varlamov vs 🟡Kochetkov | 🔥 **CAR -1.5 (-142)** (+15.9% EV) | — | 🔥 **CAR ML (-380)** (+10.4% EV) · O/U 6.5 |
+| **NYI @ CAR** · ⏳ 6:00 PM CT ⚠️NYI B2B · 🥅 🟡Varlamov vs 🟡Kochetkov | 🔥 **CAR -1.5 (-155)** (+13.8% EV) | — | 🔥 **CAR ML (-395)** (+9.8% EV) · O/U 6.5 |
 | **LAK @ SJS** · ⏳ 9:00 PM CT · 🥅 🟡Kuemper vs 🟡Askarov | — | — | — · Model 55/45% · LAK -130 / SJS +110 · O/U 6.5 |
 
 <details>
