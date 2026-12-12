@@ -32,6 +32,8 @@ GAME_COLUMNS = [
     "away_probable_status",
     "home_score",
     "away_score",
+    "home_p1_goals",
+    "away_p1_goals",
     "home_reg_goals",
     "away_reg_goals",
     "home_real_goals",
@@ -50,6 +52,9 @@ GAME_COLUMNS = [
     "total_line",
     "over_odds",
     "under_odds",
+    "p1_total_line",
+    "p1_over_odds",
+    "p1_under_odds",
     "boxscore_loaded",
     "home_sog",
     "away_sog",
@@ -187,7 +192,6 @@ def _load_existing_goalie_logs(existing_players: pd.DataFrame) -> pd.DataFrame:
         except Exception:
             pass
 
-    # Seed immediately from existing player_gamelogs_2026.csv so 2026-27 games aren't re-fetched
     if existing_players is not None and not existing_players.empty:
         g = existing_players[
             pd.to_numeric(existing_players["is_goalie"], errors="coerce").fillna(0) == 1
@@ -247,13 +251,6 @@ def _build_dates_to_fetch(existing_games: pd.DataFrame) -> List[str]:
 
 
 def run_ingest(force_full: bool = False) -> Tuple[pd.DataFrame, pd.DataFrame]:
-    """
-    Synchronize real historical (2023-2026) and live ESPN NHL data into:
-      - data/nhl_games.csv
-      - data/player_gamelogs_2026.csv (season >= 2026 skaters & goalies)
-      - data/goalie_gamelogs.csv (all seasons 2024-2027 goalie starts for causal training)
-      - data/odds_cache.csv
-    """
     config.ensure_directories()
 
     existing_games = (
@@ -301,6 +298,9 @@ def run_ingest(force_full: bool = False) -> Tuple[pd.DataFrame, pd.DataFrame]:
                 "total_line",
                 "over_odds",
                 "under_odds",
+                "p1_total_line",
+                "p1_over_odds",
+                "p1_under_odds",
             }
             probable_keys = {
                 "home_probable_goalie",
@@ -385,7 +385,7 @@ def run_ingest(force_full: bool = False) -> Tuple[pd.DataFrame, pd.DataFrame]:
         pick_odds = parsed_sum.get("odds") or {}
         if any(
             pick_odds.get(k) is not None
-            for k in ("home_ml", "away_ml", "home_spread", "total_line")
+            for k in ("home_ml", "away_ml", "home_spread", "total_line", "p1_total_line")
         ):
             merged_odds = espn_client.update_odds_cache(
                 odds_cache, gid, str(row.get("game_state") or "pre"), pick_odds
@@ -397,10 +397,12 @@ def run_ingest(force_full: bool = False) -> Tuple[pd.DataFrame, pd.DataFrame]:
             if v:
                 row[k] = v
 
-        if str(row.get("game_state")) == "post":
-            stats_dict = parsed_sum.get("stats") or {}
-            row.update(stats_dict)
+        stats_dict = parsed_sum.get("stats") or {}
+        for k, v in stats_dict.items():
+            if v is not None:
+                row[k] = v
 
+        if str(row.get("game_state")) == "post":
             season_val = espn_client.safe_int(row.get("season")) or 0
             if p_rows:
                 g_only = [r for r in p_rows if int(r.get("is_goalie", 0)) == 1]
