@@ -24,8 +24,8 @@ C_GRID = np.logspace(-3.0, -0.3, 15)
 MODEL_ML_PKL = config.MODELS_DIR / "model_ml.pkl"
 TRAIN_DECAY_SCALE_GAMES = 1600.0
 
-SIDE_TRAIN_COLS = features.SIDE_FEATURE_COLS
-TOTAL_TRAIN_COLS = features.TOTAL_FEATURE_COLS
+SIDE_TRAIN_COLS = [c for c in features.SIDE_FEATURE_COLS if c != "def_goalie_sv_pct"]
+TOTAL_TRAIN_COLS = [c for c in features.TOTAL_FEATURE_COLS if c != "tot_goalie_sv_combined"]
 
 
 def _interleave_home_away(
@@ -266,12 +266,12 @@ def _fit_calibration_params(
 
     opt = minimize(
         ml_obj,
-        x0=np.array([0.0, 1.05]),
+        x0=np.array([0.0, 1.15]),
         bounds=[(-0.08, 0.08), (0.95, 1.45)],
         method="L-BFGS-B",
     )
     intercept = float(opt.x[0]) if opt.success else 0.0
-    slope = float(opt.x[1]) if opt.success else 1.05
+    slope = float(opt.x[1]) if opt.success else 1.15
 
     cal_diff = intercept + slope * raw_diff
     lam_h = np.clip(0.5 * (lam_sum + cal_diff), config.MIN_EXPECTED_GOALS, config.MAX_EXPECTED_GOALS)
@@ -322,7 +322,7 @@ def _fit_calibration_params(
     b_opt = minimize(
         blend_obj,
         x0=np.array([0.50, 0.0, 0.95]),
-        bounds=[(0.0, 1.0), (-0.20, 0.15), (0.75, 1.05)],
+        bounds=[(0.0, 1.0), (-0.20, 0.15), (0.80, 1.05)],
         method="L-BFGS-B",
     )
     w_logit = float(b_opt.x[0]) if b_opt.success else 0.50
@@ -543,7 +543,7 @@ def _fit_poisson_grid_calibration_and_audit(
 
     prod_cal = _fit_calibration_params(rh, ra, rt, pl, y_win, y_ot, h_sc, a_sc)
     prod_cal.update(audit["calibration_check"])
-    prod_cal["cal_version"] = 12
+    prod_cal["cal_version"] = 11
     return {
         "calibration": prod_cal,
         "validation": audit["validation"],
@@ -553,7 +553,8 @@ def _fit_poisson_grid_calibration_and_audit(
 def train_models(feat_df: pd.DataFrame) -> Dict[str, Any]:
     """
     Train modern (2024-2026, season >= 2025) time-decayed Unified RidgeCV + Logistic ML
-    + Dedicated Totals RidgeCV on 17 orthogonal features (goalie SV% handled in project.py).
+    + Dedicated Totals RidgeCV on 18 orthogonal MoneyPuck xG & ESPN features.
+    (2023-24 remains cached in features.py purely for warm 2024-25 season priors.)
     """
     config.ensure_directories()
 
