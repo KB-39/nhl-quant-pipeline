@@ -2,7 +2,7 @@
 
 ![Status](https://img.shields.io/badge/Status-LIVE-16a34a?style=flat-square) ![Slate ET](https://img.shields.io/badge/Slate%20ET-2026--12--12-0284c7?style=flat-square) ![Live P&L](https://img.shields.io/badge/Live%20P%26L-%2B3.30u-brightgreen?style=flat-square) ![OOF ML Acc](https://img.shields.io/badge/OOF%20ML%20Acc-57.3%25-7c3aed?style=flat-square) ![Sample](https://img.shields.io/badge/Sample-3%2C308%20Games-334155?style=flat-square)
 
-**Last Sync:** Dec 12, 2026 · 1:07 AM CT | **Engine:** Calibrated 11×11 Poisson Grid · MoneyPuck xG & GSAx/60 · Live Goalies (DFO + ESPN) · Strict `.shift(1)` + Two-Pass SOS
+**Last Sync:** Dec 12, 2026 · 2:23 AM CT | **Engine:** Calibrated 11×11 Poisson Grid · MoneyPuck xG & GSAx/60 · Live Goalies (DFO + ESPN) · Strict `.shift(1)` + Two-Pass SOS
 
 ⚡ **Slate Pulse:** 13 Games (13 Pre-Game) · 🎯 **9 +EV Plays** (4 🔥 Sweet Spot) · 👀 10 Leans · ⚠️ 2 B2B
 
@@ -20,7 +20,7 @@
 
 - 🔥 **NSH ML (-155)** (NSH @ SEA) — Model 72.7% vs Book 60.8% (**+11.9% EV**) · λ 3.58–2.22 · 🥅 🟡Saros/🟡Grubauer
 - 🔥 **NSH -1.5 (+160)** (NSH @ SEA) — Model 49.3% vs Book 38.5% (**+10.9% EV**) · λ 3.58–2.22 · 🥅 🟡Saros/🟡Grubauer
-- 🔥 **ANA ML (+110)** (ANA @ BUF) — Model 54.0% vs Book 47.6% (**+6.4% EV**) · λ 3.27–3.09 · 🥅 🟡Dostal/🟡Luukkonen
+- 🔥 **ANA ML (+114)** (ANA @ BUF) — Model 54.0% vs Book 46.7% (**+7.3% EV**) · λ 3.27–3.09 · 🥅 🟡Dostal/🟡Luukkonen
 
 ## 📋 Today's Action Board
 
@@ -32,13 +32,13 @@
 | **MTL @ CBJ** · ⏳ 12:00 PM CT · 🥅 ✅Dobes vs 🟡Talbot | — | 👀 *OVER 6.5 (+110)* (+2.1% EV) | — · Model 55/45% · MTL -125 / CBJ +105 · O/U 6.5 |
 | **PIT @ TBL** · ⏳ 2:30 PM CT · 🥅 🟡Murashov vs 🟡Vasilevskiy | 👀 *PIT +1.5 (-198)* (+0.7% EV) | 👀 *UNDER 6.5 (-122)* (+1.2% EV) | 👀 *PIT ML (+130)* (+1.1% EV) · O/U 6.5 |
 | **WPG @ MIN** · ⏳ 2:30 PM CT · 🥅 🟡Skinner vs ✅Wallstedt | — | — | — · Model 35/65% · WPG +164 / MIN -198 · O/U 6.5 |
-| **ANA @ BUF** · ⏳ 6:00 PM CT · 🥅 🟡Dostal vs 🟡Luukkonen | 🟢 **ANA +1.5 (-218)** (+4.5% EV) | 🟢 **UNDER 6.5 (+114)** (+3.4% EV) | 🔥 **ANA ML (+110)** (+6.4% EV) · O/U 6.5 |
+| **ANA @ BUF** · ⏳ 6:00 PM CT · 🥅 🟡Dostal vs 🟡Luukkonen | 🟢 **ANA +1.5 (-218)** (+4.5% EV) | 🟢 **UNDER 6.5 (+114)** (+3.4% EV) | 🔥 **ANA ML (+114)** (+7.3% EV) · O/U 6.5 |
 | **VGK @ TOR** · ⏳ 6:00 PM CT · 🥅 🟡Hart vs 🟡Stolarz | — | 👀 *OVER 6.5 (+114)* (+0.5% EV) | — · Model 59/41% · VGK -155 / TOR +130 · O/U 6.5 |
 | **EDM @ OTT** · ⏳ 6:00 PM CT · 🥅 🟡Levi vs 🟡Ullmark | — | — | — · Model 44/56% · EDM +114 / OTT -135 · O/U 5.5 |
 | **FLA @ DET** · ⏳ 6:00 PM CT ⚠️DET B2B · 🥅 🟡Markstrom vs 🟡Gibson | — | 👀 *OVER 5.5 (-125)* (+1.8% EV) | — · Model 66/34% · FLA -192 / DET +160 · O/U 5.5 |
 | **UTA @ CHI** · ⏳ 6:00 PM CT · 🥅 🟡Vejmelka vs 🟡Knight | 👀 *UTA -1.5 (+124)* (+1.6% EV) | — | 👀 *UTA ML (-205)* (+2.0% EV) · O/U 6.5 |
 | **STL @ DAL** · ⏳ 7:00 PM CT · 🥅 🟡Hofer vs 🟡Oettinger | — | 👀 *OVER 5.5 (-120)* (+2.3% EV) | — · Model 40/60% · STL +154 / DAL -185 · O/U 5.5 |
-| **WSH @ COL** · ⏳ 8:00 PM CT · 🥅 🟡Thompson vs 🟡Nabokov | — | 👀 *UNDER 6.5 (+110)* (+2.9% EV) | — · Model 41/59% · WSH +130 / COL -155 · O/U 6.5 |
+| **WSH @ COL** · ⏳ 8:00 PM CT · 🥅 🟡Thompson vs 🟡Nabokov | — | 👀 *UNDER 6.5 (+105)* (+1.8% EV) | — · Model 41/59% · WSH +130 / COL -155 · O/U 6.5 |
 | **VAN @ LAK** · ⏳ 9:00 PM CT ⚠️LAK B2B · 🥅 🟡Merilainen vs 🟡Forsberg | 🟢 **VAN +1.5 (-108)** (+5.7% EV) | — | — · Model 36/64% · VAN +215 / LAK -265 · O/U 6.5 |
 | **NSH @ SEA** · ⏳ 9:00 PM CT · 🥅 🟡Saros vs 🟡Grubauer | 🔥 **NSH -1.5 (+160)** (+10.9% EV) | 🟢 **UNDER 6.5 (-108)** (+3.1% EV) | 🔥 **NSH ML (-155)** (+11.9% EV) · O/U 6.5 |
 
