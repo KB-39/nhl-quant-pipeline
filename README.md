@@ -2,9 +2,9 @@
 
 ![Status](https://img.shields.io/badge/Status-LIVE-16a34a?style=flat-square) ![Slate ET](https://img.shields.io/badge/Slate%20ET-2026--12--12-0284c7?style=flat-square) ![Live P&L](https://img.shields.io/badge/Live%20P%26L-%2B5.84u-brightgreen?style=flat-square) ![OOF ML Acc](https://img.shields.io/badge/OOF%20ML%20Acc-57.0%25-7c3aed?style=flat-square) ![Sample](https://img.shields.io/badge/Sample-3%2C310%20Games-334155?style=flat-square)
 
-**Last Sync:** Dec 12, 2026 · 5:41 PM CT | **Engine:** Calibrated 11×11 Poisson Grid · MoneyPuck xG & GSAx/60 · Live Goalies (DFO + ESPN) · Strict `.shift(1)` + Two-Pass SOS
+**Last Sync:** Dec 12, 2026 · 5:53 PM CT | **Engine:** Calibrated 11×11 Poisson Grid · MoneyPuck xG & GSAx/60 · Live Goalies (DFO + ESPN) · Strict `.shift(1)` + Two-Pass SOS
 
-⚡ **Slate Pulse:** 13 Games (9 Pre-Game) · 🎯 **7 +EV Plays** (5 🔥 Sweet Spot) · 👀 10 Leans · ⚠️ 2 B2B
+⚡ **Slate Pulse:** 13 Games (9 Pre-Game) · 🎯 **7 +EV Plays** (5 🔥 Sweet Spot) · 👀 11 Leans · ⚠️ 2 B2B
 
 ---
 
@@ -36,7 +36,7 @@
 | **PIT @ TBL** 🏁 *Final 2–1 (OT)*<br>🥅 ✅Murashov / ✅Vasilevskiy | 👀 *PIT +1.5 (-198)* • `+0.7% EV` | — | 👑 TBL (-148) • 55% |
 | **WPG @ MIN** 🏁 *Final 1–3*<br>🥅 ✅Daws / ✅Wallstedt | — | — | 👑 MIN (-180) • 60% |
 | **ANA @ BUF** *(6:00 PM CT)*<br>🥅 ✅Husso / ✅Luukkonen | 🛡️ **ANA +1.5** (-218) • `+6.2% EV` ⭐ | 🔻 **UNDER 6.5** (+124) • `+6.6% EV` 💎 | 🐶 **ANA (+110)** • `+9% EV` 💎 |
-| **VGK @ TOR** *(6:00 PM CT)*<br>🥅 🟡Hart / ✅Stolarz | — | — | 👑 VGK (-142) • 59% |
+| **VGK @ TOR** *(6:00 PM CT)*<br>🥅 🟡Hart / ✅Stolarz | — | — | 👀 *VGK ML (-142)* • `+1% EV` |
 | **EDM @ OTT** *(6:00 PM CT)*<br>🥅 ✅Levi / ✅Ullmark | — | 👀 *OVER 5.5 (-115)* • `+2.7% EV` | 👑 OTT (-142) • 56% |
 | **FLA @ DET** *(6:00 PM CT)* · ⚠️DET B2B<br>🥅 ✅Markstrom / ✅Tarasov | — | — | 👑 FLA (-192) • 64% |
 | **UTA @ CHI** *(6:00 PM CT)*<br>🥅 ✅Vejmelka / ✅Knight | 👀 *UTA -1.5 (+120)* • `+1.1% EV` | — | 👀 *UTA ML (-218)* • `+1% EV` |
@@ -90,7 +90,7 @@
 | :--- | :--- | :--- | :---: |
 | **BOS @ CAR** *(12:00 PM CT)* · ⚠️BOS B2B<br>🥅 🟡DiPietro / 🟡Kochetkov | ⚔️ **CAR -1.5** (-148) • `+8.2% EV` 💎 | — | 👑 **CAR (-360)** • `+7% EV` ⭐ |
 | **CBJ @ NYR** *(5:00 PM CT)* · ⚠️CBJ B2B<br>🥅 🟡Greaves / 🟡Korpisalo | — | 👀 *OVER 5.5 (-135)* • `+2.4% EV` | 👑 NYR (-142) • 58% |
-| **ANA @ TOR** *(6:00 PM CT)* · ⚠️ANA ⚠️TOR B2B<br>🥅 🟡Husso / 🟡Bobrovsky | 🛡️ **ANA +1.5** (-218) • `+3.6% EV` 🔥 | 🔻 **UNDER 6.5** (+110) • `+10.0% EV` 💎 | 👀 *ANA ML (+110)* • `+4% EV` |
+| **ANA @ TOR** *(6:00 PM CT)* · ⚠️ANA ⚠️TOR B2B<br>🥅 🟡Husso / 🟡Bobrovsky | 🛡️ **ANA +1.5** (-218) • `+4.0% EV` 🔥 | 🔻 **UNDER 6.5** (+110) • `+9.7% EV` 💎 | 🐶 **ANA (+110)** • `+4% EV` 🔥 |
 | **TBL @ STL** *(7:00 PM CT)* · ⚠️TBL ⚠️STL B2B<br>🥅 🟡Hildeby / 🟡Binnington | ⚔️ **TBL -1.5** (+180) • `+12.4% EV` 💎 | 👀 *UNDER 6.5 (-130)* • `+1.2% EV` | 👑 **TBL (-130)** • `+17% EV` 💎 |
 
 </details>
@@ -105,7 +105,7 @@
 | **PIT @ TBL** | 2.6 - 2.9 | 6.1 | 6.5 | **Under -0.4** | Away +0.3 | TBL -1.5 | `PIT +124 / TBL -148` | 55.3% | ✅S. Murashov vs ✅A. Vasilevskiy |
 | **WPG @ MIN** | 2.6 - 3.2 | 6.3 | 6.5 | **Under -0.2** | Away +0.6 | MIN -1.5 | `WPG +150 / MIN -180` | 60.2% | ✅N. Daws vs ✅J. Wallstedt |
 | **ANA @ BUF** | 3.3 - 3.0 | 6.5 | 6.5 | **Under -0.0** | Home +0.3 | BUF -1.5 | `ANA +110 / BUF -130` | 43.8% | ✅V. Husso vs ✅U. Luukkonen |
-| **VGK @ TOR** | 3.3 - 2.8 | 6.4 | 6.5 | **Under -0.1** | Home +0.5 | TOR +1.5 | `VGK -142 / TOR +120` | 41.1% | 🟡C. Hart vs ✅A. Stolarz |
+| **VGK @ TOR** | 3.3 - 2.8 | 6.4 | 6.5 | **Under -0.1** | Home +0.5 | TOR +1.5 | `VGK -142 / TOR +120` | 40.6% | 🟡C. Hart vs ✅A. Stolarz |
 | **EDM @ OTT** | 2.7 - 3.0 | 6.1 | 5.5 | **Over +0.6** | Away +0.4 | OTT -1.5 | `EDM +120 / OTT -142` | 55.6% | ✅D. Levi vs ✅L. Ullmark |
 | **FLA @ DET** | 3.1 - 2.4 | 6.0 | 5.5 | **Over +0.5** | Home +0.7 | DET +1.5 | `FLA -192 / DET +160` | 36.3% | ✅J. Markstrom vs ✅D. Tarasov |
 | **UTA @ CHI** | 3.6 - 2.4 | 6.5 | 6.5 | **Under -0.0** | Home +1.2 | CHI +1.5 | `UTA -218 / CHI +180` | 30.5% | ✅K. Vejmelka vs ✅S. Knight |
