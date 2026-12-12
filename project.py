@@ -16,7 +16,7 @@ import goalies
 import injuries
 import model
 
-# Lean thresholds (stricter 1P floor to prevent card flooding)
+# Lean thresholds
 LEAN_EV_PL_MIN = 0.005
 LEAN_EV_TOTAL_MIN = 0.005
 LEAN_EV_ML_MIN = 0.005
@@ -432,7 +432,7 @@ def _evaluate_matchup_markets(
         else:
             tot_lean, tot_lean_ev = "", None
 
-    # 4. 1st Period Totals (Strict +3.5% EV threshold to prevent card flooding)
+    # 4. 1st Period Totals (Strict +3.5% EV threshold)
     p1_line = espn_client.safe_float(row.get("p1_total_line")) or config.P1_DEFAULT_LINE
     p1_over_odds = espn_client.parse_american_odds(row.get("p1_over_odds")) or -110
     p1_under_odds = espn_client.parse_american_odds(row.get("p1_under_odds")) or -110
@@ -717,4 +717,5 @@ def project_slate(
             }
         )
 
+    proj_df = pd.DataFrame(proj_rows)
     return proj_df, inj_report
