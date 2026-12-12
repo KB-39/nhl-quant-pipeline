@@ -16,15 +16,15 @@ import goalies
 import injuries
 import model
 
-# Lean thresholds (displayed for context; NOT logged in forward_log P&L)
+# Lean thresholds
 LEAN_EV_PL_MIN = 0.005
 LEAN_EV_TOTAL_MIN = 0.005
 LEAN_EV_ML_MIN = 0.005
 LEAN_ML_MIN_WIN_PROB = 0.400
+LEAN_EV_P1_MIN = 0.005
 
 
 def load_calibration_params() -> Dict[str, float]:
-    """Load empirical out-of-fold calibration parameters from model_meta.json."""
     defaults = {
         "margin_slope": 1.0,
         "margin_intercept": 0.0,
@@ -66,15 +66,6 @@ def american_to_implied_prob(odds: Optional[int]) -> Optional[float]:
     if parsed < 0:
         return abs(parsed) / (abs(parsed) + 100.0)
     return 100.0 / (parsed + 100.0)
-
-
-def american_to_profit_per_unit(odds: Optional[int]) -> Optional[float]:
-    parsed = espn_client.parse_american_odds(odds)
-    if parsed is None:
-        return None
-    if parsed < 0:
-        return 100.0 / abs(parsed)
-    return parsed / 100.0
 
 
 def format_american(odds: Optional[int]) -> str:
@@ -133,7 +124,7 @@ def build_poisson_grid(
     away_win_prob = 1.0 - home_win_prob
 
     p_away_plus_1_5 = 1.0 - p_home_minus_1_5
-    p_home_plus_1_5 = 1.0 - p_away_minus_1_5
+    p_home_plus_1_5 = 1.0 - p_away_plus_1_5
 
     return {
         "grid": grid,
@@ -215,6 +206,37 @@ def discrete_total_probs(
     }
 
 
+def discrete_p1_total_probs(
+    lambda_total: float,
+    book_p1: float = config.P1_DEFAULT_LINE,
+    max_goals: int = 10,
+) -> Dict[str, float]:
+    """Compute exact Poisson probabilities for 1st Period Totals (O/U 1.5)."""
+    lambda_p1 = float(config.P1_SHARE_OF_REG * lambda_total)
+    t = np.arange(0, max_goals + 1)
+    pmf = poisson.pmf(t, lambda_p1)
+    pmf = pmf / pmf.sum()
+
+    p_over = float(pmf[t > book_p1 + 1e-9].sum())
+    p_under = float(pmf[t < book_p1 - 1e-9].sum())
+    p_push = float(pmf[np.abs(t - book_p1) <= 1e-9].sum())
+
+    decisive = p_over + p_under
+    if decisive > 1e-9:
+        p_over_nopush = p_over / decisive
+        p_under_nopush = p_under / decisive
+    else:
+        p_over_nopush = 0.5
+        p_under_nopush = 0.5
+
+    return {
+        "lambda_p1": round(lambda_p1, 3),
+        "over_prob": p_over_nopush,
+        "under_prob": p_under_nopush,
+        "p_push": p_push,
+    }
+
+
 def _evaluate_matchup_markets(
     row: pd.Series,
     lambda_home: float,
@@ -237,6 +259,7 @@ def _evaluate_matchup_markets(
     )
     away_win_prob = 1.0 - home_win_prob
 
+    # 1. Moneyline
     home_ml = espn_client.parse_american_odds(row.get("home_ml"))
     away_ml = espn_client.parse_american_odds(row.get("away_ml"))
     home_ml_imp = american_to_implied_prob(home_ml)
@@ -282,6 +305,7 @@ def _evaluate_matchup_markets(
         else:
             ml_lean, ml_lean_ev = "", None
 
+    # 2. Puck Line
     home_spread = espn_client.safe_float(row.get("home_spread"))
     away_spread = espn_client.safe_float(row.get("away_spread"))
     if home_spread is not None and away_spread is None:
@@ -349,6 +373,7 @@ def _evaluate_matchup_markets(
         else:
             pl_lean, pl_lean_ev = "", None
 
+    # 3. Game Totals (5.5 / 6.0 / 6.5)
     total_line = espn_client.safe_float(row.get("total_line"))
     over_odds = espn_client.parse_american_odds(row.get("over_odds"))
     under_odds = espn_client.parse_american_odds(row.get("under_odds"))
@@ -407,10 +432,56 @@ def _evaluate_matchup_markets(
         else:
             tot_lean, tot_lean_ev = "", None
 
+    # 4. 1st Period Totals (O/U 1.5)
+    p1_line = espn_client.safe_float(row.get("p1_total_line")) or config.P1_DEFAULT_LINE
+    p1_over_odds = espn_client.parse_american_odds(row.get("p1_over_odds"))
+    p1_under_odds = espn_client.parse_american_odds(row.get("p1_under_odds"))
+
+    p1_probs = discrete_p1_total_probs(lambda_total, p1_line)
+    p1_lambda = p1_probs["lambda_p1"]
+    p1_over_prob = p1_probs["over_prob"]
+    p1_under_prob = p1_probs["under_prob"]
+
+    p1_over_imp = american_to_implied_prob(p1_over_odds)
+    p1_under_imp = american_to_implied_prob(p1_under_odds)
+    p1_over_ev = (p1_over_prob - p1_over_imp) if p1_over_imp is not None else None
+    p1_under_ev = (p1_under_prob - p1_under_imp) if p1_under_imp is not None else None
+
+    p1_candidates: List[Tuple[float, str, float, int, float, float]] = []
+    p1_lean_candidates: List[Tuple[float, str]] = []
+
+    for ev_val, side_nm, odds_v, m_prob, imp_p in [
+        (p1_over_ev, "1P OVER", p1_over_odds, p1_over_prob, p1_over_imp or 0.0),
+        (p1_under_ev, "1P UNDER", p1_under_odds, p1_under_prob, p1_under_imp or 0.0),
+    ]:
+        if ev_val is None or odds_v is None:
+            continue
+        label = f"{side_nm} {p1_line:g} ({format_american(odds_v)})"
+        if ev_val >= config.EV_EDGE_P1_MIN:
+            p1_candidates.append((ev_val, side_nm, p1_line, odds_v, m_prob, imp_p))
+        elif ev_val >= LEAN_EV_P1_MIN:
+            p1_lean_candidates.append((ev_val, label))
+
+    if p1_candidates:
+        p1_candidates.sort(key=lambda x: x[0], reverse=True)
+        p1_ev, p1_side, p1_ln, p1_odds, p1_prob, p1_imp = p1_candidates[0]
+        p1_pick = f"{p1_side} {p1_ln:g} ({format_american(p1_odds)})"
+        p1_lean, p1_lean_ev = "", None
+    else:
+        p1_pick = "PASS"
+        if p1_lean_candidates:
+            p1_lean_candidates.sort(key=lambda x: x[0], reverse=True)
+            p1_lean_ev, p1_lean = p1_lean_candidates[0]
+        else:
+            p1_lean, p1_lean_ev = "", None
+
     return {
         "lambda_home": round(lambda_home, 3),
         "lambda_away": round(lambda_away, 3),
         "lambda_total": round(lambda_total, 3),
+        "lambda_p1": p1_lambda,
+        "p1_over_prob": round(p1_over_prob, 4),
+        "p1_under_prob": round(p1_under_prob, 4),
         "reg_tie_prob": round(grid_info["p_reg_tie"], 4),
         "home_win_prob": round(home_win_prob, 4),
         "away_win_prob": round(away_win_prob, 4),
@@ -430,6 +501,9 @@ def _evaluate_matchup_markets(
         "total_line": total_line,
         "over_odds": over_odds,
         "under_odds": under_odds,
+        "p1_total_line": p1_line,
+        "p1_over_odds": p1_over_odds,
+        "p1_under_odds": p1_under_odds,
         "ml_pick": ml_pick,
         "ml_team": ml_team,
         "ml_side": ml_side,
@@ -460,6 +534,9 @@ def _evaluate_matchup_markets(
         "total_sweet": tot_sweet,
         "total_lean": tot_lean,
         "total_lean_ev": round(tot_lean_ev, 4) if tot_lean_ev is not None else None,
+        "p1_pick": p1_pick,
+        "p1_lean": p1_lean,
+        "p1_lean_ev": round(p1_lean_ev, 4) if p1_lean_ev is not None else None,
     }
 
 
@@ -468,11 +545,6 @@ def project_slate(
     target_date_et: str,
     use_dailyfaceoff: bool = True,
 ) -> Tuple[pd.DataFrame, Dict[str, Dict[str, Any]]]:
-    """
-    Generate calibrated projections on modern 18 MoneyPuck xG + ESPN features,
-    applying stationary multi-season MoneyPuck goalie GSAx/60 (goalies.py) and
-    empirical skater injury impacts (injuries.py) via the calibrated Poisson delta.
-    """
     slate = feat_df[feat_df["game_date_et"].astype(str) == str(target_date_et)].copy()
     if slate.empty:
         return pd.DataFrame(), {}
@@ -484,9 +556,28 @@ def project_slate(
     unified_goal_pipe, _, model_total, model_ml = model.load_models()
     cal = load_calibration_params()
 
+    b2b_teams: Dict[str, bool] = {}
+    for _, r in slate.iterrows():
+        b2b_teams[str(r["home_team"])] = bool(float(r.get("home_is_b2b", 0.0)) >= 0.5)
+        b2b_teams[str(r["away_team"])] = bool(float(r.get("away_is_b2b", 0.0)) >= 0.5)
+
+    inj_report = injuries.compute_team_injury_report(target_date_et, b2b_teams=b2b_teams)
+    goalie_map = goalies.resolve_slate_goalies(
+        slate, target_date_et, inj_report, use_dailyfaceoff=use_dailyfaceoff
+    )
+
     X_home = features.get_side_feature_matrix(slate, "home")[model.SIDE_TRAIN_COLS].copy()
     X_away = features.get_side_feature_matrix(slate, "away")[model.SIDE_TRAIN_COLS].copy()
     X_tot = features.get_total_feature_matrix(slate)[model.TOTAL_TRAIN_COLS].copy()
+
+    for idx, row in slate.iterrows():
+        home = str(row["home_team"])
+        away = str(row["away_team"])
+        h_sv = float((goalie_map.get(home) or {}).get("goalie_sv_pct", 0.902))
+        a_sv = float((goalie_map.get(away) or {}).get("goalie_sv_pct", 0.902))
+        X_home.loc[idx, "def_goalie_sv_pct"] = a_sv
+        X_away.loc[idx, "def_goalie_sv_pct"] = h_sv
+        X_tot.loc[idx, "tot_goalie_sv_combined"] = h_sv + a_sv
 
     Xh_u = X_home.copy()
     Xh_u["is_home"] = 1.0
@@ -498,16 +589,6 @@ def project_slate(
     raw_lam_a = unified_goal_pipe.predict(Xa_u)
     raw_lam_t = model_total.predict(X_tot)
     p_logit_ml = model_ml.predict_proba(X_diff)[:, 1]
-
-    b2b_teams: Dict[str, bool] = {}
-    for _, r in slate.iterrows():
-        b2b_teams[str(r["home_team"])] = bool(float(r.get("home_is_b2b", 0.0)) >= 0.5)
-        b2b_teams[str(r["away_team"])] = bool(float(r.get("away_is_b2b", 0.0)) >= 0.5)
-
-    inj_report = injuries.compute_team_injury_report(target_date_et, b2b_teams=b2b_teams)
-    goalie_map = goalies.resolve_slate_goalies(
-        slate, target_date_et, inj_report, use_dailyfaceoff=use_dailyfaceoff
-    )
 
     w_log = cal["w_logit_ml"]
     t_a = cal["temp_a"]
@@ -597,6 +678,8 @@ def project_slate(
                 "status_desc": str(row.get("status_desc") or ""),
                 "home_score": espn_client.safe_int(row.get("home_score")),
                 "away_score": espn_client.safe_int(row.get("away_score")),
+                "home_p1_goals": espn_client.safe_int(row.get("home_p1_goals")),
+                "away_p1_goals": espn_client.safe_int(row.get("away_p1_goals")),
                 "is_ot_so": espn_client.safe_int(row.get("is_ot_so")) or 0,
                 "away_team": away,
                 "home_team": home,
