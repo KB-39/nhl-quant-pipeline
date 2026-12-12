@@ -1,7 +1,9 @@
 # 🏒 NHL Predictive Analytics Dashboard
-🟢 **LIVE** &nbsp;|&nbsp; **Saturday, December 12, 2026** &nbsp;|&nbsp; **Updated:** 1:53 PM CT &nbsp;|&nbsp; **Slate:** 13 Games
+🟢 **LIVE** &nbsp;|&nbsp; **Saturday, December 12, 2026** &nbsp;|&nbsp; **Updated:** 2:02 PM CT &nbsp;|&nbsp; **Slate:** 13 Games
 
 *Real NHL Box Scores • Anchored RidgeCV • Calibrated 11×11 Poisson • MoneyPuck xG & GSAx/60 • Live Goalies • 1P Totals*
+
+![Status](https://img.shields.io/badge/Status-LIVE-16a34a?style=flat-square) ![Slate ET](https://img.shields.io/badge/Slate%20ET-2026--12--12-0284c7?style=flat-square) ![Live P&L](https://img.shields.io/badge/Live%20P%26L---4.80u-red?style=flat-square) ![OOF ML Acc](https://img.shields.io/badge/OOF%20ML%20Acc-66.7%25-7c3aed?style=flat-square) ![Sample](https://img.shields.io/badge/Sample-3%2C308%20Games-334155?style=flat-square)
 
 ---
 
@@ -20,18 +22,18 @@
 ---
 
 ### ⚡ Today's Top Edges
-- ⚔️ **Best Puck Line:** NSH -1.5 (+154) • +12.1% EV 💎
-- 🔻 **Best Total:** NSH/SEA UNDER 6.5 (-108) • +5.8% EV 🔥
-- 🔺 **Best 1st Period Total:** ANA/BUF 1P OVER 1.5 (-110) • +6.7% EV 🔥
-- 👑 **Best Moneyline Value:** NSH ML (-162) (+13.2% EV) ⭐
+- ⚔️ **Best Puck Line:** NSH -1.5 (+154) (NSH @ SEA) • +12.1% EV 💎 • 🥅 🟡Saros/🟡Grubauer
+- 🔻 **Best Total:** NSH/SEA UNDER 6.5 (-108) (NSH @ SEA) • +5.8% EV 🔥
+- 🔺 **Best 1P Total:** ANA/BUF 1P OVER 1.5 (-110) (ANA @ BUF) • +6.7% EV 🔥
+- 👑 **Best Moneyline Value:** NSH ML (-162) (NSH @ SEA) • +13.2% EV ⭐ • 🥅 🟡Saros/🟡Grubauer
 
 ### 🎯 Today's Action Board
 
 | Matchup (CT) | Puck Line Play (Juice) | Total Play (Juice) | Winner & Book ML |
 | :--- | :--- | :--- | :---: |
-| **NJD @ BOS** 🔴 *LIVE (0:10 - 2nd)*<br>🥅 ✅Hellebuyck / ✅Swayman | ⚔️ **NJD -1.5** (+154) • `+8.0% EV` 💎 | 👀 *1P OVER 1.5 (-110)* (1P) | 👑 **NJD (-162)** • `+8% EV` 💎 |
-| **MTL @ CBJ** 🔴 *LIVE (End of 2nd)*<br>🥅 ✅Dobes / ✅Talbot | — | 🔺 **OVER 6.5** (+110) • `+3.8% EV` 🔥 | 👑 MTL (-120) • 50% |
-| **PIT @ TBL** *(2:30 PM CT)*<br>🥅 ✅Murashov / 🟡Vasilevskiy | — | — | 👑 TBL (-148) • 56% |
+| **NJD @ BOS** 🔴 *LIVE (End of 2nd)*<br>🥅 ✅Hellebuyck / ✅Swayman | ⚔️ **NJD -1.5** (+154) • `+8.0% EV` 💎 | 👀 *1P OVER 1.5 (-110)* (1P) | 👑 **NJD (-162)** • `+8% EV` 💎 |
+| **MTL @ CBJ** 🔴 *LIVE (15:10 - 3rd)*<br>🥅 ✅Dobes / ✅Talbot | — | 🔺 **OVER 6.5** (+110) • `+3.8% EV` 🔥 | 👑 MTL (-120) • 50% |
+| **PIT @ TBL** *(2:30 PM CT)*<br>🥅 ✅Murashov / ✅Vasilevskiy | — | — | 👑 TBL (-148) • 56% |
 | **WPG @ MIN** *(2:30 PM CT)*<br>🥅 🟡Daws / ✅Wallstedt | — | — | 👑 MIN (-180) • 64% |
 | **ANA @ BUF** *(6:00 PM CT)*<br>🥅 🟡Dostal / 🟡Luukkonen | 👀 *ANA +1.5 (-218)* • `+1.6% EV` | 🔺 **1P OVER 1.5 (-110)** • `+6.7% EV` 🔥 (1P) | 👀 *ANA ML (+110)* • `+3% EV` |
 | **VGK @ TOR** *(6:00 PM CT)*<br>🥅 🟡Hart / ✅Stolarz | — | 👀 *1P OVER 1.5 (-110)* (1P) | 👀 *TOR ML (+120)* • `+1% EV` |
@@ -100,7 +102,7 @@
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
 | **NJD @ BOS** | 3.5 - 2.3 | 6.4 (`1P λ: 1.81`) | 6.5 | **Under -0.1** | Home +1.2 | BOS +1.5 | `NJD -162 / BOS +136` | 29.7% | ✅C. Hellebuyck vs ✅J. Swayman |
 | **MTL @ CBJ** | 3.0 - 3.1 | 6.7 (`1P λ: 1.91`) | 6.5 | **Over +0.2** | Away +0.1 | CBJ +1.5 | `MTL -120 / CBJ +100` | 49.9% | ✅J. Dobes vs ✅C. Talbot |
-| **PIT @ TBL** | 2.6 - 3.0 | 6.1 (`1P λ: 1.75`) | 6.5 | **Under -0.4** | Away +0.4 | TBL -1.5 | `PIT +124 / TBL -148` | 55.9% | ✅S. Murashov vs 🟡A. Vasilevskiy |
+| **PIT @ TBL** | 2.6 - 3.0 | 6.1 (`1P λ: 1.75`) | 6.5 | **Under -0.4** | Away +0.4 | TBL -1.5 | `PIT +124 / TBL -148` | 55.9% | ✅S. Murashov vs ✅A. Vasilevskiy |
 | **WPG @ MIN** | 2.3 - 3.2 | 6.1 (`1P λ: 1.74`) | 6.5 | **Under -0.4** | Away +0.9 | MIN -1.5 | `WPG +150 / MIN -180` | 64.0% | 🟡N. Daws vs ✅J. Wallstedt |
 | **ANA @ BUF** | 3.4 - 3.4 | 7.0 (`1P λ: 1.99`) | 6.5 | **Over +0.5** | Away +0.0 | BUF -1.5 | `ANA +110 / BUF -130` | 48.9% | 🟡L. Dostal vs 🟡U. Luukkonen |
 | **VGK @ TOR** | 3.2 - 3.0 | 6.4 (`1P λ: 1.82`) | 6.5 | **Under -0.1** | Home +0.2 | TOR +1.5 | `VGK -142 / TOR +120` | 46.4% | 🟡C. Hart vs ✅A. Stolarz |
