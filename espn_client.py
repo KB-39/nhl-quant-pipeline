@@ -216,10 +216,6 @@ def parse_toi_minutes(val: Any) -> float:
 # PROBABLE / CONFIRMED GOALIE EXTRACTION
 # =============================================================================
 def extract_probable_goalie(competitor: Optional[Dict[str, Any]]) -> Tuple[str, str, str]:
-    """
-    Extract (goalie_id, goalie_name, status_label) from ESPN competitor['probables'].
-    Safely handles dict or string subfields; returns ("", "", "") if unavailable.
-    """
     if not isinstance(competitor, dict):
         return ("", "", "")
     probables = competitor.get("probables") or []
@@ -281,7 +277,7 @@ def extract_probable_goalie(competitor: Optional[Dict[str, Any]]) -> Tuple[str, 
 
 
 # =============================================================================
-# ODDS EXTRACTION & STICKY ODDS CACHE
+# ODDS EXTRACTION & STICKY ODDS CACHE (INCL 1ST PERIOD TOTAL ODDS)
 # =============================================================================
 def _extract_nested_odds_val(node: Any, *keys: str) -> Any:
     cur = node
@@ -437,6 +433,36 @@ def _extract_odds_from_entry(
         None,
     )
 
+    # 1st Period Total & Odds extraction (if available from pickcenter/odds feed)
+    p1_total_candidates = [
+        _extract_nested_odds_val(odd, "periods", "first", "total", "close", "line"),
+        _extract_nested_odds_val(odd, "periods", "first", "total", "open", "line"),
+        _extract_nested_odds_val(odd, "firstPeriod", "total", "line"),
+    ]
+    p1_total_line = None
+    for cand in p1_total_candidates:
+        val = parse_line_number(cand)
+        if val is not None and 0.5 <= val <= 3.5:
+            p1_total_line = round(val, 2)
+            break
+
+    p1_over_candidates = [
+        _extract_nested_odds_val(odd, "periods", "first", "total", "over", "odds"),
+        _extract_nested_odds_val(odd, "firstPeriod", "overOdds"),
+    ]
+    p1_under_candidates = [
+        _extract_nested_odds_val(odd, "periods", "first", "total", "under", "odds"),
+        _extract_nested_odds_val(odd, "firstPeriod", "underOdds"),
+    ]
+    p1_over_odds = next(
+        (parse_american_odds(c) for c in p1_over_candidates if parse_american_odds(c) is not None),
+        None,
+    )
+    p1_under_odds = next(
+        (parse_american_odds(c) for c in p1_under_candidates if parse_american_odds(c) is not None),
+        None,
+    )
+
     prov_obj = odd.get("provider")
     provider_name = str(prov_obj.get("name") or "").strip() if isinstance(prov_obj, dict) else ""
     return {
@@ -450,6 +476,9 @@ def _extract_odds_from_entry(
         "total_line": total_line,
         "over_odds": over_odds,
         "under_odds": under_odds,
+        "p1_total_line": p1_total_line,
+        "p1_over_odds": p1_over_odds,
+        "p1_under_odds": p1_under_odds,
     }
 
 
@@ -469,6 +498,9 @@ def extract_best_odds(
         "total_line": None,
         "over_odds": None,
         "under_odds": None,
+        "p1_total_line": None,
+        "p1_over_odds": None,
+        "p1_under_odds": None,
     }
     if not isinstance(odds_list, list) or not odds_list:
         return merged
@@ -500,6 +532,9 @@ def extract_best_odds(
             "total_line",
             "over_odds",
             "under_odds",
+            "p1_total_line",
+            "p1_over_odds",
+            "p1_under_odds",
         ):
             if merged[field] is None and parsed.get(field) is not None:
                 merged[field] = parsed[field]
@@ -520,6 +555,9 @@ def merge_odds_dicts(primary: Dict[str, Any], fallback: Dict[str, Any]) -> Dict[
         "total_line",
         "over_odds",
         "under_odds",
+        "p1_total_line",
+        "p1_over_odds",
+        "p1_under_odds",
     ):
         cur = out.get(field)
         fb = (fallback or {}).get(field)
@@ -558,6 +596,9 @@ def load_odds_cache() -> Dict[str, Dict[str, Any]]:
             "total_line": safe_float(row.get("total_line")),
             "over_odds": parse_american_odds(row.get("over_odds")),
             "under_odds": parse_american_odds(row.get("under_odds")),
+            "p1_total_line": safe_float(row.get("p1_total_line")),
+            "p1_over_odds": parse_american_odds(row.get("p1_over_odds")),
+            "p1_under_odds": parse_american_odds(row.get("p1_under_odds")),
         }
     return cache
 
@@ -596,7 +637,7 @@ def save_odds_cache(cache: Dict[str, Dict[str, Any]]) -> None:
 
 
 # =============================================================================
-# SCOREBOARD & SUMMARY PARSERS
+# SCOREBOARD & SUMMARY PARSERS (INCL 1ST PERIOD GOALS FOR ACCURATE 1P GRADING)
 # =============================================================================
 def utc_iso_to_et_date(iso_str: str) -> str:
     if not iso_str:
@@ -678,8 +719,22 @@ def parse_scoreboard_event(event: Dict[str, Any]) -> Optional[Dict[str, Any]]:
     game_date_et = utc_iso_to_et_date(iso_date)
     commence_ct = utc_iso_to_ct_display(iso_date)
 
-    home_score = safe_int(home_comp.get("score")) if game_state == "post" else None
-    away_score = safe_int(away_comp.get("score")) if game_state == "post" else None
+    home_score = safe_int(home_comp.get("score")) if game_state in ("in", "post") else None
+    away_score = safe_int(away_comp.get("score")) if game_state in ("in", "post") else None
+
+    # Parse period 1 linescores for home and away (used for 1P total grading)
+    h_ls = home_comp.get("linescores") or []
+    a_ls = away_comp.get("linescores") or []
+    home_p1_goals = None
+    away_p1_goals = None
+    for x in h_ls:
+        if isinstance(x, dict) and safe_int(x.get("period")) == 1:
+            home_p1_goals = safe_int(x.get("value"))
+            break
+    for x in a_ls:
+        if isinstance(x, dict) and safe_int(x.get("period")) == 1:
+            away_p1_goals = safe_int(x.get("value"))
+            break
 
     status_text = f"{status_desc} {short_detail} {detail}".upper()
     is_so = 1 if (
@@ -701,8 +756,6 @@ def parse_scoreboard_event(event: Dict[str, Any]) -> Optional[Dict[str, Any]]:
     home_reg_goals = None
     away_reg_goals = None
     if game_state == "post" and home_score is not None and away_score is not None:
-        h_ls = home_comp.get("linescores") or []
-        a_ls = away_comp.get("linescores") or []
         h_p13 = [safe_int(x.get("value")) for x in h_ls if isinstance(x, dict) and safe_int(x.get("period")) in (1, 2, 3)]
         a_p13 = [safe_int(x.get("value")) for x in a_ls if isinstance(x, dict) and safe_int(x.get("period")) in (1, 2, 3)]
         if len(h_p13) == 3 and len(a_p13) == 3 and all(v is not None for v in h_p13 + a_p13):
@@ -759,6 +812,8 @@ def parse_scoreboard_event(event: Dict[str, Any]) -> Optional[Dict[str, Any]]:
         "away_probable_status": a_prob_st,
         "home_score": home_score,
         "away_score": away_score,
+        "home_p1_goals": home_p1_goals,
+        "away_p1_goals": away_p1_goals,
         "home_reg_goals": home_reg_goals,
         "away_reg_goals": away_reg_goals,
         "home_real_goals": home_real_goals,
@@ -789,6 +844,8 @@ def parse_summary_boxscore_and_odds(
         )
 
     probables_out: Dict[str, str] = {}
+    p1_linescores_out: Dict[str, Optional[int]] = {}
+
     header = summary.get("header") or {}
     h_comps = header.get("competitions") or []
     if h_comps and isinstance(h_comps[0], dict):
@@ -802,7 +859,13 @@ def parse_summary_boxscore_and_odds(
                 probables_out[f"{ha}_probable_goalie_id"] = gid_p
                 probables_out[f"{ha}_probable_status"] = gst_p
 
+            for ls in comp_team.get("linescores") or []:
+                if isinstance(ls, dict) and safe_int(ls.get("period")) == 1 and ha in ("home", "away"):
+                    p1_linescores_out[f"{ha}_p1_goals"] = safe_int(ls.get("value"))
+                    break
+
     team_stats_out: Dict[str, Any] = {"boxscore_loaded": 0}
+    team_stats_out.update(p1_linescores_out)
     has_shootout_stat = False
 
     boxscore = summary.get("boxscore") or {}
@@ -952,7 +1015,7 @@ def parse_summary_boxscore_and_odds(
                         continue
                     pos_obj = ath.get("position")
                     if isinstance(pos_obj, dict):
-                        pos_abbr = str(pos_obj.get("abbreviation") or "").strip().upper()
+                        pos_abbr = str(pos_obj.get("abbreviation") or pos_obj.get("name") or "").strip().upper()
                     elif isinstance(pos_obj, str):
                         pos_abbr = pos_obj.strip().upper()
                     else:
