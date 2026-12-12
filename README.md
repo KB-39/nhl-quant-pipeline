@@ -1,5 +1,5 @@
 # 🏒 NHL Predictive Analytics Dashboard
-🟢 **LIVE** &nbsp;|&nbsp; **Saturday, December 12, 2026** &nbsp;|&nbsp; **Updated:** 1:34 PM CT &nbsp;|&nbsp; **Slate:** 13 Games
+🟢 **LIVE** &nbsp;|&nbsp; **Saturday, December 12, 2026** &nbsp;|&nbsp; **Updated:** 1:36 PM CT &nbsp;|&nbsp; **Slate:** 13 Games
 
 *Real NHL Box Scores • Anchored RidgeCV • Calibrated 11×11 Poisson • MoneyPuck xG & GSAx/60 • Live Goalies • 1P Totals*
 
@@ -13,7 +13,7 @@
 | 🛡️ **Puck Lines ATS (-1.5 / +1.5)** | **3W – 2L (0P)** | **60.0%** | **+1.10u** | **+16.2%** |
 | 🔺 **Dedicated Totals (Game & 1P)** | **2W – 3L (0P)** | **40.0%** | **-1.30u** | **-22.8%** |
 | 🐶 **+EV Moneylines (Real Odds)** | **4W – 1L (0P)** | **80.0%** | **+3.50u** | **+38.2%** |
-| 🏆 **All Pre-Tip Plays Combined** | **9W – 6L (0P)** | **60.0%** | **+3.30u** | **+15.2%** |
+| 🏆 **All Pre-Tip Plays Combined** | **13W – 17L (0P)** | **43.3%** | **-4.80u** | **-12.6%** |
 
 *(Audited: 15 games • Outright Winners: 10W – 5L [66.7%] • Goal MAE: Side Live 1.38 / Total Live 1.85)*
 
@@ -28,8 +28,8 @@
 
 | Matchup (CT) | Puck Line Play (Juice) | Total Play (Juice) | Winner & Book ML |
 | :--- | :--- | :--- | :---: |
-| **NJD @ BOS** 🔴 *LIVE (8:30 - 2nd)*<br>🥅 ✅Hellebuyck / ✅Swayman | ⚔️ **NJD -1.5** (+154) • `+8.0% EV` 💎 | — | 👑 **NJD (-162)** • `+8% EV` 💎 |
-| **MTL @ CBJ** 🔴 *LIVE (1:19 - 2nd)*<br>🥅 ✅Dobes / ✅Talbot | — | 🔺 **OVER 6.5** (+110) • `+3.8% EV` 🔥 | 👑 MTL (-120) • 50% |
+| **NJD @ BOS** 🔴 *LIVE (7:49 - 2nd)*<br>🥅 ✅Hellebuyck / ✅Swayman | ⚔️ **NJD -1.5** (+154) • `+8.0% EV` 💎 | — | 👑 **NJD (-162)** • `+8% EV` 💎 |
+| **MTL @ CBJ** 🔴 *LIVE (0:23 - 2nd)*<br>🥅 ✅Dobes / ✅Talbot | — | 🔺 **OVER 6.5** (+110) • `+3.8% EV` 🔥 | 👑 MTL (-120) • 50% |
 | **PIT @ TBL** *(2:30 PM CT)*<br>🥅 ✅Murashov / 🟡Vasilevskiy | — | — | 👑 TBL (-148) • 56% |
 | **WPG @ MIN** *(2:30 PM CT)*<br>🥅 🟡Daws / ✅Wallstedt | — | — | 👑 MIN (-175) • 64% |
 | **ANA @ BUF** *(6:00 PM CT)*<br>🥅 🟡Dostal / 🟡Luukkonen | 👀 *ANA +1.5 (-218)* • `+1.6% EV` | 👀 *UNDER 6.5 (+124)* • `+0.9% EV` | 👀 *ANA ML (+110)* • `+3% EV` |
@@ -55,7 +55,7 @@
 | **NYI @ CAR** | NYI 2 – CAR 3 (OT) | ❌ CAR -1.5 (-162) | — | ✅ CAR ML (-395) |
 | **LAK @ SJS** | LAK 2 – SJS 5 | — | — | ✅ SJS |
 
-*(Slate P&L: -0.62u)*
+*(Slate P&L: -5.02u)*
 
 ---
 
@@ -149,7 +149,7 @@ xychart-beta
     title "Cumulative Net Units (Pre-Game Logged Plays)"
     x-axis ["12-10", "12-11"]
     y-axis "Units"
-    line [3.92, 3.30]
+    line [0.22, -4.80]
 ```
 
 </details>
