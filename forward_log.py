@@ -22,12 +22,15 @@ FORWARD_LOG_COLUMNS = [
     "lambda_home",
     "lambda_away",
     "lambda_total",
+    "lambda_p1",
     "home_win_prob",
     "away_win_prob",
     "home_pl_prob",
     "away_pl_prob",
     "over_prob",
     "under_prob",
+    "p1_over_prob",
+    "p1_under_prob",
     "home_ml",
     "away_ml",
     "home_spread",
@@ -37,6 +40,9 @@ FORWARD_LOG_COLUMNS = [
     "total_line",
     "over_odds",
     "under_odds",
+    "p1_total_line",
+    "p1_over_odds",
+    "p1_under_odds",
     "ml_pick",
     "ml_team",
     "ml_side",
@@ -61,9 +67,16 @@ FORWARD_LOG_COLUMNS = [
     "total_imp_prob",
     "total_ev",
     "total_sweet",
+    "p1_pick",
+    "p1_odds",
+    "p1_prob",
+    "p1_imp_prob",
+    "p1_ev",
     "final_state",
     "home_score",
     "away_score",
+    "home_p1_goals",
+    "away_p1_goals",
     "home_reg_goals",
     "away_reg_goals",
     "is_ot_so",
@@ -76,6 +89,9 @@ FORWARD_LOG_COLUMNS = [
     "total_result",
     "total_risk",
     "total_pnl",
+    "p1_result",
+    "p1_risk",
+    "p1_pnl",
 ]
 
 
@@ -88,7 +104,6 @@ def _load_forward_log() -> pd.DataFrame:
             if col not in df.columns:
                 df[col] = pd.NA
         df = df[FORWARD_LOG_COLUMNS].copy()
-        # Strictly purge any legacy rows that were NOT logged pre-game
         df = df[df["logged_game_state"].astype(str).str.lower() == "pre"].copy()
         return df
     except Exception:
@@ -96,12 +111,6 @@ def _load_forward_log() -> pd.DataFrame:
 
 
 def _unit_risk_and_pnl(result: str, odds: Optional[int]) -> Tuple[float, float]:
-    """
-    Compute real Unit Risk and Net P&L from actual American odds:
-    - Favorite/negative odds (< 0): risk |odds|/100 units to win +1.00u.
-    - Underdog/even odds (>= 100): risk 1.00u to win +(odds/100) units.
-    - Missing odds fallback cleanly to -110 (risk 1.10u to win 1.00u).
-    """
     if result not in ("W", "L", "P"):
         return (0.0, 0.0)
 
@@ -124,7 +133,6 @@ def _unit_risk_and_pnl(result: str, odds: Optional[int]) -> Tuple[float, float]:
 
 
 def _grade_row(row: Dict[str, Any], game_row: Dict[str, Any]) -> Dict[str, Any]:
-    """Grade Moneyline, Puck Line, and Total picks on a completed ('post') NHL game."""
     state = str(game_row.get("game_state") or "pre")
     row["final_state"] = state
     if state != "post":
@@ -137,6 +145,8 @@ def _grade_row(row: Dict[str, Any], game_row: Dict[str, Any]) -> Dict[str, Any]:
 
     row["home_score"] = h_score
     row["away_score"] = a_score
+    row["home_p1_goals"] = espn_client.safe_int(game_row.get("home_p1_goals"))
+    row["away_p1_goals"] = espn_client.safe_int(game_row.get("away_p1_goals"))
     row["home_reg_goals"] = espn_client.safe_int(game_row.get("home_reg_goals"))
     row["away_reg_goals"] = espn_client.safe_int(game_row.get("away_reg_goals"))
     row["is_ot_so"] = espn_client.safe_int(game_row.get("is_ot_so")) or 0
@@ -167,7 +177,7 @@ def _grade_row(row: Dict[str, Any], game_row: Dict[str, Any]) -> Dict[str, Any]:
         row["ml_risk"] = 0.0
         row["ml_pnl"] = 0.0
 
-    # 2. Puck Line Grading (Official score incl. OT/SO)
+    # 2. Puck Line Grading
     pl_pick = str(row.get("pl_pick") or "PASS")
     if pl_pick != "PASS":
         pl_side = str(row.get("pl_side") or "").lower()
@@ -199,7 +209,7 @@ def _grade_row(row: Dict[str, Any], game_row: Dict[str, Any]) -> Dict[str, Any]:
         row["pl_risk"] = 0.0
         row["pl_pnl"] = 0.0
 
-    # 3. Total Grading (Official final total incl. OT/SO)
+    # 3. Game Total Grading
     tot_pick = str(row.get("total_pick") or "PASS")
     if tot_pick != "PASS":
         tot_side = str(row.get("total_side") or "").upper()
@@ -238,6 +248,42 @@ def _grade_row(row: Dict[str, Any], game_row: Dict[str, Any]) -> Dict[str, Any]:
         row["total_risk"] = 0.0
         row["total_pnl"] = 0.0
 
+    # 4. 1P Total Grading
+    p1_pick = str(row.get("p1_pick") or "PASS")
+    if p1_pick != "PASS":
+        h_p1 = espn_client.safe_int(row.get("home_p1_goals"))
+        a_p1 = espn_client.safe_int(row.get("away_p1_goals"))
+        if h_p1 is not None and a_p1 is not None:
+            actual_p1 = float(h_p1 + a_p1)
+            p1_line = espn_client.safe_float(row.get("p1_total_line")) or config.P1_DEFAULT_LINE
+            p1_side = "OVER" if "OVER" in p1_pick.upper() else "UNDER"
+            p1_odds = espn_client.parse_american_odds(row.get("p1_over_odds" if p1_side == "OVER" else "p1_under_odds"))
+            if p1_odds is None:
+                p1_odds = -110
+            row["p1_odds"] = p1_odds
+            if p1_side == "OVER":
+                if actual_p1 > p1_line + 1e-6:
+                    res = "W"
+                elif actual_p1 < p1_line - 1e-6:
+                    res = "L"
+                else:
+                    res = "P"
+            else:
+                if actual_p1 < p1_line - 1e-6:
+                    res = "W"
+                elif actual_p1 > p1_line + 1e-6:
+                    res = "L"
+                else:
+                    res = "P"
+            risk, pnl = _unit_risk_and_pnl(res, p1_odds)
+            row["p1_result"] = res
+            row["p1_risk"] = risk
+            row["p1_pnl"] = pnl
+    else:
+        row["p1_result"] = "PASS"
+        row["p1_risk"] = 0.0
+        row["p1_pnl"] = 0.0
+
     return row
 
 
@@ -245,15 +291,6 @@ def update_forward_log(
     proj_df: pd.DataFrame,
     games_df: pd.DataFrame,
 ) -> pd.DataFrame:
-    """
-    Upsert today's pre-game projections into data/forward_log.csv and grade completed games.
-    Strict Pre-Tip Rules:
-      - NEVER insert a brand-new game if live_state != 'pre' (prevents retroactive logging).
-      - Unstarted games (live_state == 'pre') overwrite morning rows at the 5:00 PM CT run
-        so closing lines & B2B goalie news are captured accurately.
-      - Once puck has dropped (live_state in ['in', 'post']), prior pre-game lines & picks
-        remain locked and are only graded upon completion.
-    """
     config.ensure_directories()
     existing = _load_forward_log()
     now_utc = datetime.now(timezone.utc).isoformat()
@@ -269,7 +306,6 @@ def update_forward_log(
             gid = str(p["game_id"])
             live_state = str(p.get("game_state") or "pre").lower()
 
-            # Only log or overwrite games that have NOT dropped the puck yet
             if live_state != "pre":
                 continue
 
@@ -340,7 +376,6 @@ def _summarize_market(
 
 
 def compute_daily_pnl_series(log_df: pd.DataFrame) -> List[Dict[str, Any]]:
-    """Return chronological daily & cumulative Unit P&L series for graded pre-tip slates."""
     if log_df is None or log_df.empty:
         return []
     graded = log_df[
@@ -354,6 +389,7 @@ def compute_daily_pnl_series(log_df: pd.DataFrame) -> List[Dict[str, Any]]:
         pd.to_numeric(graded["ml_pnl"], errors="coerce").fillna(0.0)
         + pd.to_numeric(graded["pl_pnl"], errors="coerce").fillna(0.0)
         + pd.to_numeric(graded["total_pnl"], errors="coerce").fillna(0.0)
+        + pd.to_numeric(graded["p1_pnl"], errors="coerce").fillna(0.0)
     )
     by_day = (
         graded.groupby("game_date_et", as_index=False)["row_pnl"]
@@ -376,7 +412,6 @@ def compute_daily_pnl_series(log_df: pd.DataFrame) -> List[Dict[str, Any]]:
 
 
 def compute_performance_summary(log_df: pd.DataFrame) -> Dict[str, Any]:
-    """Compute live graded performance, Sweet Spot tier stats, and Goal Error MAE."""
     if log_df is None or log_df.empty:
         graded = pd.DataFrame(columns=FORWARD_LOG_COLUMNS)
     else:
@@ -388,6 +423,7 @@ def compute_performance_summary(log_df: pd.DataFrame) -> Dict[str, Any]:
     ml = _summarize_market(graded, "ml_result", "ml_risk", "ml_pnl")
     pl = _summarize_market(graded, "pl_result", "pl_risk", "pl_pnl")
     tot = _summarize_market(graded, "total_result", "total_risk", "total_pnl")
+    p1 = _summarize_market(graded, "p1_result", "p1_risk", "p1_pnl")
 
     sw_w = sw_l = sw_p = 0
     sw_pnl = sw_risk = 0.0
@@ -421,19 +457,19 @@ def compute_performance_summary(log_df: pd.DataFrame) -> Dict[str, Any]:
         "roi": round((100.0 * sw_pnl / sw_risk) if sw_risk > 0 else 0.0, 1),
     }
 
-    all_w = ml["w"] + pl["w"] + tot["w"]
-    all_l = ml["l"] + pl["l"] + tot["l"]
-    all_p = ml["p"] + pl["p"] + tot["p"]
+    all_w = ml["w"] + pl["w"] + tot["w"] + p1["w"]
+    all_l = ml["l"] + pl["l"] + tot["l"] + p1["l"]
+    all_p = ml["p"] + pl["p"] + tot["p"] + p1["p"]
     all_dec = all_w + all_l
-    all_pnl = round(ml["pnl"] + pl["pnl"] + tot["pnl"], 2)
-    all_risk = round(ml["risk"] + pl["risk"] + tot["risk"], 2)
+    all_pnl = round(ml["pnl"] + pl["pnl"] + tot["pnl"] + p1["pnl"], 2)
+    all_risk = round(ml["risk"] + pl["risk"] + tot["risk"] + p1["risk"], 2)
     combined = {
         "w": all_w,
         "l": all_l,
         "p": all_p,
         "win_pct": round((100.0 * all_w / all_dec) if all_dec > 0 else 0.0, 1),
-        "pnl": all_pnl,
-        "risk": all_risk,
+        "pnl": round(all_pnl, 2),
+        "risk": round(all_risk, 2),
         "roi": round((100.0 * all_pnl / all_risk) if all_risk > 0 else 0.0, 1),
     }
 
@@ -469,6 +505,7 @@ def compute_performance_summary(log_df: pd.DataFrame) -> Dict[str, Any]:
         "ml": ml,
         "pl": pl,
         "total": tot,
+        "p1": p1,
         "sweet": sweet,
         "combined": combined,
         "live_side_mae": side_mae,
