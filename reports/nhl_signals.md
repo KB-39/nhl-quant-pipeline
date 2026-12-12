@@ -1,8 +1,8 @@
 # 🏒 NHL Quantitative Betting Dashboard
 
-![Status](https://img.shields.io/badge/Status-LIVE-16a34a?style=flat-square) ![Slate ET](https://img.shields.io/badge/Slate%20ET-2026--12--12-0284c7?style=flat-square) ![Live P&L](https://img.shields.io/badge/Live%20P%26L---4.46u-red?style=flat-square) ![OOF ML Acc](https://img.shields.io/badge/OOF%20ML%20Acc-57.0%25-7c3aed?style=flat-square) ![Sample](https://img.shields.io/badge/Sample-3%2C310%20Games-334155?style=flat-square)
+![Status](https://img.shields.io/badge/Status-LIVE-16a34a?style=flat-square) ![Slate ET](https://img.shields.io/badge/Slate%20ET-2026--12--12-0284c7?style=flat-square) ![Live P&L](https://img.shields.io/badge/Live%20P%26L-%2B5.84u-brightgreen?style=flat-square) ![OOF ML Acc](https://img.shields.io/badge/OOF%20ML%20Acc-57.0%25-7c3aed?style=flat-square) ![Sample](https://img.shields.io/badge/Sample-3%2C310%20Games-334155?style=flat-square)
 
-**Last Sync:** Dec 12, 2026 · 3:03 PM CT | **Engine:** Calibrated 11×11 Poisson Grid · MoneyPuck xG & GSAx/60 · Live Goalies (DFO + ESPN) · Strict `.shift(1)` + Two-Pass SOS
+**Last Sync:** Dec 12, 2026 · 3:05 PM CT | **Engine:** Calibrated 11×11 Poisson Grid · MoneyPuck xG & GSAx/60 · Live Goalies (DFO + ESPN) · Strict `.shift(1)` + Two-Pass SOS
 
 ⚡ **Slate Pulse:** 13 Games (9 Pre-Game) · 🎯 **7 +EV Plays** (3 🔥 Sweet Spot) · 👀 11 Leans · ⚠️ 2 B2B
 
@@ -16,7 +16,7 @@
 | 🛡️ **Puck Lines ATS (-1.5 / +1.5)** | **4W – 2L (0P)** | **66.7%** | **+2.64u** | **+33.9%** |
 | 🔺 **Dedicated Totals (Over/Under)** | **2W – 3L (0P)** | **40.0%** | **-1.30u** | **-22.8%** |
 | 🐶 **+EV Moneylines (Real Odds)** | **5W – 1L (0P)** | **83.3%** | **+4.50u** | **+41.7%** |
-| 🏆 **All Pre-Tip Plays Combined** | **15W – 19L (0P)** | **44.1%** | **-4.46u** | **-10.4%** |
+| 🏆 **All Pre-Tip Plays Combined** | **11W – 6L (0P)** | **64.7%** | **+5.84u** | **+24.1%** |
 
 *(Audited: 17 games • Outright Winners: 12W – 5L [70.6%] • Goal MAE: Side Live 1.36 / Total Live 1.75)*
 
@@ -33,8 +33,8 @@
 | :--- | :--- | :--- | :---: |
 | **NJD @ BOS** 🏁 *Final 5–3*<br>🥅 ✅Hellebuyck / ✅Swayman | ⚔️ **NJD -1.5** (+154) • `+4.8% EV` 🔥 | — | 👑 **NJD (-162)** • `+5% EV` 🔥 |
 | **MTL @ CBJ** 🏁 *Final 5–2*<br>🥅 ✅Dobes / ✅Talbot | — | 👀 *OVER 6.5 (+110)* • `+2.3% EV` | 👀 *MTL ML (-120)* • `+1% EV` |
-| **PIT @ TBL** 🔴 *LIVE (7:22 - 1st)*<br>🥅 ✅Murashov / ✅Vasilevskiy | 👀 *PIT +1.5 (-198)* • `+0.7% EV` | — | 👑 TBL (-148) • 55% |
-| **WPG @ MIN** 🔴 *LIVE (11:08 - 1st)*<br>🥅 ✅Daws / ✅Wallstedt | — | — | 👑 MIN (-180) • 60% |
+| **PIT @ TBL** 🔴 *LIVE (4:14 - 1st)*<br>🥅 ✅Murashov / ✅Vasilevskiy | 👀 *PIT +1.5 (-198)* • `+0.7% EV` | — | 👑 TBL (-148) • 55% |
+| **WPG @ MIN** 🔴 *LIVE (10:06 - 1st)*<br>🥅 ✅Daws / ✅Wallstedt | — | — | 👑 MIN (-180) • 60% |
 | **ANA @ BUF** *(6:00 PM CT)*<br>🥅 🟡Dostal / 🟡Luukkonen | 🛡️ **ANA +1.5** (-218) • `+4.5% EV` 🔥 | 🔻 **UNDER 6.5** (+124) • `+5.2% EV` 🔥 | 🐶 **ANA (+110)** • `+7% EV` ⭐ |
 | **VGK @ TOR** *(6:00 PM CT)*<br>🥅 🟡Hart / ✅Stolarz | — | — | 👑 VGK (-142) • 59% |
 | **EDM @ OTT** *(6:00 PM CT)*<br>🥅 ✅Levi / ✅Ullmark | — | 👀 *OVER 5.5 (-115)* • `+2.7% EV` | 👑 OTT (-142) • 56% |
@@ -152,7 +152,7 @@ xychart-beta
     title "Cumulative Net Units (Pre-Game Logged Plays)"
     x-axis ["12-10", "12-11", "12-12"]
     y-axis "Units"
-    line [0.22, -4.80, -4.46]
+    line [3.92, 3.30, 5.84]
 ```
 
 </details>
