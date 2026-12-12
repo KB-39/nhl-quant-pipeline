@@ -1,7 +1,10 @@
-# 🏒 NHL Predictive Analytics Dashboard
-🟢 **LIVE** &nbsp;|&nbsp; **Saturday, December 12, 2026** &nbsp;|&nbsp; **Updated:** 11:27 AM CT &nbsp;|&nbsp; **Slate:** 13 Games
+# 🏒 NHL Quantitative Betting Dashboard
 
-*Real NHL Box Scores • Anchored RidgeCV • Calibrated 11×11 Poisson • MoneyPuck xG & GSAx/60 • Live Goalies*
+![Status](https://img.shields.io/badge/Status-LIVE-16a34a?style=flat-square) ![Slate ET](https://img.shields.io/badge/Slate%20ET-2026--12--12-0284c7?style=flat-square) ![Live P&L](https://img.shields.io/badge/Live%20P%26L-%2B3.30u-brightgreen?style=flat-square) ![OOF ML Acc](https://img.shields.io/badge/OOF%20ML%20Acc-57.3%25-7c3aed?style=flat-square) ![Sample](https://img.shields.io/badge/Sample-3%2C308%20Games-334155?style=flat-square)
+
+**Last Sync:** Dec 12, 2026 · 11:38 AM CT | **Engine:** Calibrated 11×11 Poisson Grid · MoneyPuck xG & GSAx/60 · Live Goalies (DFO + ESPN) · Strict `.shift(1)` + Two-Pass SOS
+
+⚡ **Slate Pulse:** 13 Games (13 Pre-Game) · 🎯 **8 +EV Plays** (3 🔥 Sweet Spot) · 👀 10 Leans · ⚠️ 2 B2B
 
 ---
 
@@ -15,7 +18,7 @@
 | 🐶 **+EV Moneylines (Real Odds)** | **4W – 1L (0P)** | **80.0%** | **+3.50u** | **+38.2%** |
 | 🏆 **All Pre-Tip Plays Combined** | **9W – 6L (0P)** | **60.0%** | **+3.30u** | **+15.2%** |
 
-*(Audited: 15 plays • Outright ML Accuracy: 80.0% • Goal MAE: Side Live 1.38 / Total Live 1.85)*
+*(Audited: 15 games • Outright Winners: 10W – 5L [66.7%] • Goal MAE: Side Live 1.38 / Total Live 1.85)*
 
 ---
 
@@ -85,7 +88,7 @@
 
 | Matchup (CT) | Puck Line Play (Juice) | Total Play (Juice) | Winner & Book ML |
 | :--- | :--- | :--- | :---: |
-| **BOS @ CAR** *(12:00 PM CT)* · ⚠️BOS B2B<br>🥅 🟡DiPietro / 🟡Kochetkov | ⚔️ **CAR -1.5** (-135) • `+11.6% EV` 💎 | — | 👑 **CAR (-325)** • `+9% EV` 💎 |
+| **BOS @ CAR** *(12:00 PM CT)* · ⚠️BOS B2B<br>🥅 🟡DiPietro / 🟡Kochetkov | ⚔️ **CAR -1.5** (-130) • `+12.6% EV` 💎 | — | 👑 **CAR (-325)** • `+9% EV` 💎 |
 | **CBJ @ NYR** *(5:00 PM CT)* · ⚠️CBJ B2B<br>🥅 🟡Greaves / 🟡Korpisalo | — | 👀 *OVER 6.5 (+120)* • `+1.9% EV` | 👑 NYR (-148) • 58% |
 | **ANA @ TOR** *(6:00 PM CT)* · ⚠️ANA ⚠️TOR B2B<br>🥅 🟡Husso / 🟡Bobrovsky | 🛡️ **ANA +1.5** (-218) • `+3.6% EV` 🔥 | 🔻 **UNDER 6.5** (+105) • `+9.1% EV` 💎 | 👀 *ANA ML (+110)* • `+4% EV` |
 | **TBL @ STL** *(7:00 PM CT)* · ⚠️TBL ⚠️STL B2B<br>🥅 🟡Hildeby / 🟡Binnington | ⚔️ **TBL -1.5** (+180) • `+8.9% EV` 💎 | — | 👑 **TBL (-135)** • `+12% EV` 💎 |
