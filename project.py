@@ -211,7 +211,6 @@ def discrete_p1_total_probs(
     book_p1: float = config.P1_DEFAULT_LINE,
     max_goals: int = 10,
 ) -> Dict[str, float]:
-    """Compute exact Poisson probabilities for 1st Period Totals (O/U 1.5)."""
     lambda_p1 = float(config.P1_SHARE_OF_REG * lambda_total)
     t = np.arange(0, max_goals + 1)
     pmf = poisson.pmf(t, lambda_p1)
@@ -373,7 +372,7 @@ def _evaluate_matchup_markets(
         else:
             pl_lean, pl_lean_ev = "", None
 
-    # 3. Game Totals (5.5 / 6.0 / 6.5)
+    # 3. Game Totals
     total_line = espn_client.safe_float(row.get("total_line"))
     over_odds = espn_client.parse_american_odds(row.get("over_odds"))
     under_odds = espn_client.parse_american_odds(row.get("under_odds"))
@@ -432,30 +431,28 @@ def _evaluate_matchup_markets(
         else:
             tot_lean, tot_lean_ev = "", None
 
-    # 4. 1st Period Totals (O/U 1.5)
+    # 4. 1st Period Totals (Default to -110 if book odds are missing)
     p1_line = espn_client.safe_float(row.get("p1_total_line")) or config.P1_DEFAULT_LINE
-    p1_over_odds = espn_client.parse_american_odds(row.get("p1_over_odds"))
-    p1_under_odds = espn_client.parse_american_odds(row.get("p1_under_odds"))
+    p1_over_odds = espn_client.parse_american_odds(row.get("p1_over_odds")) or -110
+    p1_under_odds = espn_client.parse_american_odds(row.get("p1_under_odds")) or -110
 
     p1_probs = discrete_p1_total_probs(lambda_total, p1_line)
     p1_lambda = p1_probs["lambda_p1"]
     p1_over_prob = p1_probs["over_prob"]
     p1_under_prob = p1_probs["under_prob"]
 
-    p1_over_imp = american_to_implied_prob(p1_over_odds)
-    p1_under_imp = american_to_implied_prob(p1_under_odds)
-    p1_over_ev = (p1_over_prob - p1_over_imp) if p1_over_imp is not None else None
-    p1_under_ev = (p1_under_prob - p1_under_imp) if p1_under_imp is not None else None
+    p1_over_imp = american_to_implied_prob(p1_over_odds) or 0.5238
+    p1_under_imp = american_to_implied_prob(p1_under_odds) or 0.5238
+    p1_over_ev = p1_over_prob - p1_over_imp
+    p1_under_ev = p1_under_prob - p1_under_imp
 
     p1_candidates: List[Tuple[float, str, float, int, float, float]] = []
     p1_lean_candidates: List[Tuple[float, str]] = []
 
     for ev_val, side_nm, odds_v, m_prob, imp_p in [
-        (p1_over_ev, "1P OVER", p1_over_odds, p1_over_prob, p1_over_imp or 0.0),
-        (p1_under_ev, "1P UNDER", p1_under_odds, p1_under_prob, p1_under_imp or 0.0),
+        (p1_over_ev, "1P OVER", p1_over_odds, p1_over_prob, p1_over_imp),
+        (p1_under_ev, "1P UNDER", p1_under_odds, p1_under_prob, p1_under_imp),
     ]:
-        if ev_val is None or odds_v is None:
-            continue
         label = f"{side_nm} {p1_line:g} ({format_american(odds_v)})"
         if ev_val >= config.EV_EDGE_P1_MIN:
             p1_candidates.append((ev_val, side_nm, p1_line, odds_v, m_prob, imp_p))
@@ -535,6 +532,10 @@ def _evaluate_matchup_markets(
         "total_lean": tot_lean,
         "total_lean_ev": round(tot_lean_ev, 4) if tot_lean_ev is not None else None,
         "p1_pick": p1_pick,
+        "p1_odds": p1_over_odds if "OVER" in p1_pick.upper() else p1_under_odds,
+        "p1_prob": round(p1_over_prob if "OVER" in p1_pick.upper() else p1_under_prob, 4),
+        "p1_imp_prob": round(p1_over_imp if "OVER" in p1_pick.upper() else p1_under_imp, 4),
+        "p1_ev": round(p1_over_ev if "OVER" in p1_pick.upper() else p1_under_ev, 4) if p1_pick != "PASS" else None,
         "p1_lean": p1_lean,
         "p1_lean_ev": round(p1_lean_ev, 4) if p1_lean_ev is not None else None,
     }
