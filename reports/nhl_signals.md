@@ -2,7 +2,7 @@
 
 ![Status](https://img.shields.io/badge/Status-LIVE-16a34a?style=flat-square) ![Slate ET](https://img.shields.io/badge/Slate%20ET-2026--12--12-0284c7?style=flat-square) ![Live P&L](https://img.shields.io/badge/Live%20P%26L-%2B5.84u-brightgreen?style=flat-square) ![OOF ML Acc](https://img.shields.io/badge/OOF%20ML%20Acc-57.0%25-7c3aed?style=flat-square) ![Sample](https://img.shields.io/badge/Sample-3%2C310%20Games-334155?style=flat-square)
 
-**Last Sync:** Dec 12, 2026 · 3:05 PM CT | **Engine:** Calibrated 11×11 Poisson Grid · MoneyPuck xG & GSAx/60 · Live Goalies (DFO + ESPN) · Strict `.shift(1)` + Two-Pass SOS
+**Last Sync:** Dec 12, 2026 · 3:06 PM CT | **Engine:** Calibrated 11×11 Poisson Grid · MoneyPuck xG & GSAx/60 · Live Goalies (DFO + ESPN) · Strict `.shift(1)` + Two-Pass SOS
 
 ⚡ **Slate Pulse:** 13 Games (9 Pre-Game) · 🎯 **7 +EV Plays** (3 🔥 Sweet Spot) · 👀 11 Leans · ⚠️ 2 B2B
 
@@ -33,8 +33,8 @@
 | :--- | :--- | :--- | :---: |
 | **NJD @ BOS** 🏁 *Final 5–3*<br>🥅 ✅Hellebuyck / ✅Swayman | ⚔️ **NJD -1.5** (+154) • `+4.8% EV` 🔥 | — | 👑 **NJD (-162)** • `+5% EV` 🔥 |
 | **MTL @ CBJ** 🏁 *Final 5–2*<br>🥅 ✅Dobes / ✅Talbot | — | 👀 *OVER 6.5 (+110)* • `+2.3% EV` | 👀 *MTL ML (-120)* • `+1% EV` |
-| **PIT @ TBL** 🔴 *LIVE (4:14 - 1st)*<br>🥅 ✅Murashov / ✅Vasilevskiy | 👀 *PIT +1.5 (-198)* • `+0.7% EV` | — | 👑 TBL (-148) • 55% |
-| **WPG @ MIN** 🔴 *LIVE (10:06 - 1st)*<br>🥅 ✅Daws / ✅Wallstedt | — | — | 👑 MIN (-180) • 60% |
+| **PIT @ TBL** 🔴 *LIVE (3:30 - 1st)*<br>🥅 ✅Murashov / ✅Vasilevskiy | 👀 *PIT +1.5 (-198)* • `+0.7% EV` | — | 👑 TBL (-148) • 55% |
+| **WPG @ MIN** 🔴 *LIVE (9:06 - 1st)*<br>🥅 ✅Daws / ✅Wallstedt | — | — | 👑 MIN (-180) • 60% |
 | **ANA @ BUF** *(6:00 PM CT)*<br>🥅 🟡Dostal / 🟡Luukkonen | 🛡️ **ANA +1.5** (-218) • `+4.5% EV` 🔥 | 🔻 **UNDER 6.5** (+124) • `+5.2% EV` 🔥 | 🐶 **ANA (+110)** • `+7% EV` ⭐ |
 | **VGK @ TOR** *(6:00 PM CT)*<br>🥅 🟡Hart / ✅Stolarz | — | — | 👑 VGK (-142) • 59% |
 | **EDM @ OTT** *(6:00 PM CT)*<br>🥅 ✅Levi / ✅Ullmark | — | 👀 *OVER 5.5 (-115)* • `+2.7% EV` | 👑 OTT (-142) • 56% |
