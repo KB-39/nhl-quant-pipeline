@@ -16,12 +16,13 @@ import goalies
 import injuries
 import model
 
-# Lean thresholds
+# Lean thresholds (stricter 1P floor to prevent card flooding)
 LEAN_EV_PL_MIN = 0.005
 LEAN_EV_TOTAL_MIN = 0.005
 LEAN_EV_ML_MIN = 0.005
 LEAN_ML_MIN_WIN_PROB = 0.400
-LEAN_EV_P1_MIN = 0.005
+LEAN_EV_P1_MIN = 0.020          # +2.0% EV minimum for 1P leans
+EV_EDGE_P1_MIN = 0.035          # +3.5% EV minimum for official 1P plays
 
 
 def load_calibration_params() -> Dict[str, float]:
@@ -431,7 +432,7 @@ def _evaluate_matchup_markets(
         else:
             tot_lean, tot_lean_ev = "", None
 
-    # 4. 1st Period Totals (Default to -110 if book odds are missing)
+    # 4. 1st Period Totals (Strict +3.5% EV threshold to prevent card flooding)
     p1_line = espn_client.safe_float(row.get("p1_total_line")) or config.P1_DEFAULT_LINE
     p1_over_odds = espn_client.parse_american_odds(row.get("p1_over_odds")) or -110
     p1_under_odds = espn_client.parse_american_odds(row.get("p1_under_odds")) or -110
@@ -454,7 +455,7 @@ def _evaluate_matchup_markets(
         (p1_under_ev, "1P UNDER", p1_under_odds, p1_under_prob, p1_under_imp),
     ]:
         label = f"{side_nm} {p1_line:g} ({format_american(odds_v)})"
-        if ev_val >= config.EV_EDGE_P1_MIN:
+        if ev_val >= EV_EDGE_P1_MIN:
             p1_candidates.append((ev_val, side_nm, p1_line, odds_v, m_prob, imp_p))
         elif ev_val >= LEAN_EV_P1_MIN:
             p1_lean_candidates.append((ev_val, label))
@@ -711,9 +712,9 @@ def project_slate(
                 "home_xg_pct_5v5": round(float(row.get("home_xg_pct_5v5", 0.500)), 4),
                 "away_xg_pct_5v5": round(float(row.get("away_xg_pct_5v5", 0.500)), 4),
                 "home_shot_share": round(float(row.get("home_shot_share_side", 0.500)), 4),
-                "away_shot_share": round(float(row.get("away_shot_share_side", 0.500)), 4),
+                "away_shot_share": round(float(row.get("home_shot_share_side", 0.500)), 4),
                 **mkt,
             }
         )
 
-    return pd.DataFrame(proj_rows), inj_report
+    return proj_df, inj_report
