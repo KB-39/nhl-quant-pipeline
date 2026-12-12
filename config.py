@@ -233,12 +233,17 @@ MAX_EXPECTED_GOALS = 5.20
 
 OT_SKILL_TILT = 0.25
 
+# 1st Period (1P) scoring distribution allocation (~28.5% of regulation goals)
+P1_SHARE_OF_REG = 0.285
+P1_DEFAULT_LINE = 1.5
+
 # Odds parsing & +EV selection guards
 MIN_AMERICAN_ODDS_ABS = 100
 EV_EDGE_ML_MIN = 0.040          # +4.0% EV minimum on Moneyline
 ML_MIN_WIN_PROB = 0.450         # >= 45.0% Model Win Prob guard against longshot traps
 EV_EDGE_PL_MIN = 0.030          # +3.0% EV minimum on Puck Line (-1.5 / +1.5)
-EV_EDGE_TOTAL_MIN = 0.030       # +3.0% EV minimum on Totals (5.5 / 6.0 / 6.5)
+EV_EDGE_TOTAL_MIN = 0.030       # +3.0% EV minimum on Game Totals (5.5 / 6.0 / 6.5)
+EV_EDGE_P1_MIN = 0.030          # +3.0% EV minimum on 1st Period Totals (O/U 1.5)
 SWEET_SPOT_EV_MIN = 0.060       # +6.0% EV tier for Sweet Spot tracking
 
 # Injury & Starting Goalie adjustment limits
