@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 import io
-from datetime import datetime
+from datetime import datetime, timezone
 from typing import List
 from zoneinfo import ZoneInfo
 
@@ -11,6 +11,7 @@ import requests
 import config
 
 ET_ZONE = ZoneInfo(config.TZ_ET)
+MP_CURRENT_SEASON = config.CURRENT_SEASON - 1
 
 MP_TEAM_USECOLS = [
     "team",
@@ -64,10 +65,32 @@ def _should_refresh_games_cache(latest_espn_post_date: str) -> bool:
         return True
 
 
+def _should_refresh_goalies_cache() -> bool:
+    if not config.MONEYPUCK_GOALIES_CSV.exists():
+        return True
+    try:
+        cached = pd.read_csv(config.MONEYPUCK_GOALIES_CSV, nrows=5)
+        if cached.empty or "synced_utc" not in cached.columns or "mp_season" not in cached.columns:
+            return True
+        max_szn = pd.to_numeric(cached["mp_season"], errors="coerce").max()
+        if pd.isna(max_szn) or int(max_szn) < MP_CURRENT_SEASON:
+            return True
+        synced_raw = str(cached["synced_utc"].iloc[0] or "").strip()
+        if not synced_raw:
+            return True
+        synced_dt = datetime.fromisoformat(synced_raw)
+        if synced_dt.tzinfo is None:
+            synced_dt = synced_dt.replace(tzinfo=timezone.utc)
+        age_hours = (datetime.now(timezone.utc) - synced_dt).total_seconds() / 3600.0
+        return age_hours >= 6.0
+    except Exception:
+        return True
+
+
 def sync_moneypuck_games(latest_espn_post_date: str = "") -> pd.DataFrame:
     """
     Download and compact-cache MoneyPuck's free public game-by-game team xG dataset
-    (season >= 2023, i.e., 2023-24, 2024-25, 2025-26, 2026-27; situations 'all' & '5on5').
+    (season >= 2023; situations 'all' & '5on5').
     """
     config.ensure_directories()
 
@@ -77,7 +100,7 @@ def sync_moneypuck_games(latest_espn_post_date: str = "") -> pd.DataFrame:
         except Exception:
             pass
 
-    print("[moneypuck] Syncing game-by-game xG & 5v5 Corsi dataset (2023-2026)...")
+    print("[moneypuck] Syncing game-by-game xG & 5v5 Corsi dataset (2023-present)...")
     try:
         resp = requests.get(
             config.MONEYPUCK_ALL_TEAMS_URL,
@@ -119,7 +142,8 @@ def sync_moneypuck_games(latest_espn_post_date: str = "") -> pd.DataFrame:
 
         def norm_pct(s: pd.Series) -> pd.Series:
             vals = pd.to_numeric(s, errors="coerce")
-            if vals.dropna().median() > 1.5:
+            non_na = vals.dropna()
+            if not non_na.empty and non_na.median() > 1.5:
                 vals = vals / 100.0
             return vals.clip(0.05, 0.95)
 
@@ -148,7 +172,7 @@ def sync_moneypuck_games(latest_espn_post_date: str = "") -> pd.DataFrame:
         merged = merged.drop_duplicates(subset=["game_date_et", "team"], keep="last")
         merged = merged.sort_values(["game_date_et", "team"]).reset_index(drop=True)
         merged.to_csv(config.MONEYPUCK_GAMES_CSV, index=False)
-        print(f"[moneypuck] Cached {len(merged)} MoneyPuck team-game xG rows (2023-2026).")
+        print(f"[moneypuck] Cached {len(merged)} MoneyPuck team-game xG rows (2023-present).")
         return merged
 
     except Exception as exc:
@@ -163,14 +187,35 @@ def sync_moneypuck_games(latest_espn_post_date: str = "") -> pd.DataFrame:
 
 def sync_moneypuck_goalies() -> pd.DataFrame:
     """
-    Fetch multi-season (2026, 2025, 2024) goalie raw & shrunk stats from MoneyPuck
-    for heavy Bayesian pooling (K = 3,600 minutes = 60 full starts).
+    Fetch multi-season goalie raw & shrunk stats from MoneyPuck
+    for heavy Bayesian pooling (K = 2,400 minutes = 40 full starts).
+    Cached with a 6-hour UTC stamp to prevent redundant intraday fetches.
     """
     config.ensure_directories()
-    frames: List[pd.DataFrame] = []
 
-    for mp_season in (2026, 2025, 2024):
-        url = config.MONEYPUCK_GOALIES_URL_TMPL.format(season=mp_season)
+    if not _should_refresh_goalies_cache():
+        try:
+            return pd.read_csv(config.MONEYPUCK_GOALIES_CSV)
+        except Exception:
+            pass
+
+    frames: List[pd.DataFrame] = []
+    seasons_to_fetch = (MP_CURRENT_SEASON, MP_CURRENT_SEASON - 1, MP_CURRENT_SEASON - 2)
+    cur_month = datetime.now(ET_ZONE).month
+
+    urls_to_fetch: List[tuple[int, str]] = [
+        (mp_season, config.MONEYPUCK_GOALIES_URL_TMPL.format(season=mp_season))
+        for mp_season in seasons_to_fetch
+    ]
+    if cur_month in (4, 5, 6):
+        urls_to_fetch.append(
+            (
+                MP_CURRENT_SEASON,
+                f"https://moneypuck.com/moneypuck/playerData/seasonSummary/{MP_CURRENT_SEASON}/playoffs/goalies.csv",
+            )
+        )
+
+    for mp_season, url in urls_to_fetch:
         try:
             resp = requests.get(url, headers={"Accept": "text/csv,*/*"}, timeout=20)
             if resp.status_code != 200 or not resp.content:
@@ -196,6 +241,7 @@ def sync_moneypuck_goalies() -> pd.DataFrame:
 
     if frames:
         out = pd.concat(frames, ignore_index=True)
+        out["synced_utc"] = datetime.now(timezone.utc).isoformat()
         out.to_csv(config.MONEYPUCK_GOALIES_CSV, index=False)
         print(f"[moneypuck] Cached {len(out)} multi-season goalie profiles.")
         return out
