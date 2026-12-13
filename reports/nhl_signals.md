@@ -2,9 +2,9 @@
 
 ![Status](https://img.shields.io/badge/Status-LIVE-16a34a?style=flat-square) ![Slate ET](https://img.shields.io/badge/Slate%20ET-2026--12--12-0284c7?style=flat-square) ![Live P&L](https://img.shields.io/badge/Live%20P%26L-%2B5.84u-brightgreen?style=flat-square) ![OOF ML Acc](https://img.shields.io/badge/OOF%20ML%20Acc-57.0%25-7c3aed?style=flat-square) ![Sample](https://img.shields.io/badge/Sample-3%2C310%20Games-334155?style=flat-square)
 
-**Last Sync:** Dec 12, 2026 · 5:58 PM CT | **Engine:** Calibrated 11×11 Poisson Grid · MoneyPuck xG & GSAx/60 · Live Goalies (DFO + ESPN) · Strict `.shift(1)` + Two-Pass SOS
+**Last Sync:** Dec 12, 2026 · 7:00 PM CT | **Engine:** Calibrated 11×11 Poisson Grid · MoneyPuck xG & GSAx/60 · Live Goalies (DFO + ESPN) · Strict `.shift(1)` + Two-Pass SOS
 
-⚡ **Slate Pulse:** 13 Games (9 Pre-Game) · 🎯 **7 +EV Plays** (5 🔥 Sweet Spot) · 👀 12 Leans · ⚠️ 2 B2B
+⚡ **Slate Pulse:** 13 Games (4 Pre-Game) · 🎯 **7 +EV Plays** (5 🔥 Sweet Spot) · 👀 12 Leans · ⚠️ 2 B2B
 
 ---
 
@@ -24,7 +24,6 @@
 
 ### ⚡ Today's Top Edges
 - ⚔️ **Best Puck Line:** NSH -1.5 (+140) • +7.9% EV ⭐
-- 🔻 **Best Total:** ANA/BUF UNDER 6.5 (+124) • +6.6% EV 💎
 - 👑 **Best Moneyline Value:** NSH ML (-180) (+8.7% EV) ⭐
 
 ### 🎯 Today's Action Board
@@ -35,13 +34,13 @@
 | **MTL @ CBJ** 🏁 *Final 5–2*<br>🥅 ✅Dobes / ✅Talbot | — | 👀 *OVER 6.5 (+110)* • `+2.2% EV` | 👀 *MTL ML (-120)* • `+1% EV` |
 | **PIT @ TBL** 🏁 *Final 2–1 (OT)*<br>🥅 ✅Murashov / ✅Vasilevskiy | 👀 *PIT +1.5 (-198)* • `+0.7% EV` | — | 👑 TBL (-148) • 55% |
 | **WPG @ MIN** 🏁 *Final 1–3*<br>🥅 ✅Daws / ✅Wallstedt | — | — | 👑 MIN (-180) • 60% |
-| **ANA @ BUF** *(6:00 PM CT)*<br>🥅 ✅Husso / ✅Luukkonen | 🛡️ **ANA +1.5** (-218) • `+6.2% EV` ⭐ | 🔻 **UNDER 6.5** (+124) • `+6.6% EV` 💎 | 🐶 **ANA (+110)** • `+9% EV` 💎 |
-| **VGK @ TOR** *(6:00 PM CT)*<br>🥅 ✅Hill / ✅Stolarz | 👀 *VGK -1.5 (+170)* • `+0.8% EV` | — | 👀 *VGK ML (-142)* • `+3% EV` |
-| **EDM @ OTT** *(6:00 PM CT)*<br>🥅 ✅Levi / ✅Ullmark | — | 👀 *OVER 5.5 (-115)* • `+2.7% EV` | 👑 OTT (-142) • 56% |
-| **FLA @ DET** *(6:00 PM CT)* · ⚠️DET B2B<br>🥅 ✅Markstrom / ✅Tarasov | — | — | 👑 FLA (-180) • 64% |
-| **UTA @ CHI** *(6:00 PM CT)*<br>🥅 ✅Vejmelka / ✅Knight | 👀 *UTA -1.5 (+120)* • `+1.1% EV` | — | 👀 *UTA ML (-218)* • `+1% EV` |
-| **STL @ DAL** *(7:00 PM CT)*<br>🥅 ✅Hofer / ✅Oettinger | — | 👀 *OVER 5.5 (-120)* • `+1.2% EV` | 👑 DAL (-192) • 64% |
-| **WSH @ COL** *(8:00 PM CT)*<br>🥅 🟡Thompson / 🟡Nabokov | 👀 *COL -1.5 (+170)* • `+0.6% EV` | 👀 *UNDER 6.5 (+105)* • `+1.5% EV` | 👑 COL (-142) • 59% |
+| **ANA @ BUF** 🔴 *LIVE (End of 1st)*<br>🥅 ✅Husso / ✅Luukkonen | 🛡️ **ANA +1.5** (-218) • `+6.2% EV` ⭐ | 🔻 **UNDER 6.5** (+124) • `+6.6% EV` 💎 | 🐶 **ANA (+110)** • `+9% EV` 💎 |
+| **VGK @ TOR** 🔴 *LIVE (End of 1st)*<br>🥅 ✅Hill / ✅Stolarz | 👀 *VGK -1.5 (+170)* • `+0.8% EV` | — | 👀 *VGK ML (-142)* • `+3% EV` |
+| **EDM @ OTT** 🔴 *LIVE (End of 1st)*<br>🥅 ✅Levi / ✅Ullmark | — | 👀 *OVER 5.5 (-115)* • `+2.7% EV` | 👑 OTT (-142) • 56% |
+| **FLA @ DET** 🔴 *LIVE (End of 1st)* · ⚠️DET B2B<br>🥅 ✅Markstrom / ✅Tarasov | — | — | 👑 FLA (-180) • 64% |
+| **UTA @ CHI** 🔴 *LIVE (End of 1st)*<br>🥅 ✅Vejmelka / ✅Knight | 👀 *UTA -1.5 (+120)* • `+1.1% EV` | — | 👀 *UTA ML (-218)* • `+1% EV` |
+| **STL @ DAL** *(7:00 PM CT)*<br>🥅 ✅Hofer / ✅Oettinger | — | 👀 *OVER 5.5 (-115)* • `+2.2% EV` | 👑 DAL (-192) • 64% |
+| **WSH @ COL** *(8:00 PM CT)*<br>🥅 🟡Thompson / 🟡Nabokov | 👀 *COL -1.5 (+170)* • `+0.6% EV` | 👀 *UNDER 6.5 (+110)* • `+2.6% EV` | 👑 COL (-142) • 59% |
 | **VAN @ LAK** *(9:00 PM CT)* · ⚠️LAK B2B<br>🥅 🟡Lankinen / 🟡Forsberg | — | — | 👑 LAK (-258) • 68% |
 | **NSH @ SEA** *(9:00 PM CT)*<br>🥅 ✅Saros / 🟡Grubauer | ⚔️ **NSH -1.5** (+140) • `+7.9% EV` ⭐ | 👀 *UNDER 6.5 (-108)* • `+2.8% EV` | 👑 **NSH (-180)** • `+9% EV` 💎 |
 
@@ -90,7 +89,7 @@
 | :--- | :--- | :--- | :---: |
 | **BOS @ CAR** *(12:00 PM CT)* · ⚠️BOS B2B<br>🥅 🟡DiPietro / 🟡Kochetkov | ⚔️ **CAR -1.5** (-148) • `+8.2% EV` 💎 | — | 👑 **CAR (-360)** • `+7% EV` ⭐ |
 | **CBJ @ NYR** *(5:00 PM CT)* · ⚠️CBJ B2B<br>🥅 🟡Greaves / 🟡Korpisalo | — | 👀 *OVER 5.5 (-135)* • `+2.4% EV` | 👑 NYR (-142) • 58% |
-| **ANA @ TOR** *(6:00 PM CT)* · ⚠️ANA ⚠️TOR B2B<br>🥅 🟡Husso / 🟡Bobrovsky | 🛡️ **ANA +1.5** (-218) • `+4.0% EV` 🔥 | 🔻 **UNDER 6.5** (+110) • `+9.7% EV` 💎 | 🐶 **ANA (+110)** • `+4% EV` 🔥 |
+| **ANA @ TOR** *(6:00 PM CT)* · ⚠️ANA ⚠️TOR B2B<br>🥅 🟡Dostal / 🟡Bobrovsky | 🛡️ **ANA +1.5** (-218) • `+4.0% EV` 🔥 | 🔻 **UNDER 6.5** (+110) • `+9.7% EV` 💎 | 🐶 **ANA (+110)** • `+4% EV` 🔥 |
 | **TBL @ STL** *(7:00 PM CT)* · ⚠️TBL ⚠️STL B2B<br>🥅 🟡Hildeby / 🟡Binnington | ⚔️ **TBL -1.5** (+180) • `+12.4% EV` 💎 | 👀 *UNDER 6.5 (-130)* • `+1.2% EV` | 👑 **TBL (-130)** • `+17% EV` 💎 |
 
 </details>
