@@ -1,11 +1,15 @@
 from __future__ import annotations
 
+from datetime import datetime
 from typing import Any, Dict, List, Optional, Tuple
+from zoneinfo import ZoneInfo
 
 import numpy as np
 import pandas as pd
 
 import config
+
+ET_ZONE = ZoneInfo(config.TZ_ET)
 
 # League baseline priors for Empirical Bayes early-season shrinkage
 PRIOR_GF = 3.00
@@ -95,7 +99,7 @@ def _load_causal_starter_goalie_sv() -> pd.DataFrame:
     """
     Build stationary strictly causal .shift(1) starting goalie SV% using
     exponentially weighted trailing starts (halflife=25 starts, K=1,200 shots)
-    so feature variance stays consistent across 2023-2026.
+    so feature variance stays consistent across seasons.
     """
     path = config.GOALIE_LOGS_CSV if config.GOALIE_LOGS_CSV.exists() else config.PLAYER_LOGS_CSV
     if not path.exists():
@@ -289,6 +293,16 @@ def _compute_pass1_team_stats(logs: pd.DataFrame) -> pd.DataFrame:
             return league_default
         return PRIOR_SEASON_CARRY_WEIGHT * prev[key] + (1.0 - PRIOR_SEASON_CARRY_WEIGHT) * league_default
 
+    teams_arr = df["team"].astype(str).tolist()
+    seasons_arr = df["season"].astype(int).tolist()
+
+    def prior_vec(key: str, league_default: float) -> pd.Series:
+        return pd.Series(
+            [get_prior(t, s, key, league_default) for t, s in zip(teams_arr, seasons_arr)],
+            index=df.index,
+            dtype=float,
+        )
+
     ts_grp = df.groupby(["team", "season"], sort=False)
     df["szn_gp"] = ts_grp.cumcount()
 
@@ -305,9 +319,7 @@ def _compute_pass1_team_stats(logs: pd.DataFrame) -> pd.DataFrame:
         ("ppo_a", "ppo_a", PRIOR_PPO),
         ("pim", "pim", PRIOR_PIM),
     ]:
-        prior_series = df.apply(
-            lambda r: get_prior(str(r["team"]), int(r["season"]), key, default_val), axis=1
-        )
+        prior_series = prior_vec(key, default_val)
         szn_cumsum = ts_grp[col].transform(lambda s: s.shift(1).fillna(0.0).cumsum())
         df[f"{col}_szn"] = (SEASON_SHRINK_GAMES * prior_series + szn_cumsum) / (
             SEASON_SHRINK_GAMES + df["szn_gp"]
@@ -315,18 +327,14 @@ def _compute_pass1_team_stats(logs: pd.DataFrame) -> pd.DataFrame:
 
     szn_ppg_sum = ts_grp["ppg"].transform(lambda s: s.shift(1).fillna(0.0).cumsum())
     szn_ppo_f_sum = ts_grp["ppo_f"].transform(lambda s: s.shift(1).fillna(0.0).cumsum())
-    prior_pp = df.apply(
-        lambda r: get_prior(str(r["team"]), int(r["season"]), "pp_pct", PRIOR_PP_PCT), axis=1
-    )
+    prior_pp = prior_vec("pp_pct", PRIOR_PP_PCT)
     df["pp_pct_szn"] = (SPECIAL_TEAMS_PRIOR_OPPS * prior_pp + szn_ppg_sum) / (
         SPECIAL_TEAMS_PRIOR_OPPS + szn_ppo_f_sum
     )
 
     szn_opp_ppg_sum = ts_grp["opp_ppg"].transform(lambda s: s.shift(1).fillna(0.0).cumsum())
     szn_ppo_a_sum = ts_grp["ppo_a"].transform(lambda s: s.shift(1).fillna(0.0).cumsum())
-    prior_pk = df.apply(
-        lambda r: get_prior(str(r["team"]), int(r["season"]), "pk_pct", PRIOR_PK_PCT), axis=1
-    )
+    prior_pk = prior_vec("pk_pct", PRIOR_PK_PCT)
     df["pk_pct_szn"] = 1.0 - (
         (SPECIAL_TEAMS_PRIOR_OPPS * (1.0 - prior_pk) + szn_opp_ppg_sum)
         / (SPECIAL_TEAMS_PRIOR_OPPS + szn_ppo_a_sum)
@@ -346,6 +354,7 @@ def _compute_pass1_team_stats(logs: pd.DataFrame) -> pd.DataFrame:
     days_since_2back = (df["dt"] - prev2_dt).dt.days
     df["is_3_in_4"] = (days_since_2back.notna() & (days_since_2back <= 3)).astype(float)
 
+    # Strictly within-season rolling windows (ts_grp) so October Week-1 never leaks April/June stats
     for win in (10, 5):
         for col, szn_fallback in [
             ("gf", "gf_szn"),
@@ -360,23 +369,23 @@ def _compute_pass1_team_stats(logs: pd.DataFrame) -> pd.DataFrame:
             ("ppo_a", "ppo_a_szn"),
             ("pim", "pim_szn"),
         ]:
-            rolled = t_grp[col].transform(
+            rolled = ts_grp[col].transform(
                 lambda s: s.shift(1).rolling(window=win, min_periods=1).mean()
             )
-            cnt = t_grp[col].transform(
+            cnt = ts_grp[col].transform(
                 lambda s: s.shift(1).rolling(window=win, min_periods=1).count()
             ).fillna(0.0)
             w = (cnt / float(win)).clip(0.0, 1.0)
             df[f"{col}_{win}g"] = w * rolled.fillna(df[szn_fallback]) + (1.0 - w) * df[szn_fallback]
 
-        gf_sum = t_grp["gf"].transform(lambda s: s.shift(1).rolling(win, min_periods=1).sum()).fillna(0.0)
-        ga_sum = t_grp["ga"].transform(lambda s: s.shift(1).rolling(win, min_periods=1).sum()).fillna(0.0)
-        sogf_sum = t_grp["sog_f"].transform(lambda s: s.shift(1).rolling(win, min_periods=1).sum()).fillna(0.0)
-        soga_sum = t_grp["sog_a"].transform(lambda s: s.shift(1).rolling(win, min_periods=1).sum()).fillna(0.0)
-        ppg_sum = t_grp["ppg"].transform(lambda s: s.shift(1).rolling(win, min_periods=1).sum()).fillna(0.0)
-        ppof_sum = t_grp["ppo_f"].transform(lambda s: s.shift(1).rolling(win, min_periods=1).sum()).fillna(0.0)
-        oppg_sum = t_grp["opp_ppg"].transform(lambda s: s.shift(1).rolling(win, min_periods=1).sum()).fillna(0.0)
-        ppoa_sum = t_grp["ppo_a"].transform(lambda s: s.shift(1).rolling(win, min_periods=1).sum()).fillna(0.0)
+        gf_sum = ts_grp["gf"].transform(lambda s: s.shift(1).rolling(win, min_periods=1).sum()).fillna(0.0)
+        ga_sum = ts_grp["ga"].transform(lambda s: s.shift(1).rolling(win, min_periods=1).sum()).fillna(0.0)
+        sogf_sum = ts_grp["sog_f"].transform(lambda s: s.shift(1).rolling(win, min_periods=1).sum()).fillna(0.0)
+        soga_sum = ts_grp["sog_a"].transform(lambda s: s.shift(1).rolling(win, min_periods=1).sum()).fillna(0.0)
+        ppg_sum = ts_grp["ppg"].transform(lambda s: s.shift(1).rolling(win, min_periods=1).sum()).fillna(0.0)
+        ppof_sum = ts_grp["ppo_f"].transform(lambda s: s.shift(1).rolling(win, min_periods=1).sum()).fillna(0.0)
+        oppg_sum = ts_grp["opp_ppg"].transform(lambda s: s.shift(1).rolling(win, min_periods=1).sum()).fillna(0.0)
+        ppoa_sum = ts_grp["ppo_a"].transform(lambda s: s.shift(1).rolling(win, min_periods=1).sum()).fillna(0.0)
 
         pseudo_sog = 90.0 if win == 5 else 150.0
         df[f"sh_pct_{win}g"] = (pseudo_sog * df["sh_pct_szn"] + gf_sum) / (pseudo_sog + sogf_sum)
@@ -488,7 +497,6 @@ def _compute_pass2_sos(pass1_df: pd.DataFrame) -> pd.DataFrame:
     ).reset_index(drop=True)
 
     ts_grp = df.groupby(["team", "season"], sort=False)
-    t_grp = df.groupby("team", sort=False)
 
     for col, fallback_col in [
         ("sos_gf", "gf_szn"),
@@ -505,10 +513,10 @@ def _compute_pass2_sos(pass1_df: pd.DataFrame) -> pd.DataFrame:
         )
 
         for win in (10, 5):
-            rolled = t_grp[g_col].transform(
+            rolled = ts_grp[g_col].transform(
                 lambda s: s.shift(1).rolling(window=win, min_periods=1).mean()
             )
-            cnt = t_grp[g_col].transform(
+            cnt = ts_grp[g_col].transform(
                 lambda s: s.shift(1).rolling(window=win, min_periods=1).count()
             ).fillna(0.0)
             w = (cnt / float(win)).clip(0.0, 1.0)
@@ -590,13 +598,25 @@ def _schedule_context_for_upcoming(
     commence_utc: str,
     games_df: pd.DataFrame,
     recent_post_dates: List[pd.Timestamp],
+    today_et_str: str,
 ) -> Tuple[float, float, float]:
+    _ = commence_utc
     target_dt = pd.to_datetime(game_date_et)
     all_dates = list(recent_post_dates)
 
+    g_dates = games_df["game_date_et"].astype(str)
+    g_states = games_df["game_state"].astype(str).str.lower()
+    g_status = games_df.get("status_desc", pd.Series("", index=games_df.index)).astype(str).str.lower()
+    valid_played_or_tonight = (
+        (g_states == "post")
+        | (g_states == "in")
+        | ((g_states == "pre") & (g_dates >= today_et_str))
+    ) & (~g_status.str.contains("postponed|cancel", na=False))
+
     sched = games_df[
         ((games_df["home_team"] == team) | (games_df["away_team"] == team))
-        & (games_df["game_date_et"].astype(str) < str(game_date_et))
+        & (g_dates < str(game_date_et))
+        & valid_played_or_tonight
     ]
     for d in sched["game_date_et"].dropna().astype(str):
         dt_val = pd.to_datetime(d)
@@ -742,20 +762,22 @@ def build_feature_table(
     if games_df.empty:
         return pd.DataFrame()
 
-    logs = _build_team_gamelogs(games_df, mp_df=mp_df)
+    games_clean = games_df.drop_duplicates(subset=["game_id"], keep="last").copy()
+    logs = _build_team_gamelogs(games_clean, mp_df=mp_df)
     if logs.empty:
         return pd.DataFrame()
 
     pass1 = _compute_pass1_team_stats(logs)
     pass2 = _compute_pass2_sos(pass1)
-    snapshots = _latest_team_snapshots(games_df, logs)
+    snapshots = _latest_team_snapshots(games_clean, logs)
+    today_et_str = datetime.now(ET_ZONE).strftime("%Y-%m-%d")
 
     hist_index: Dict[Tuple[str, str], Dict[str, Any]] = {}
     for _, r in pass2.iterrows():
         hist_index[(str(r["game_id"]), str(r["team"]))] = r.to_dict()
 
     feature_rows: List[Dict[str, Any]] = []
-    for _, g in games_df.iterrows():
+    for _, g in games_clean.iterrows():
         gid = str(g["game_id"])
         home = _canon_hist_team(str(g["home_team"]))
         away = _canon_hist_team(str(g["away_team"]))
@@ -774,15 +796,17 @@ def build_feature_table(
                 home,
                 str(g["game_date_et"]),
                 str(g.get("commence_time_utc") or ""),
-                games_df,
+                games_clean,
                 h.get("_recent_dates", []),
+                today_et_str,
             )
             a_rest, a_b2b, a_3in4 = _schedule_context_for_upcoming(
                 away,
                 str(g["game_date_et"]),
                 str(g.get("commence_time_utc") or ""),
-                games_df,
+                games_clean,
                 a.get("_recent_dates", []),
+                today_et_str,
             )
         else:
             continue
@@ -796,8 +820,8 @@ def build_feature_table(
     if not feature_rows:
         return pd.DataFrame()
 
-    feat_df = pd.DataFrame(feature_rows)
-    merged = games_df.merge(feat_df, on="game_id", how="inner")
+    feat_df = pd.DataFrame(feature_rows).drop_duplicates(subset=["game_id"], keep="last")
+    merged = games_clean.merge(feat_df, on="game_id", how="inner")
 
     merged["target_home_reg"] = pd.to_numeric(merged["home_reg_goals"], errors="coerce")
     merged["target_away_reg"] = pd.to_numeric(merged["away_reg_goals"], errors="coerce")
