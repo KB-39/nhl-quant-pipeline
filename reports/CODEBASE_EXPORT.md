@@ -6525,6 +6525,14 @@ def _fmt_ev(ev: Any) -> str:
     return f"+{pct:.1f}% EV" if pct >= 0 else f"{pct:.1f}% EV"
 
 
+def _fmt_lean_ev(ev: Any) -> str:
+    v = espn_client.safe_float(ev)
+    if v is None:
+        return ""
+    pct = v * 100.0
+    return f"+{pct:.1f}%" if pct >= 0 else f"{pct:.1f}%"
+
+
 def _ev_tier_icon(ev: float) -> str:
     if ev >= project.DIAMOND_TRUE_EV_MIN:
         return "💎"
@@ -6535,32 +6543,65 @@ def _ev_tier_icon(ev: float) -> str:
     return ""
 
 
+def _build_log_lookup(log_df: Optional[pd.DataFrame]) -> Dict[str, Dict[str, Any]]:
+    lookup: Dict[str, Dict[str, Any]] = {}
+    if log_df is None or log_df.empty:
+        return lookup
+    for _, r in log_df.iterrows():
+        gid = _clean_opt_str(r.get("game_id"))
+        if gid:
+            lookup[gid] = r.to_dict()
+    return lookup
+
+
 def _count_slate_signals(proj_df: pd.DataFrame) -> Dict[str, int]:
     if proj_df is None or proj_df.empty:
-        return {"games": 0, "pre": 0, "plays": 0, "sweet": 0, "leans": 0, "b2b": 0}
-    pre = int((proj_df["game_state"] == "pre").sum())
-    ml_n = int((proj_df["ml_pick"].astype(str) != "PASS").sum())
-    pl_n = int((proj_df["pl_pick"].astype(str) != "PASS").sum())
-    tot_n = int((proj_df["total_pick"].astype(str) != "PASS").sum())
-    sweet_n = int(
-        (pd.to_numeric(proj_df["ml_sweet"], errors="coerce").fillna(0) == 1).sum()
-        + (pd.to_numeric(proj_df["pl_sweet"], errors="coerce").fillna(0) == 1).sum()
-        + (pd.to_numeric(proj_df["total_sweet"], errors="coerce").fillna(0) == 1).sum()
-    )
-    leans_n = 0
-    for col in ("ml_lean", "pl_lean", "total_lean"):
-        if col in proj_df.columns:
-            leans_n += int(proj_df[col].apply(lambda x: bool(_clean_opt_str(x))).sum())
+        return {
+            "games": 0,
+            "pre": 0,
+            "live": 0,
+            "final": 0,
+            "open_plays": 0,
+            "open_sweet": 0,
+            "open_leans": 0,
+            "b2b": 0,
+        }
+
+    states = proj_df["game_state"].astype(str).str.lower()
+    pre_df = proj_df[states == "pre"]
+    pre_n = int(len(pre_df))
+    live_n = int((states == "in").sum())
+    final_n = int((states == "post").sum())
+
+    open_plays = 0
+    open_sweet = 0
+    open_leans = 0
+    if not pre_df.empty:
+        ml_n = int((pre_df["ml_pick"].astype(str) != "PASS").sum())
+        pl_n = int((pre_df["pl_pick"].astype(str) != "PASS").sum())
+        tot_n = int((pre_df["total_pick"].astype(str) != "PASS").sum())
+        open_plays = ml_n + pl_n + tot_n
+        open_sweet = int(
+            (pd.to_numeric(pre_df["ml_sweet"], errors="coerce").fillna(0) == 1).sum()
+            + (pd.to_numeric(pre_df["pl_sweet"], errors="coerce").fillna(0) == 1).sum()
+            + (pd.to_numeric(pre_df["total_sweet"], errors="coerce").fillna(0) == 1).sum()
+        )
+        for col in ("ml_lean", "pl_lean", "total_lean"):
+            if col in pre_df.columns:
+                open_leans += int(pre_df[col].apply(lambda x: bool(_clean_opt_str(x))).sum())
+
     b2b_n = int(
         (pd.to_numeric(proj_df["home_is_b2b"], errors="coerce").fillna(0) == 1).sum()
         + (pd.to_numeric(proj_df["away_is_b2b"], errors="coerce").fillna(0) == 1).sum()
     )
     return {
         "games": len(proj_df),
-        "pre": pre,
-        "plays": ml_n + pl_n + tot_n,
-        "sweet": sweet_n,
-        "leans": leans_n,
+        "pre": pre_n,
+        "live": live_n,
+        "final": final_n,
+        "open_plays": open_plays,
+        "open_sweet": open_sweet,
+        "open_leans": open_leans,
         "b2b": b2b_n,
     }
 
@@ -6596,79 +6637,119 @@ def _compute_outright_winners(log_df: pd.DataFrame) -> Tuple[int, int, float]:
     return (w, l, round(pct, 1))
 
 
-def _top_edges_nba_style(
+def _active_plays_summary(
     proj_df: pd.DataFrame,
     tomorrow_df: Optional[pd.DataFrame] = None,
 ) -> List[str]:
-    has_today_pre = proj_df is not None and not proj_df.empty and (proj_df["game_state"] == "pre").any()
+    """List every open Pre-Game +EV play ranked by True Expected ROI."""
+    has_today_pre = (
+        proj_df is not None
+        and not proj_df.empty
+        and (proj_df["game_state"].astype(str).str.lower() == "pre").any()
+    )
+
     if has_today_pre:
-        pool = proj_df[proj_df["game_state"] == "pre"]
+        pool = proj_df[proj_df["game_state"].astype(str).str.lower() == "pre"]
+        prefix_note = ""
     elif tomorrow_df is not None and not tomorrow_df.empty:
         pool = tomorrow_df
-    elif proj_df is not None and not proj_df.empty:
-        pool = proj_df
+        prefix_note = "*(Today's games have started — showing **Tomorrow's Early Preview** edges)*\n"
     else:
-        return ["- No games scheduled."]
+        return ["- No open pre-game +EV plays remaining today."]
 
-    best_pl: Optional[Dict[str, Any]] = None
-    best_tot: Optional[Dict[str, Any]] = None
-    best_ml: Optional[Dict[str, Any]] = None
-
+    plays: List[Tuple[float, str]] = []
     for _, r in pool.iterrows():
-        pl_pick = str(r.get("pl_pick") or "PASS")
+        matchup = f"{r['away_team']} @ {r['home_team']}"
+        tip = str(r.get("commence_time_ct") or "TBD CT")
+
+        pl_pick = _clean_opt_str(r.get("pl_pick")) or "PASS"
         if pl_pick != "PASS":
             ev = float(r.get("pl_ev") or 0.0)
-            if best_pl is None or ev > best_pl["ev"]:
-                line_val = float(r.get("pl_line") or 0.0)
-                cov_icon = "🛡️" if line_val > 0 else "⚔️"
-                tier_icon = _ev_tier_icon(ev)
-                best_pl = {
-                    "ev": ev,
-                    "text": f"{cov_icon} **Best Puck Line:** {r['pl_pick']} • {_fmt_ev(ev)} {tier_icon}".strip(),
-                }
+            line_val = float(r.get("pl_line") or 0.0)
+            cov_icon = "🛡️" if line_val > 0 else "⚔️"
+            tier_icon = _ev_tier_icon(ev)
+            plays.append(
+                (
+                    ev,
+                    f"- {cov_icon} **{pl_pick}** · {matchup} ({tip}) — **{_fmt_ev(ev)}** {tier_icon}".strip(),
+                )
+            )
 
-        tot_pick = str(r.get("total_pick") or "PASS")
+        tot_pick = _clean_opt_str(r.get("total_pick")) or "PASS"
         if tot_pick != "PASS":
             ev = float(r.get("total_ev") or 0.0)
-            if best_tot is None or ev > best_tot["ev"]:
-                dir_icon = "🔺" if str(r.get("total_side") or "").upper() == "OVER" else "🔻"
-                tier_icon = _ev_tier_icon(ev)
-                best_tot = {
-                    "ev": ev,
-                    "text": f"{dir_icon} **Best Total:** {r['away_team']}/{r['home_team']} {r['total_pick']} • {_fmt_ev(ev)} {tier_icon}".strip(),
-                }
+            dir_icon = "🔺" if str(r.get("total_side") or "").upper() == "OVER" else "🔻"
+            tier_icon = _ev_tier_icon(ev)
+            plays.append(
+                (
+                    ev,
+                    f"- {dir_icon} **{r['away_team']}/{r['home_team']} {tot_pick}** · ({tip}) — **{_fmt_ev(ev)}** {tier_icon}".strip(),
+                )
+            )
 
-        ml_pick = str(r.get("ml_pick") or "PASS")
+        ml_pick = _clean_opt_str(r.get("ml_pick")) or "PASS"
         if ml_pick != "PASS":
             ev = float(r.get("ml_ev") or 0.0)
-            if best_ml is None or ev > best_ml["ev"]:
-                odds_val = espn_client.parse_american_odds(r.get("ml_odds")) or 0
-                dog_icon = "🐶" if odds_val > 0 else "👑"
-                tier_icon = _ev_tier_icon(ev)
-                best_ml = {
-                    "ev": ev,
-                    "text": f"{dog_icon} **Best Moneyline Value:** {r['ml_pick']} • {_fmt_ev(ev)} {tier_icon}".strip(),
-                }
+            odds_val = espn_client.parse_american_odds(r.get("ml_odds")) or 0
+            dog_icon = "🐶" if odds_val > 0 else "👑"
+            tier_icon = _ev_tier_icon(ev)
+            plays.append(
+                (
+                    ev,
+                    f"- {dog_icon} **{ml_pick}** · {matchup} ({tip}) — **{_fmt_ev(ev)}** {tier_icon}".strip(),
+                )
+            )
 
-    lines = []
-    if best_pl:
-        lines.append(f"- {best_pl['text']}")
-    if best_tot:
-        lines.append(f"- {best_tot['text']}")
-    if best_ml:
-        lines.append(f"- {best_ml['text']}")
-    if not lines:
-        lines.append("- No high-conviction edges cleared strict +EV thresholds — full card PASS.")
-    return lines
+    if not plays:
+        if has_today_pre:
+            return ["- No open pre-game bets cleared our dual +EV gates — remaining slate is **PASS**."]
+        return ["- All scheduled games today have started; no qualifying early plays for tomorrow yet."]
+
+    plays.sort(key=lambda x: x[0], reverse=True)
+    out = [prefix_note] if prefix_note else []
+    out.extend(p[1] for p in plays)
+    return out
 
 
-def _action_board_rows_nba(proj_df: pd.DataFrame) -> List[str]:
+def _format_locked_market_cell(
+    logged_row: Optional[Dict[str, Any]],
+    pick_col: str,
+    res_col: str,
+    ev_col: str,
+    state: str,
+) -> str:
+    if logged_row is None:
+        return "🔒 *Started*"
+
+    pick = _clean_opt_str(logged_row.get(pick_col)) or "PASS"
+    if pick == "PASS":
+        return "—"
+
+    ev = espn_client.safe_float(logged_row.get(ev_col))
+    ev_str = f" · `{_fmt_ev(ev)}`" if ev is not None else ""
+    if state == "post":
+        res = _clean_opt_str(logged_row.get(res_col))
+        res_icon = "✅" if res == "W" else ("❌" if res == "L" else ("➖" if res == "P" else "🔒"))
+        return f"{res_icon} **{pick}**{ev_str}"
+    return f"🔒 **{pick}**{ev_str}"
+
+
+def _action_board_rows_nba(
+    proj_df: pd.DataFrame,
+    log_lookup: Optional[Dict[str, Dict[str, Any]]] = None,
+) -> List[str]:
     if proj_df is None or proj_df.empty:
         return ["| No games scheduled | — | — | — |"]
 
+    log_map = log_lookup or {}
     rows: List[str] = []
+
     for _, r in proj_df.iterrows():
+        gid = _clean_opt_str(r.get("game_id"))
         state = str(r.get("game_state") or "pre").lower()
+        is_locked = state in ("in", "post")
+        logged = log_map.get(gid)
+
         if state == "post":
             a_sc = espn_client.safe_int(r.get("away_score"))
             h_sc = espn_client.safe_int(r.get("home_score"))
@@ -6701,67 +6782,87 @@ def _action_board_rows_nba(proj_df: pd.DataFrame) -> List[str]:
         matchup_cell = f"**{r['away_team']} @ {r['home_team']}** {status_str}{b2b_tag}{goalie_line}"
 
         # 1. Puck Line Cell
-        pl_pick = str(r.get("pl_pick") or "PASS")
-        pl_lean = _clean_opt_str(r.get("pl_lean"))
-        if pl_pick != "PASS":
-            ev = float(r.get("pl_ev") or 0.0)
-            pl_line = float(r.get("pl_line") or 0.0)
-            cover_icon = "🛡️" if pl_line > 0 else "⚔️"
-            tier_icon = _ev_tier_icon(ev)
-            pl_odds_str = project.format_american(espn_client.parse_american_odds(r.get("pl_odds")))
-            pl_sign = f"+{pl_line:g}" if pl_line > 0 else f"{pl_line:g}"
-            pl_cell = f"{cover_icon} **{r['pl_team']} {pl_sign}** ({pl_odds_str}) • `{_fmt_ev(ev)}` {tier_icon}".strip()
-        elif pl_lean:
-            pl_cell = f"👀 *{pl_lean}* • `{_fmt_ev(r.get('pl_lean_ev'))}`"
+        if is_locked:
+            pl_cell = _format_locked_market_cell(logged, "pl_pick", "pl_result", "pl_ev", state)
         else:
-            pl_cell = "—"
+            pl_pick = _clean_opt_str(r.get("pl_pick")) or "PASS"
+            pl_lean = _clean_opt_str(r.get("pl_lean"))
+            if pl_pick != "PASS":
+                ev = float(r.get("pl_ev") or 0.0)
+                pl_line = float(r.get("pl_line") or 0.0)
+                cover_icon = "🛡️" if pl_line > 0 else "⚔️"
+                tier_icon = _ev_tier_icon(ev)
+                pl_odds_str = project.format_american(espn_client.parse_american_odds(r.get("pl_odds")))
+                pl_sign = f"+{pl_line:g}" if pl_line > 0 else f"{pl_line:g}"
+                pl_cell = f"{cover_icon} **{r['pl_team']} {pl_sign}** ({pl_odds_str}) · `{_fmt_ev(ev)}` {tier_icon}".strip()
+            elif pl_lean:
+                pl_cell = f"👀 *{pl_lean}* · `{_fmt_lean_ev(r.get('pl_lean_ev'))}`"
+            else:
+                pl_cell = "—"
 
         # 2. Total Cell
-        tot_pick = str(r.get("total_pick") or "PASS")
-        tot_lean = _clean_opt_str(r.get("total_lean"))
-        if tot_pick != "PASS":
-            ev = float(r.get("total_ev") or 0.0)
-            side_str = str(r.get("total_side") or "").upper()
-            dir_icon = "🔺" if side_str == "OVER" else "🔻"
-            tier_icon = _ev_tier_icon(ev)
-            tot_odds_str = project.format_american(espn_client.parse_american_odds(r.get("total_odds")))
-            tot_line_val = espn_client.safe_float(r.get("total_line")) or 6.0
-            tot_cell = f"{dir_icon} **{side_str} {tot_line_val:g}** ({tot_odds_str}) • `{_fmt_ev(ev)}` {tier_icon}".strip()
-        elif tot_lean:
-            tot_cell = f"👀 *{tot_lean}* • `{_fmt_ev(r.get('total_lean_ev'))}`"
+        if is_locked:
+            tot_cell = _format_locked_market_cell(logged, "total_pick", "total_result", "total_ev", state)
         else:
-            tot_cell = "—"
+            tot_pick = _clean_opt_str(r.get("total_pick")) or "PASS"
+            tot_lean = _clean_opt_str(r.get("total_lean"))
+            if tot_pick != "PASS":
+                ev = float(r.get("total_ev") or 0.0)
+                side_str = str(r.get("total_side") or "").upper()
+                dir_icon = "🔺" if side_str == "OVER" else "🔻"
+                tier_icon = _ev_tier_icon(ev)
+                tot_odds_str = project.format_american(espn_client.parse_american_odds(r.get("total_odds")))
+                tot_line_val = espn_client.safe_float(r.get("total_line")) or 6.0
+                tot_cell = f"{dir_icon} **{side_str} {tot_line_val:g}** ({tot_odds_str}) · `{_fmt_ev(ev)}` {tier_icon}".strip()
+            elif tot_lean:
+                tot_cell = f"👀 *{tot_lean}* · `{_fmt_lean_ev(r.get('total_lean_ev'))}`"
+            else:
+                tot_cell = "—"
 
-        # 3. Winner & Book ML Cell
-        ml_pick = str(r.get("ml_pick") or "PASS")
-        ml_lean = _clean_opt_str(r.get("ml_lean"))
+        # 3. Winner & Book ML Cell (ALWAYS preserves outright projected winner + %)
         home_win_p = float(r.get("home_win_prob") or 0.50)
         away_win_p = float(r.get("away_win_prob") or 0.50)
         h_ml = espn_client.parse_american_odds(r.get("home_ml"))
         a_ml = espn_client.parse_american_odds(r.get("away_ml"))
 
-        if ml_pick != "PASS":
-            ev = float(r.get("ml_ev") or 0.0)
-            odds_val = espn_client.parse_american_odds(r.get("ml_odds")) or 0
-            tier_icon = _ev_tier_icon(ev)
-            ml_icon = "🐶" if odds_val > 0 else "👑"
-            odds_str = project.format_american(odds_val)
-            winner_cell = f"{ml_icon} **{r['ml_team']} ({odds_str})** • `{_fmt_ev(ev)}` {tier_icon}".strip()
-        elif ml_lean:
-            ml_ev_str = _fmt_ev(r.get("ml_lean_ev"))
-            winner_cell = f"👀 *{ml_lean}* • `{ml_ev_str}`"
+        if home_win_p >= 0.50:
+            proj_team = str(r["home_team"])
+            proj_pct = round(home_win_p * 100)
+            proj_odds = h_ml
         else:
-            if home_win_p >= 0.50:
-                winner = str(r["home_team"])
-                win_pct = round(home_win_p * 100)
-                odds_str = project.format_american(h_ml) if h_ml is not None else "N/A"
-                icon = "👑 " if (h_ml is not None and h_ml < 0) else ""
+            proj_team = str(r["away_team"])
+            proj_pct = round(away_win_p * 100)
+            proj_odds = a_ml
+
+        proj_odds_str = project.format_american(proj_odds) if proj_odds is not None else "N/A"
+        proj_icon = "👑 " if (proj_odds is not None and proj_odds < 0) else ""
+        base_winner_line = f"{proj_icon}{proj_team} ({proj_odds_str}) · {proj_pct}%"
+
+        if is_locked:
+            locked_ml = _format_locked_market_cell(logged, "ml_pick", "ml_result", "ml_ev", state)
+            if logged is not None and (_clean_opt_str(logged.get("ml_pick")) or "PASS") != "PASS":
+                winner_cell = f"{base_winner_line}<br>{locked_ml}"
             else:
-                winner = str(r["away_team"])
-                win_pct = round(away_win_p * 100)
-                odds_str = project.format_american(a_ml) if a_ml is not None else "N/A"
-                icon = "👑 " if (a_ml is not None and a_ml < 0) else ""
-            winner_cell = f"{icon}{winner} ({odds_str}) • {win_pct}%"
+                winner_cell = base_winner_line
+        else:
+            ml_pick = _clean_opt_str(r.get("ml_pick")) or "PASS"
+            ml_lean = _clean_opt_str(r.get("ml_lean"))
+            if ml_pick != "PASS":
+                ev = float(r.get("ml_ev") or 0.0)
+                odds_val = espn_client.parse_american_odds(r.get("ml_odds")) or 0
+                tier_icon = _ev_tier_icon(ev)
+                ml_icon = "🐶" if odds_val > 0 else "👑"
+                odds_str = project.format_american(odds_val)
+                bet_team = str(r["ml_team"])
+                if bet_team == proj_team:
+                    winner_cell = f"{ml_icon} **{bet_team} ({odds_str})** · {proj_pct}% · `{_fmt_ev(ev)}` {tier_icon}".strip()
+                else:
+                    winner_cell = f"{base_winner_line}<br>{ml_icon} **PLAY: {bet_team} ({odds_str})** · `{_fmt_ev(ev)}` {tier_icon}".strip()
+            elif ml_lean:
+                ml_ev_str = _fmt_lean_ev(r.get("ml_lean_ev"))
+                winner_cell = f"{base_winner_line}<br>👀 *Lean: {ml_lean}* · `{ml_ev_str}`"
+            else:
+                winner_cell = base_winner_line
 
         rows.append(f"| {matchup_cell} | {pl_cell} | {tot_cell} | {winner_cell} |")
 
@@ -6802,24 +6903,24 @@ def _previous_slate_nba_style(log_df: pd.DataFrame, today_et: str) -> List[str]:
         ot_str = " (OT/SO)" if (espn_client.safe_int(r.get("is_ot_so")) or 0) == 1 else ""
         score_str = f"{r['away_team']} {a_s} – {r['home_team']} {h_s}{ot_str}"
 
-        pl_pick = str(r.get("pl_pick") or "PASS")
-        pl_res = str(r.get("pl_result") or "")
+        pl_pick = _clean_opt_str(r.get("pl_pick")) or "PASS"
+        pl_res = _clean_opt_str(r.get("pl_result"))
         if pl_pick != "PASS" and pl_res:
             icon = "✅" if pl_res == "W" else ("❌" if pl_res == "L" else "➖")
             pl_str = f"{icon} **{pl_pick}**"
         else:
             pl_str = "—"
 
-        tot_pick = str(r.get("total_pick") or "PASS")
-        tot_res = str(r.get("total_result") or "")
+        tot_pick = _clean_opt_str(r.get("total_pick")) or "PASS"
+        tot_res = _clean_opt_str(r.get("total_result"))
         if tot_pick != "PASS" and tot_res:
             icon = "✅" if tot_res == "W" else ("❌" if tot_res == "L" else "➖")
             tot_str = f"{icon} **{tot_pick}**"
         else:
             tot_str = "—"
 
-        ml_pick = str(r.get("ml_pick") or "PASS")
-        ml_res = str(r.get("ml_result") or "")
+        ml_pick = _clean_opt_str(r.get("ml_pick")) or "PASS"
+        ml_res = _clean_opt_str(r.get("ml_result"))
         if ml_pick != "PASS" and ml_res:
             icon = "✅" if ml_res == "W" else ("❌" if ml_res == "L" else "➖")
             ml_str = f"{icon} **{ml_pick}**"
@@ -7040,6 +7141,7 @@ def render_dashboard(
     meta = _load_model_meta()
     perf = forward_log.compute_performance_summary(log_df)
     pulse = _count_slate_signals(proj_df)
+    log_lookup = _build_log_lookup(log_df)
 
     n_train = meta.get("n_games", 0)
     oof_ml_acc = float((meta.get("validation") or {}).get("ml_accuracy_pct", 0.0))
@@ -7062,6 +7164,13 @@ def render_dashboard(
         ]
     )
 
+    state_parts = [f"{pulse['pre']} Open Pre-Game"]
+    if pulse["live"] > 0:
+        state_parts.append(f"{pulse['live']} Live")
+    if pulse["final"] > 0:
+        state_parts.append(f"{pulse['final']} Final")
+    slate_status_str = " · ".join(state_parts)
+
     lines: List[str] = [
         "# 🏒 NHL Quantitative Betting Dashboard",
         "",
@@ -7069,42 +7178,45 @@ def render_dashboard(
         "",
         f"**Last Sync:** {time_str} | **Engine:** Coherent Calibrated 11×11 Poisson Grid · MoneyPuck xG & GSAx/60 · Live Goalies (DFO + ESPN) · Strict `.shift(1)` + Two-Pass SOS",
         "",
-        f"⚡ **Slate Pulse:** {pulse['games']} Games ({pulse['pre']} Pre-Game) · 🎯 **{pulse['plays']} +EV Plays** ({pulse['sweet']} ⭐ Sweet Spot) · 👀 {pulse['leans']} Leans · ⚠️ {pulse['b2b']} B2B",
+        f"⚡ **Slate Pulse:** {pulse['games']} Games ({slate_status_str}) · 🎯 **{pulse['open_plays']} Open +EV Plays** ({pulse['open_sweet']} ⭐ Sweet Spot) · 👀 {pulse['open_leans']} Leans · ⚠️ {pulse['b2b']} B2B",
         "",
         "---",
         "",
-        "### 📈 Live Model Performance & P&L",
-        "",
-        "| Model Segment | Record | Win % | Net Profit | ROI |",
-        "| :--- | :---: | :---: | :---: | :---: |",
-        f"| ⭐ **Sweet Spot Plays (EV ≥ 8%)** | {_fmt_record_nba(perf['sweet'])} | {_fmt_pct(perf['sweet']['win_pct'])} | {_fmt_pnl_nba(perf['sweet']['pnl'])} | {_fmt_roi_nba(perf['sweet']['roi'])} |",
-        f"| 🛡️ **Puck Lines ATS (-1.5 / +1.5)** | {_fmt_record_nba(perf['pl'])} | {_fmt_pct(perf['pl']['win_pct'])} | {_fmt_pnl_nba(perf['pl']['pnl'])} | {_fmt_roi_nba(perf['pl']['roi'])} |",
-        f"| 🔺 **Dedicated Totals (Over/Under)** | {_fmt_record_nba(perf['total'])} | {_fmt_pct(perf['total']['win_pct'])} | {_fmt_pnl_nba(perf['total']['pnl'])} | {_fmt_roi_nba(perf['total']['roi'])} |",
-        f"| 🐶 **+EV Moneylines (Real Odds)** | {_fmt_record_nba(perf['ml'])} | {_fmt_pct(perf['ml']['win_pct'])} | {_fmt_pnl_nba(perf['ml']['pnl'])} | {_fmt_roi_nba(perf['ml']['roi'])} |",
-        f"| 🏆 **All Pre-Tip Plays Combined** | {_fmt_record_nba(perf['combined'])} | {_fmt_pct(perf['combined']['win_pct'])} | {_fmt_pnl_nba(perf['combined']['pnl'])} | {_fmt_roi_nba(perf['combined']['roi'])} |",
-        "",
-        f"*(Audited: {total_completed_games} games • Outright Winners: {ow_w}W – {ow_l}L [{ow_pct:.1f}%] • Goal MAE: Side {side_mae_str} / Total {tot_mae_str})*",
-        "",
-        "---",
-        "",
-        "### ⚡ Today's Top Edges",
+        "### 🎯 Active +EV Action Card (Open Pre-Game)",
     ]
 
-    lines.extend(_top_edges_nba_style(proj_df, tomorrow_df=tomorrow_df))
+    lines.extend(_active_plays_summary(proj_df, tomorrow_df=tomorrow_df))
+
     lines.extend(
         [
             "",
-            "### 🎯 Today's Action Board",
+            "---",
             "",
-            "| Matchup (CT) | Puck Line Play (Juice) | Total Play (Juice) | Winner & Book ML |",
+            "### 📈 Live Model Performance & P&L",
+            "",
+            "| Model Segment | Record | Win % | Net Profit | ROI |",
+            "| :--- | :---: | :---: | :---: | :---: |",
+            f"| ⭐ **Sweet Spot Plays (EV ≥ 8%)** | {_fmt_record_nba(perf['sweet'])} | {_fmt_pct(perf['sweet']['win_pct'])} | {_fmt_pnl_nba(perf['sweet']['pnl'])} | {_fmt_roi_nba(perf['sweet']['roi'])} |",
+            f"| 🛡️ **Puck Lines ATS (-1.5 / +1.5)** | {_fmt_record_nba(perf['pl'])} | {_fmt_pct(perf['pl']['win_pct'])} | {_fmt_pnl_nba(perf['pl']['pnl'])} | {_fmt_roi_nba(perf['pl']['roi'])} |",
+            f"| 🔺 **Dedicated Totals (Over/Under)** | {_fmt_record_nba(perf['total'])} | {_fmt_pct(perf['total']['win_pct'])} | {_fmt_pnl_nba(perf['total']['pnl'])} | {_fmt_roi_nba(perf['total']['roi'])} |",
+            f"| 🐶 **+EV Moneylines (Real Odds)** | {_fmt_record_nba(perf['ml'])} | {_fmt_pct(perf['ml']['win_pct'])} | {_fmt_pnl_nba(perf['ml']['pnl'])} | {_fmt_roi_nba(perf['ml']['roi'])} |",
+            f"| 🏆 **All Pre-Tip Plays Combined** | {_fmt_record_nba(perf['combined'])} | {_fmt_pct(perf['combined']['win_pct'])} | {_fmt_pnl_nba(perf['combined']['pnl'])} | {_fmt_roi_nba(perf['combined']['roi'])} |",
+            "",
+            f"*(Audited: {total_completed_games} games • Outright Winners: {ow_w}W – {ow_l}L [{ow_pct:.1f}%] • Goal MAE: Side {side_mae_str} / Total {tot_mae_str})*",
+            "",
+            "---",
+            "",
+            "### 📋 Today's Full Action Board",
+            "",
+            "| Matchup (CT) | Puck Line (Juice) | Total (Juice) | Projected Winner & ML |",
             "| :--- | :--- | :--- | :---: |",
         ]
     )
-    lines.extend(_action_board_rows_nba(proj_df))
+    lines.extend(_action_board_rows_nba(proj_df, log_lookup=log_lookup))
     lines.extend(
         [
             "",
-            "> **Legend:** 💎 Diamond Edge (EV ≥ 11%) • ⭐ Sweet Spot (EV ≥ 8%) • 🔥 Strong (+EV ≥ 5%) • 🛡️ Dog Cover • ⚔️ Fav Cover • 🔺 Over • 🔻 Under • 👑 Fav Winner • 🐶 Dog Winner • 🥅 Goalies (✅Conf 🟡Prob 🔄Proj) • `—` Pass",
+            "> **Legend:** 💎 Diamond (≥11% EV) • ⭐ Sweet Spot (≥8% EV) • 🔥 Strong (≥5% EV) • 👀 Watchlist Lean *(unbet, near threshold)* • 🔒 Locked/Started • 🛡️ Dog Cover • ⚔️ Fav Cover • 🔺 Over • 🔻 Under • 👑 Fav Winner • 🐶 Dog Winner • 🥅 Goalies (✅Conf 🟡Prob 🔄Proj) • `—` Pass",
             "",
             "---",
             "",
@@ -7124,7 +7236,7 @@ def render_dashboard(
         lines.append("<details>")
         lines.append(f"<summary><b>📅 Tomorrow's Early Look ({t_label} · Preview Only) — {len(tomorrow_df)} Games</b></summary>")
         lines.append("")
-        lines.append("| Matchup (CT) | Puck Line Play (Juice) | Total Play (Juice) | Winner & Book ML |")
+        lines.append("| Matchup (CT) | Puck Line (Juice) | Total (Juice) | Projected Winner & ML |")
         lines.append("| :--- | :--- | :--- | :---: |")
         lines.extend(_action_board_rows_nba(tomorrow_df))
         lines.append("")
