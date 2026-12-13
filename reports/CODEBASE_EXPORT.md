@@ -6478,6 +6478,7 @@ import forward_log
 import project
 
 CT_ZONE = ZoneInfo(config.TZ_CT)
+INJURY_DISPLAY_MIN = 0.04
 
 
 def _load_model_meta() -> Dict[str, Any]:
@@ -6716,7 +6717,7 @@ def _active_plays_summary(
                     ev,
                     risk_u,
                     f"- {dir_icon} **{r['away_team']}/{r['home_team']} {tot_pick}** · **{_fmt_ev(ev)}** {tier_icon}<br>"
-                    f"  *({tip})* · 🥅 {goalie_ctx} · `Risk {risk_u:.2f}u → +{win_u:.2f}u`",
+                    f"  *{matchup} ({tip})* · 🥅 {goalie_ctx} · `Risk {risk_u:.2f}u → +{win_u:.2f}u`",
                 )
             )
 
@@ -6978,6 +6979,37 @@ def _previous_slate_mobile(log_df: pd.DataFrame, today_et: str) -> List[str]:
     return lines
 
 
+def _format_team_injuries(
+    team: str,
+    rep: Dict[str, Any],
+) -> Optional[str]:
+    items = [
+        x
+        for x in (rep or {}).get("display_items", [])
+        if float(x.get("total_impact", 0.0)) >= INJURY_DISPLAY_MIN
+    ]
+    off_l = float((rep or {}).get("off_loss", 0.0))
+    def_l = float((rep or {}).get("def_loss", 0.0))
+    if not items and off_l <= 0.0 and def_l <= 0.0:
+        return None
+
+    parts: List[str] = []
+    for x in items:
+        g_tag = " G" if str(x.get("position") or "").upper() == "G" else ""
+        gp_val = x.get("games_missed")
+        gp_tag = f" ({gp_val}GP)" if isinstance(gp_val, int) and gp_val < 100 else ""
+        parts.append(f"{x['player_name']} (-{x['total_impact']:.2f}{g_tag}){gp_tag}")
+
+    cap_bits: List[str] = []
+    if off_l > 0.0:
+        cap_bits.append(f"-{off_l:.2f} Off")
+    if def_l > 0.0:
+        cap_bits.append(f"-{def_l:.2f} Def")
+    cap_hdr = f" **[{', '.join(cap_bits)}]**" if cap_bits else ""
+
+    return f"**{team}**{cap_hdr}: {', '.join(parts)}" if parts else f"**{team}**{cap_hdr}"
+
+
 def _injury_drawer_nba(
     proj_df: pd.DataFrame,
     inj_report: Dict[str, Dict[str, Any]],
@@ -7001,22 +7033,13 @@ def _injury_drawer_nba(
         h_team = str(r["home_team"])
         matchup_str = f"**{a_team} @ {h_team}**"
 
-        a_items = [
-            f"{x['player_name']} (-{x['total_impact']:.2f})"
-            for x in (inj_report.get(a_team) or {}).get("display_items", [])
-            if float(x.get("total_impact", 0.0)) >= config.MIN_DISPLAY_INJURY_IMPACT
-        ]
-        h_items = [
-            f"{x['player_name']} (-{x['total_impact']:.2f})"
-            for x in (inj_report.get(h_team) or {}).get("display_items", [])
-            if float(x.get("total_impact", 0.0)) >= config.MIN_DISPLAY_INJURY_IMPACT
-        ]
-
-        impact_parts = []
-        if a_items:
-            impact_parts.append(f"{a_team}: {', '.join(a_items)}")
-        if h_items:
-            impact_parts.append(f"{h_team}: {', '.join(h_items)}")
+        impact_parts: List[str] = []
+        a_txt = _format_team_injuries(a_team, inj_report.get(a_team) or {})
+        h_txt = _format_team_injuries(h_team, inj_report.get(h_team) or {})
+        if a_txt:
+            impact_parts.append(a_txt)
+        if h_txt:
+            impact_parts.append(h_txt)
 
         impact_str = "<br>".join(impact_parts) if impact_parts else "No Fresh Lineup Impacts"
         lines.append(f"| {matchup_str} | {impact_str} |")
@@ -7189,7 +7212,6 @@ def _system_audit_drawer(
     )
     lines.append("")
 
-    # Forward Log Integrity Summary
     if log_df is not None and not log_df.empty:
         total_rows = int(len(log_df))
         open_pre = int((log_df["final_state"].astype(str).str.lower() == "pre").sum())
@@ -7210,11 +7232,10 @@ def _system_audit_drawer(
     )
     lines.append("")
 
-    # Per-Game Goalie / xG / Injury / Odds Provider Telemetry
     if proj_df is not None and not proj_df.empty:
         lines.append("### 2. Per-Game Feature, Goalie & Injury Attribution")
         lines.append("")
-        lines.append("| Matchup | Book | 5v5 xG% (A/H) | Goalie SV% / GSAx / Adj (A vs H) | Inj Off (A/H) | Raw λ → Final λ |")
+        lines.append("| Matchup | Book | 5v5 xG% (A/H) | Goalie SV% / GSAx / Adj (A vs H) | Inj Off/Def (A vs H) | Raw λ → Final λ |")
         lines.append("| :--- | :---: | :---: | :--- | :---: | :---: |")
         for _, r in proj_df.iterrows():
             prov = _clean_opt_str(r.get("odds_provider")) or "N/A"
@@ -7226,8 +7247,10 @@ def _system_audit_drawer(
             hgs = float(r.get("home_goalie_gsax", 0.0))
             aadj = float(r.get("away_goalie_adj", 0.0))
             hadj = float(r.get("home_goalie_adj", 0.0))
-            ainj = float(r.get("away_inj_off", 0.0))
-            hinj = float(r.get("home_inj_off", 0.0))
+            ainj_o = float(r.get("away_inj_off", 0.0))
+            ainj_d = float(r.get("away_inj_def", 0.0))
+            hinj_o = float(r.get("home_inj_off", 0.0))
+            hinj_d = float(r.get("home_inj_def", 0.0))
             rl_a = float(r.get("raw_lambda_away", r["lambda_away"]))
             rl_h = float(r.get("raw_lambda_home", r["lambda_home"]))
             rl_t = float(r.get("raw_lambda_total", r["lambda_total"]))
@@ -7239,9 +7262,10 @@ def _system_audit_drawer(
                 f"{_goalie_last(r.get('away_goalie'))} ({asv:.3f}, {ags:+.2f}, {aadj:+.2f}) vs "
                 f"{_goalie_last(r.get('home_goalie'))} ({hsv:.3f}, {hgs:+.2f}, {hadj:+.2f})"
             )
+            inj_cell = f"`-{ainj_o:.2f}/-{ainj_d:.2f}` vs `-{hinj_o:.2f}/-{hinj_d:.2f}`"
             lam_cell = f"`{rl_a:.1f}-{rl_h:.1f}` ({rl_t:.1f}) → `{fl_a:.1f}-{fl_h:.1f}` ({fl_t:.1f})"
             lines.append(
-                f"| **{r['away_team']} @ {r['home_team']}** | {prov} | {axg:.1f}% / {hxg:.1f}% | {g_cell} | -{ainj:.2f} / -{hinj:.2f} | {lam_cell} |"
+                f"| **{r['away_team']} @ {r['home_team']}** | {prov} | {axg:.1f}% / {hxg:.1f}% | {g_cell} | {inj_cell} | {lam_cell} |"
             )
         lines.append("")
 
