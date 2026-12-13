@@ -19,6 +19,7 @@ from sklearn.preprocessing import StandardScaler
 import config
 import features
 
+CAL_VERSION = 12
 ALPHA_GRID = np.logspace(1.8, 4.5, 25)
 C_GRID = np.logspace(-3.0, -0.3, 15)
 MODEL_ML_PKL = config.MODELS_DIR / "model_ml.pkl"
@@ -63,14 +64,19 @@ def _fit_weighted_ridge_ts(
     best_loss = float("inf")
 
     y_arr = y.to_numpy(dtype=float)
+    n_full = max(float(sample_weight.sum()), 1.0)
+
     for alpha in ALPHA_GRID:
         fold_errs = []
         fold_ws = []
         for tr, va in tscv.split(X):
+            w_tr_sum = max(float(sample_weight[tr].sum()), 1.0)
+            alpha_fold = float(alpha) * (w_tr_sum / n_full)
+
             scaler = StandardScaler()
             X_tr = scaler.fit_transform(X.iloc[tr])
             X_va = scaler.transform(X.iloc[va])
-            reg = Ridge(alpha=float(alpha))
+            reg = Ridge(alpha=alpha_fold)
             reg.fit(X_tr, y_arr[tr], sample_weight=sample_weight[tr])
             pred = reg.predict(X_va)
             mse_w = np.average((y_arr[va] - pred) ** 2, weights=sample_weight[va])
@@ -94,14 +100,19 @@ def _fit_weighted_logit_ts(
     best_ll = float("inf")
 
     y_arr = y.to_numpy(dtype=int)
+    n_full = max(float(sample_weight.sum()), 1.0)
+
     for c_val in C_GRID:
         fold_lls = []
         fold_ws = []
         for tr, va in tscv.split(X):
+            w_tr_sum = max(float(sample_weight[tr].sum()), 1.0)
+            c_fold = float(c_val) * (n_full / w_tr_sum)
+
             scaler = StandardScaler()
             X_tr = scaler.fit_transform(X.iloc[tr])
             X_va = scaler.transform(X.iloc[va])
-            clf = LogisticRegression(C=float(c_val), max_iter=500)
+            clf = LogisticRegression(C=c_fold, max_iter=500)
             clf.fit(X_tr, y_arr[tr], sample_weight=sample_weight[tr])
             prob = np.clip(clf.predict_proba(X_va)[:, 1], 0.005, 0.995)
             ll_w = log_loss(y_arr[va], prob, sample_weight=sample_weight[va])
@@ -241,12 +252,16 @@ def _fit_calibration_params(
     raw_diff = raw_h - raw_a
     k = np.arange(0, config.POISSON_MAX_GOALS + 1)
     margin = k[:, None] - k[None, :]
-    m_gt = margin > 0
-    m_lt = margin < 0
+    m_h2p = margin >= 2
+    m_a2p = margin <= -2
+    m_h1 = margin == 1
+    m_a1 = margin == -1
     m_eq = margin == 0
 
-    def ml_obj(params: np.ndarray) -> float:
-        b0, b1 = float(params[0]), float(params[1])
+    obs_tie = float(np.average(y_is_ot, weights=rec_w))
+    obs_2plus = float(np.average((np.abs(h_sc - a_sc) >= 2.0).astype(float), weights=rec_w))
+
+    def _grid_components(b0: float, b1: float):
         cal_diff = b0 + b1 * raw_diff
         lh = np.clip(0.5 * (lam_sum + cal_diff), config.MIN_EXPECTED_GOALS, config.MAX_EXPECTED_GOALS)
         la = np.clip(0.5 * (lam_sum - cal_diff), config.MIN_EXPECTED_GOALS, config.MAX_EXPECTED_GOALS)
@@ -257,51 +272,58 @@ def _fit_calibration_params(
         pa /= pa.sum(axis=1, keepdims=True)
         grids = ph[:, :, None] * pa[:, None, :]
 
-        p_reg_h = grids[:, m_gt].sum(axis=1)
-        p_reg_a = grids[:, m_lt].sum(axis=1)
-        p_tie = grids[:, m_eq].sum(axis=1)
-        ot_share = np.clip(0.50 + config.OT_SKILL_TILT * (p_reg_h - p_reg_a), 0.38, 0.62)
-        p_ml = np.clip(p_reg_h + ot_share * p_tie, 0.01, 0.99)
-        return float(log_loss(y_home_win, p_ml, sample_weight=rec_w))
+        return (
+            grids[:, m_h2p].sum(axis=1),
+            grids[:, m_a2p].sum(axis=1),
+            grids[:, m_h1].sum(axis=1),
+            grids[:, m_a1].sum(axis=1),
+            grids[:, m_eq].sum(axis=1),
+        )
 
-    opt = minimize(
-        ml_obj,
-        x0=np.array([0.0, 1.15]),
-        bounds=[(-0.08, 0.08), (0.95, 1.45)],
-        method="L-BFGS-B",
-    )
-    intercept = float(opt.x[0]) if opt.success else 0.0
-    slope = float(opt.x[1]) if opt.success else 1.15
+    def _compute_tau_eps(rh2p: np.ndarray, ra2p: np.ndarray, rh1: np.ndarray, ra1: np.ndarray, rtie: np.ndarray) -> Tuple[float, float]:
+        mean_1goal = float(np.average(rh1 + ra1, weights=rec_w))
+        raw_tie_mean = float(np.average(rtie, weights=rec_w))
+        raw_2plus_mean = float(np.average(rh2p + ra2p, weights=rec_w))
 
-    cal_diff = intercept + slope * raw_diff
-    lam_h = np.clip(0.5 * (lam_sum + cal_diff), config.MIN_EXPECTED_GOALS, config.MAX_EXPECTED_GOALS)
-    lam_a = np.clip(0.5 * (lam_sum - cal_diff), config.MIN_EXPECTED_GOALS, config.MAX_EXPECTED_GOALS)
+        tau_v = float(np.clip((obs_tie - raw_tie_mean) / max(mean_1goal, 0.05), 0.0, 0.28))
+        eps_v = float(np.clip((obs_2plus - raw_2plus_mean) / max(mean_1goal, 0.05), 0.0, 0.34))
+        if tau_v + eps_v > 0.58:
+            sc = 0.58 / (tau_v + eps_v)
+            tau_v *= sc
+            eps_v *= sc
+        return tau_v, eps_v
 
-    ph = poisson.pmf(k[None, :], lam_h[:, None])
-    pa = poisson.pmf(k[None, :], lam_a[:, None])
-    ph /= ph.sum(axis=1, keepdims=True)
-    pa /= pa.sum(axis=1, keepdims=True)
-    grids = ph[:, :, None] * pa[:, None, :]
+    # Two-pass coupled optimization so (b0, b1) is optimized WITH active (tau, eps)
+    tau, eps = 0.0, 0.0
+    intercept, slope = 0.0, 1.15
+    for _ in range(2):
+        def ml_obj(params: np.ndarray, cur_tau: float = tau, cur_eps: float = eps) -> float:
+            b0, b1 = float(params[0]), float(params[1])
+            rh2p, ra2p, rh1, ra1, rtie = _grid_components(b0, b1)
+            ch2p = rh2p + cur_eps * rh1
+            ca2p = ra2p + cur_eps * ra1
+            ch1 = (1.0 - cur_eps - cur_tau) * rh1
+            ca1 = (1.0 - cur_eps - cur_tau) * ra1
+            ctie = rtie + cur_tau * (rh1 + ra1)
+            h_reg = ch2p + ch1
+            a_reg = ca2p + ca1
+            ot_share = np.clip(0.50 + config.OT_SKILL_TILT * (h_reg - a_reg), 0.38, 0.62)
+            p_ml = np.clip(h_reg + ot_share * ctie, 0.01, 0.99)
+            return float(log_loss(y_home_win, p_ml, sample_weight=rec_w))
 
-    raw_h2p = grids[:, margin >= 2].sum(axis=1)
-    raw_a2p = grids[:, margin <= -2].sum(axis=1)
-    raw_h1 = grids[:, margin == 1].sum(axis=1)
-    raw_a1 = grids[:, margin == -1].sum(axis=1)
-    raw_tie = grids[:, margin == 0].sum(axis=1)
+        opt = minimize(
+            ml_obj,
+            x0=np.array([intercept, slope]),
+            bounds=[(-0.08, 0.08), (0.95, 1.45)],
+            method="L-BFGS-B",
+        )
+        if opt.success:
+            intercept = float(opt.x[0])
+            slope = float(opt.x[1])
+        rh2p, ra2p, rh1, ra1, rtie = _grid_components(intercept, slope)
+        tau, eps = _compute_tau_eps(rh2p, ra2p, rh1, ra1, rtie)
 
-    mean_1goal = float(np.average(raw_h1 + raw_a1, weights=rec_w))
-    obs_tie = float(np.average(y_is_ot, weights=rec_w))
-    raw_tie_mean = float(np.average(raw_tie, weights=rec_w))
-    obs_2plus = float(np.average((np.abs(h_sc - a_sc) >= 2.0).astype(float), weights=rec_w))
-    raw_2plus_mean = float(np.average(raw_h2p + raw_a2p, weights=rec_w))
-
-    tau = float(np.clip((obs_tie - raw_tie_mean) / max(mean_1goal, 0.05), 0.0, 0.28))
-    eps = float(np.clip((obs_2plus - raw_2plus_mean) / max(mean_1goal, 0.05), 0.0, 0.34))
-    if tau + eps > 0.58:
-        sc = 0.58 / (tau + eps)
-        tau *= sc
-        eps *= sc
-
+    raw_h2p, raw_a2p, raw_h1, raw_a1, raw_tie = _grid_components(intercept, slope)
     ch2p = raw_h2p + eps * raw_h1
     ca2p = raw_a2p + eps * raw_a1
     ch1 = (1.0 - eps - tau) * raw_h1
@@ -543,7 +565,7 @@ def _fit_poisson_grid_calibration_and_audit(
 
     prod_cal = _fit_calibration_params(rh, ra, rt, pl, y_win, y_ot, h_sc, a_sc)
     prod_cal.update(audit["calibration_check"])
-    prod_cal["cal_version"] = 11
+    prod_cal["cal_version"] = CAL_VERSION
     return {
         "calibration": prod_cal,
         "validation": audit["validation"],
@@ -552,8 +574,8 @@ def _fit_poisson_grid_calibration_and_audit(
 
 def train_models(feat_df: pd.DataFrame) -> Dict[str, Any]:
     """
-    Train modern (2024-2026, season >= 2025) time-decayed Unified RidgeCV + Logistic ML
-    + Dedicated Totals RidgeCV on 18 orthogonal MoneyPuck xG & ESPN features.
+    Train modern (season >= 2025) time-decayed Unified Ridge + Logistic ML
+    + Dedicated Totals Ridge on 18 orthogonal MoneyPuck xG & ESPN features.
     (2023-24 remains cached in features.py purely for warm 2024-25 season priors.)
     """
     config.ensure_directories()
@@ -590,8 +612,8 @@ def train_models(feat_df: pd.DataFrame) -> Dict[str, Any]:
     w_games = w_games / np.mean(w_games)
 
     print(
-        f"[model] Training Time-Decayed Unified RidgeCV ({2 * n} team-games) "
-        f"+ Weighted ML Logistic on {n} modern NHL games (2024-2026)..."
+        f"[model] Training Time-Decayed Unified Ridge ({2 * n} team-games) "
+        f"+ Weighted ML Logistic on {n} modern NHL games (season >= 2025)..."
     )
 
     oof_home, oof_away, oof_tot, oof_logit, cv_metrics = _walk_forward_unified_and_tot(
@@ -648,12 +670,19 @@ def train_models(feat_df: pd.DataFrame) -> Dict[str, Any]:
             "weights": goal_weights,
         },
         "away_model": {
-            "alpha": round(best_c, 5),
-            "target": "direct_ml_logit",
-            "train_mean_target": round(float(y_home.mean()), 4),
+            "alpha": round(alpha_goal, 4),
+            "target": "unified_team_reg_goals",
+            "train_mean_target": round(float(y_away.mean()), 4),
             "train_mean_pred": round(float(pred_a_in.mean()), 4),
             **cv_metrics["away_cv"],
             "features": list(X_away.columns),
+            "weights": goal_weights,
+        },
+        "ml_model": {
+            "c": round(best_c, 5),
+            "target": "home_winner_logit",
+            "train_win_rate": round(float(y_win.mean()), 4),
+            "features": list(X_diff_all.columns),
             "weights": ml_weights,
         },
         "total_model": {
