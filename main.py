@@ -29,7 +29,7 @@ def _needs_training(games_df, force_retrain: bool = False) -> bool:
         with open(config.MODEL_META_JSON, "r", encoding="utf-8") as f:
             meta = json.load(f)
         cal = meta.get("calibration") or {}
-        if cal.get("cal_version") != 12 or "temp_b" not in cal:
+        if cal.get("cal_version") != model.CAL_VERSION or "temp_b" not in cal:
             return True
         prev_max_date = str(meta.get("date_max") or "")
         post_df = games_df[games_df["game_state"] == "post"]
@@ -45,14 +45,16 @@ def run_pipeline(
     target_date_et: str | None = None,
 ) -> None:
     config.ensure_directories()
-    slate_date_et = target_date_et or ingest.today_et_str()
+    today_et = ingest.today_et_str()
+    slate_date_et = target_date_et or today_et
     tomorrow_et = ingest.tomorrow_et_str(slate_date_et)
+    is_historical_override = bool(target_date_et and target_date_et < today_et)
     print(f"[main] Starting NHL Quant Pipeline for ET slate date: {slate_date_et}")
 
-    # 1. Ingest real ESPN historical (2023-2026) + live games, boxscores, player/goalie logs, & odds
+    # 1. Ingest real ESPN historical (2023-present) + live games, boxscores, player/goalie logs, & odds
     games_df, _ = ingest.run_ingest(force_full=force_full_ingest)
 
-    # 2. Sync MoneyPuck game-by-game xG/Corsi (2023-2026) + multi-season goalie GSAx/60
+    # 2. Sync MoneyPuck game-by-game xG/Corsi + multi-season goalie GSAx/60
     post_df = games_df[games_df["game_state"] == "post"]
     latest_post_date = str(post_df["game_date_et"].max() or "") if not post_df.empty else ""
     mp_df = moneypuck_client.sync_moneypuck_games(latest_post_date)
@@ -63,19 +65,23 @@ def run_pipeline(
     if feat_df.empty:
         raise RuntimeError("Feature table is empty — check ESPN ingestion data.")
 
-    # 4. Train or refresh Time-Decayed Unified RidgeCV + Logistic ML models
+    # 4. Train or refresh Time-Decayed Unified Ridge + Logistic ML models
     if _needs_training(games_df, force_retrain=force_retrain):
         model.train_models(feat_df)
     else:
         print("[main] Models up-to-date; loading persisted artifacts.")
 
     # 5. Run live Poisson Score Grid + Logistic ML projections with live starting goalies & injuries
-    proj_df, inj_report = project.project_slate(feat_df, slate_date_et, use_dailyfaceoff=True)
+    proj_df, inj_report = project.project_slate(feat_df, slate_date_et, use_dailyfaceoff=(not is_historical_override))
     tomorrow_df, tomorrow_inj = project.project_slate(feat_df, tomorrow_et, use_dailyfaceoff=False)
     print(
         f"[main] Projected {len(proj_df)} game(s) for {slate_date_et} "
         f"(+{len(tomorrow_df)} early-look games for {tomorrow_et})."
     )
+
+    if is_historical_override:
+        print(f"[main] Historical --date ({slate_date_et}) run complete; skipping live forward_log & README overwrite.")
+        return
 
     # 6. Update forward_log.csv (strict pre-tip logging & overwrite) + grade finished games
     log_df = forward_log.update_forward_log(proj_df, games_df)
