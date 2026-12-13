@@ -19,12 +19,11 @@ from sklearn.preprocessing import StandardScaler
 import config
 import features
 
-CAL_VERSION = 13
+CAL_VERSION = 14
 ALPHA_GRID = np.logspace(1.8, 4.5, 25)
 C_GRID = np.logspace(-3.0, -0.3, 15)
 MODEL_ML_PKL = config.MODELS_DIR / "model_ml.pkl"
 TRAIN_DECAY_SCALE_GAMES = 1600.0
-TOTAL_DECAY_SCALE_GAMES = 900.0
 
 SIDE_TRAIN_COLS = [c for c in features.SIDE_FEATURE_COLS if c != "def_goalie_sv_pct"]
 TOTAL_TRAIN_COLS = [c for c in features.TOTAL_FEATURE_COLS if c != "tot_goalie_sv_combined"]
@@ -138,7 +137,6 @@ def _walk_forward_unified_and_tot(
     y_tot: pd.Series,
     y_win: pd.Series,
     w_games: np.ndarray,
-    w_tot_games: np.ndarray,
     n_splits: int = 5,
 ) -> Tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray, Dict[str, Any]]:
     n_games = len(X_home)
@@ -153,9 +151,6 @@ def _walk_forward_unified_and_tot(
     for tr_idx, te_idx in tscv.split(X_home):
         w_tr = w_games[tr_idx]
         w_tr = w_tr / np.mean(w_tr)
-
-        w_tot_tr = w_tot_games[tr_idx]
-        w_tot_tr = w_tot_tr / np.mean(w_tot_tr)
 
         X_u_tr, y_u_tr, w_u_tr = _interleave_home_away(
             X_home.iloc[tr_idx], y_home.iloc[tr_idx], X_away.iloc[tr_idx], y_away.iloc[tr_idx], w_tr
@@ -172,7 +167,7 @@ def _walk_forward_unified_and_tot(
         ml_pipe, _ = _fit_weighted_logit_ts(X_diff.iloc[tr_idx], y_win.iloc[tr_idx], w_tr)
         oof_logit[te_idx] = ml_pipe.predict_proba(X_diff.iloc[te_idx])[:, 1]
 
-        tot_pipe, _ = _fit_weighted_ridge_ts(X_tot.iloc[tr_idx], y_tot.iloc[tr_idx], w_tot_tr)
+        tot_pipe, _ = _fit_weighted_ridge_ts(X_tot.iloc[tr_idx], y_tot.iloc[tr_idx], w_tr)
         oof_tot[te_idx] = tot_pipe.predict(X_tot.iloc[te_idx])
 
     valid = ~np.isnan(oof_home)
@@ -252,10 +247,6 @@ def _fit_calibration_params(
     age = np.arange(n - 1, -1, -1, dtype=float)
     rec_w = np.exp(-age / 750.0)
     rec_w = rec_w / np.mean(rec_w)
-
-    # Faster regime adaptation for NHL scoring environment totals calibration
-    tot_w = np.exp(-age / 300.0)
-    tot_w = tot_w / np.mean(tot_w)
 
     lam_sum = raw_h + raw_a
     raw_diff = raw_h - raw_a
@@ -354,16 +345,16 @@ def _fit_calibration_params(
 
     b_opt = minimize(
         blend_obj,
-        x0=np.array([0.50, 0.0, 1.05]),
-        bounds=[(0.0, 1.0), (-0.25, 0.25), (0.75, 1.45)],
+        x0=np.array([0.50, 0.0, 0.95]),
+        bounds=[(0.0, 1.0), (-0.20, 0.15), (0.80, 1.05)],
         method="L-BFGS-B",
     )
     w_logit = float(b_opt.x[0]) if b_opt.success else 0.50
     temp_a = float(b_opt.x[1]) if b_opt.success else 0.0
-    temp_b = float(b_opt.x[2]) if b_opt.success else 1.05
+    temp_b = float(b_opt.x[2]) if b_opt.success else 0.95
 
     obs_tot = h_sc + a_sc
-    tot_shift = float(np.clip(np.average(obs_tot - raw_t, weights=tot_w), -0.50, 0.50))
+    tot_shift = float(np.clip(np.average(obs_tot - raw_t, weights=rec_w), -0.35, 0.35))
     lam_t_cal = np.clip(raw_t + tot_shift, 3.5, 9.5)
 
     p55_raw = logit(_raw_poisson_over_probs(lam_t_cal, 5.5))
@@ -374,7 +365,7 @@ def _fit_calibration_params(
     y65 = (obs_tot > 6.5).astype(int)
     mask60 = obs_tot != 6.0
     y60 = (obs_tot[mask60] > 6.0).astype(int)
-    tot_w60 = tot_w[mask60]
+    rec_w60 = rec_w[mask60]
 
     def tot_obj(params: np.ndarray) -> float:
         a_p, b_p = float(params[0]), float(params[1])
@@ -382,19 +373,19 @@ def _fit_calibration_params(
         q60 = np.clip(expit(a_p + b_p * p60_raw[mask60]), 0.01, 0.99)
         q65 = np.clip(expit(a_p + b_p * p65_raw), 0.01, 0.99)
         return float(
-            log_loss(y55, q55, sample_weight=tot_w)
-            + log_loss(y60, q60, sample_weight=tot_w60)
-            + log_loss(y65, q65, sample_weight=tot_w)
+            log_loss(y55, q55, sample_weight=rec_w)
+            + log_loss(y60, q60, sample_weight=rec_w60)
+            + log_loss(y65, q65, sample_weight=rec_w)
         )
 
     t_opt = minimize(
         tot_obj,
-        x0=np.array([0.0, 1.05]),
-        bounds=[(-0.65, 0.65), (0.60, 1.90)],
+        x0=np.array([0.0, 1.0]),
+        bounds=[(-0.55, 0.55), (0.60, 1.80)],
         method="L-BFGS-B",
     )
     platt_a = float(t_opt.x[0]) if t_opt.success else 0.0
-    platt_b = float(t_opt.x[1]) if t_opt.success else 1.05
+    platt_b = float(t_opt.x[1]) if t_opt.success else 1.0
 
     return {
         "margin_slope": round(slope, 4),
@@ -622,16 +613,13 @@ def train_models(feat_df: pd.DataFrame) -> Dict[str, Any]:
     w_games = np.exp(-age / TRAIN_DECAY_SCALE_GAMES)
     w_games = w_games / np.mean(w_games)
 
-    w_tot_games = np.exp(-age / TOTAL_DECAY_SCALE_GAMES)
-    w_tot_games = w_tot_games / np.mean(w_tot_games)
-
     print(
         f"[model] Training Time-Decayed Unified Ridge ({2 * n} team-games) "
         f"+ Weighted ML Logistic on {n} modern NHL games (season >= 2025)..."
     )
 
     oof_home, oof_away, oof_tot, oof_logit, cv_metrics = _walk_forward_unified_and_tot(
-        X_home, y_home, X_away, y_away, X_tot, y_tot, y_win, w_games, w_tot_games
+        X_home, y_home, X_away, y_away, X_tot, y_tot, y_win, w_games
     )
 
     audit = _fit_poisson_grid_calibration_and_audit(
@@ -644,7 +632,7 @@ def train_models(feat_df: pd.DataFrame) -> Dict[str, Any]:
     X_diff_all = (X_home - X_away).astype(float)
     ml_pipe, best_c = _fit_weighted_logit_ts(X_diff_all, y_win, w_games)
 
-    model_total, alpha_total = _fit_weighted_ridge_ts(X_tot, y_tot, w_tot_games)
+    model_total, alpha_total = _fit_weighted_ridge_ts(X_tot, y_tot, w_games)
 
     Xh_in = X_home.copy()
     Xh_in["is_home"] = 1.0
