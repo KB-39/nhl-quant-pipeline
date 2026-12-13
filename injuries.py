@@ -41,7 +41,8 @@ LEAGUE_REPLACEMENT_OFF_PER_MIN = 0.014
 LEAGUE_GOALIE_SV_PCT = 0.902
 DEFAULT_BACKUP_SV_PCT = 0.892
 AVG_SHOTS_PER_GAME = 29.5
-GHOST_TEAM_GAMES_MISSED = 8
+GHOST_TEAM_GAMES_MISSED = 13
+DISPLAY_MIN_IMPACT = 0.04
 
 
 def _extract_athlete_id(athlete_obj: Dict[str, Any]) -> str:
@@ -280,12 +281,23 @@ def _team_goalie_profiles(
 
 
 def _games_missed_decay(games_missed: int) -> float:
+    """
+    Decay proportional to residual healthy production still in features.py
+    (60% Season Baseline + 40% Trailing 10G):
+      - 0-3 GP missed: ~85-100% still baked in -> 1.00
+      - 4-6 GP missed: ~64-75% still baked in -> 0.80
+      - 7-9 GP missed: ~45-55% still baked in -> 0.50
+      - 10-12 GP missed: residual Season only  -> 0.25
+      - 13+ GP missed: baked into team stats   -> 0.00
+    """
     if games_missed <= 3:
         return 1.00
-    if games_missed <= 5:
-        return 0.70
-    if games_missed <= 7:
-        return 0.40
+    if games_missed <= 6:
+        return 0.80
+    if games_missed <= 9:
+        return 0.50
+    if games_missed <= 12:
+        return 0.25
     return 0.00
 
 
@@ -296,7 +308,7 @@ def compute_team_injury_report(
     """
     Compute strictly causal empirical skater & defenseman replacement adjustments
     from ESPN /injuries and trailing 15-game boxscores strictly prior to slate_date_et.
-    Uses team games missed (immune to Olympic/All-Star breaks) with smooth decay.
+    Uses team games missed (immune to Olympic/All-Star breaks) matched to 60/40 decay.
     Note: Goalie numerical adjustments are delegated strictly to goalies.py to avoid
     double-counting; injured goalies are still flagged in items & display_items.
     """
@@ -401,7 +413,6 @@ def compute_team_injury_report(
                 )
                 if is_starter:
                     team_report[team]["starter_out"] = True
-                    # Display informational dropoff; actual numerical penalty comes from goalies.py
                     display_imp = float(g_prof.get("dropoff_goals", 0.15))
                     note = f"Starter G out ({games_missed} GP ago)"
                 else:
@@ -424,7 +435,7 @@ def compute_team_injury_report(
                         def_imp = float(np.clip(decay_w * 0.012 * (avg_toi - 17.5), 0.0, 0.12))
 
                 display_imp = off_imp + def_imp
-                note = f"{avg_toi:.1f}m TOI | {avg_g + avg_a:.2f} P/G"
+                note = f"{avg_toi:.1f}m TOI | {avg_g + avg_a:.2f} P/G ({games_missed} GP)"
         elif is_out and is_ghost:
             note = f"Baked In ({games_missed} GP out)"
         elif not is_out:
@@ -447,7 +458,7 @@ def compute_team_injury_report(
         }
         team_report[team]["items"].append(entry)
 
-        if is_out and not is_ghost and total_imp >= config.MIN_DISPLAY_INJURY_IMPACT:
+        if is_out and not is_ghost and total_imp >= DISPLAY_MIN_IMPACT:
             team_report[team]["display_items"].append(entry)
 
     for team, rep in team_report.items():
