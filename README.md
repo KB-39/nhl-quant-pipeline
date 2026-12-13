@@ -2,9 +2,9 @@
 
 ![Status](https://img.shields.io/badge/Status-LIVE-16a34a?style=flat-square) ![Slate ET](https://img.shields.io/badge/Slate%20ET-2026--12--13-0284c7?style=flat-square) ![Live P&L](https://img.shields.io/badge/Live%20P%26L-%2B7.08u-brightgreen?style=flat-square) ![OOF ML Acc](https://img.shields.io/badge/OOF%20ML%20Acc-57.0%25-7c3aed?style=flat-square) ![Sample](https://img.shields.io/badge/Sample-3%2C321%20Games-334155?style=flat-square)
 
-**Last Sync:** Dec 13, 2026 · 12:05 PM CT | **Engine:** Coherent Calibrated 11×11 Poisson Grid · MoneyPuck xG & GSAx/60 · Live Goalies (DFO + ESPN) · Strict `.shift(1)` + Two-Pass SOS
+**Last Sync:** Dec 13, 2026 · 12:06 PM CT | **Engine:** Coherent Calibrated 11×11 Poisson Grid · MoneyPuck xG & GSAx/60 · Live Goalies (DFO + ESPN) · Strict `.shift(1)` + Two-Pass SOS
 
-⚡ **Slate Pulse:** 4 Games (4 Pre-Game) · 🎯 **4 +EV Plays** (3 ⭐ Sweet Spot) · 👀 4 Leans · ⚠️ 6 B2B
+⚡ **Slate Pulse:** 4 Games (3 Pre-Game) · 🎯 **4 +EV Plays** (3 ⭐ Sweet Spot) · 👀 4 Leans · ⚠️ 6 B2B
 
 ---
 
@@ -31,7 +31,7 @@
 
 | Matchup (CT) | Puck Line Play (Juice) | Total Play (Juice) | Winner & Book ML |
 | :--- | :--- | :--- | :---: |
-| **BOS @ CAR** *(12:00 PM CT)* · ⚠️BOS B2B<br>🥅 ✅DiPietro / ✅Kochetkov | ⚔️ **CAR -1.5** (-166) • `+6.1% EV` 🔥 | 👀 *UNDER 6.5 (-112)* • `+2.5% EV` | 👀 *CAR ML (-440)* • `+4.2% EV` |
+| **BOS @ CAR** 🔴 *LIVE (20:00 - 1st)* · ⚠️BOS B2B<br>🥅 ✅DiPietro / ✅Kochetkov | ⚔️ **CAR -1.5** (-166) • `+6.1% EV` 🔥 | 👀 *UNDER 6.5 (-112)* • `+2.5% EV` | 👀 *CAR ML (-440)* • `+4.2% EV` |
 | **CBJ @ NYR** *(5:00 PM CT)* · ⚠️CBJ B2B<br>🥅 🟡Greaves / ✅Garand | — | — | 👑 NYR (-135) • 58% |
 | **ANA @ TOR** *(6:00 PM CT)* · ⚠️ANA ⚠️TOR B2B<br>🥅 🟡Dostal / 🟡Bobrovsky | 👀 *ANA +1.5 (-225)* • `+2.5% EV` | 🔻 **UNDER 6.5** (+120) • `+19.3% EV` 💎 | 👀 *ANA ML (+110)* • `+2.9% EV` |
 | **TBL @ STL** *(7:00 PM CT)* · ⚠️TBL ⚠️STL B2B<br>🥅 🟡Hildeby / 🟡Binnington | ⚔️ **TBL -1.5** (+195) • `+20.2% EV` 💎 | — | 👑 **TBL (-125)** • `+16.9% EV` 💎 |
