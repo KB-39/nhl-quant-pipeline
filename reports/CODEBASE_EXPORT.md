@@ -2291,7 +2291,7 @@ FILE: moneypuck_client.py
 from __future__ import annotations
 
 import io
-from datetime import datetime
+from datetime import datetime, timezone
 from typing import List
 from zoneinfo import ZoneInfo
 
@@ -2301,6 +2301,7 @@ import requests
 import config
 
 ET_ZONE = ZoneInfo(config.TZ_ET)
+MP_CURRENT_SEASON = config.CURRENT_SEASON - 1
 
 MP_TEAM_USECOLS = [
     "team",
@@ -2354,10 +2355,32 @@ def _should_refresh_games_cache(latest_espn_post_date: str) -> bool:
         return True
 
 
+def _should_refresh_goalies_cache() -> bool:
+    if not config.MONEYPUCK_GOALIES_CSV.exists():
+        return True
+    try:
+        cached = pd.read_csv(config.MONEYPUCK_GOALIES_CSV, nrows=5)
+        if cached.empty or "synced_utc" not in cached.columns or "mp_season" not in cached.columns:
+            return True
+        max_szn = pd.to_numeric(cached["mp_season"], errors="coerce").max()
+        if pd.isna(max_szn) or int(max_szn) < MP_CURRENT_SEASON:
+            return True
+        synced_raw = str(cached["synced_utc"].iloc[0] or "").strip()
+        if not synced_raw:
+            return True
+        synced_dt = datetime.fromisoformat(synced_raw)
+        if synced_dt.tzinfo is None:
+            synced_dt = synced_dt.replace(tzinfo=timezone.utc)
+        age_hours = (datetime.now(timezone.utc) - synced_dt).total_seconds() / 3600.0
+        return age_hours >= 6.0
+    except Exception:
+        return True
+
+
 def sync_moneypuck_games(latest_espn_post_date: str = "") -> pd.DataFrame:
     """
     Download and compact-cache MoneyPuck's free public game-by-game team xG dataset
-    (season >= 2023, i.e., 2023-24, 2024-25, 2025-26, 2026-27; situations 'all' & '5on5').
+    (season >= 2023; situations 'all' & '5on5').
     """
     config.ensure_directories()
 
@@ -2367,7 +2390,7 @@ def sync_moneypuck_games(latest_espn_post_date: str = "") -> pd.DataFrame:
         except Exception:
             pass
 
-    print("[moneypuck] Syncing game-by-game xG & 5v5 Corsi dataset (2023-2026)...")
+    print("[moneypuck] Syncing game-by-game xG & 5v5 Corsi dataset (2023-present)...")
     try:
         resp = requests.get(
             config.MONEYPUCK_ALL_TEAMS_URL,
@@ -2409,7 +2432,8 @@ def sync_moneypuck_games(latest_espn_post_date: str = "") -> pd.DataFrame:
 
         def norm_pct(s: pd.Series) -> pd.Series:
             vals = pd.to_numeric(s, errors="coerce")
-            if vals.dropna().median() > 1.5:
+            non_na = vals.dropna()
+            if not non_na.empty and non_na.median() > 1.5:
                 vals = vals / 100.0
             return vals.clip(0.05, 0.95)
 
@@ -2438,7 +2462,7 @@ def sync_moneypuck_games(latest_espn_post_date: str = "") -> pd.DataFrame:
         merged = merged.drop_duplicates(subset=["game_date_et", "team"], keep="last")
         merged = merged.sort_values(["game_date_et", "team"]).reset_index(drop=True)
         merged.to_csv(config.MONEYPUCK_GAMES_CSV, index=False)
-        print(f"[moneypuck] Cached {len(merged)} MoneyPuck team-game xG rows (2023-2026).")
+        print(f"[moneypuck] Cached {len(merged)} MoneyPuck team-game xG rows (2023-present).")
         return merged
 
     except Exception as exc:
@@ -2453,14 +2477,35 @@ def sync_moneypuck_games(latest_espn_post_date: str = "") -> pd.DataFrame:
 
 def sync_moneypuck_goalies() -> pd.DataFrame:
     """
-    Fetch multi-season (2026, 2025, 2024) goalie raw & shrunk stats from MoneyPuck
-    for heavy Bayesian pooling (K = 3,600 minutes = 60 full starts).
+    Fetch multi-season goalie raw & shrunk stats from MoneyPuck
+    for heavy Bayesian pooling (K = 2,400 minutes = 40 full starts).
+    Cached with a 6-hour UTC stamp to prevent redundant intraday fetches.
     """
     config.ensure_directories()
-    frames: List[pd.DataFrame] = []
 
-    for mp_season in (2026, 2025, 2024):
-        url = config.MONEYPUCK_GOALIES_URL_TMPL.format(season=mp_season)
+    if not _should_refresh_goalies_cache():
+        try:
+            return pd.read_csv(config.MONEYPUCK_GOALIES_CSV)
+        except Exception:
+            pass
+
+    frames: List[pd.DataFrame] = []
+    seasons_to_fetch = (MP_CURRENT_SEASON, MP_CURRENT_SEASON - 1, MP_CURRENT_SEASON - 2)
+    cur_month = datetime.now(ET_ZONE).month
+
+    urls_to_fetch: List[tuple[int, str]] = [
+        (mp_season, config.MONEYPUCK_GOALIES_URL_TMPL.format(season=mp_season))
+        for mp_season in seasons_to_fetch
+    ]
+    if cur_month in (4, 5, 6):
+        urls_to_fetch.append(
+            (
+                MP_CURRENT_SEASON,
+                f"https://moneypuck.com/moneypuck/playerData/seasonSummary/{MP_CURRENT_SEASON}/playoffs/goalies.csv",
+            )
+        )
+
+    for mp_season, url in urls_to_fetch:
         try:
             resp = requests.get(url, headers={"Accept": "text/csv,*/*"}, timeout=20)
             if resp.status_code != 200 or not resp.content:
@@ -2486,6 +2531,7 @@ def sync_moneypuck_goalies() -> pd.DataFrame:
 
     if frames:
         out = pd.concat(frames, ignore_index=True)
+        out["synced_utc"] = datetime.now(timezone.utc).isoformat()
         out.to_csv(config.MONEYPUCK_GOALIES_CSV, index=False)
         print(f"[moneypuck] Cached {len(out)} multi-season goalie profiles.")
         return out
@@ -3114,6 +3160,7 @@ LEAGUE_REPLACEMENT_OFF_PER_MIN = 0.014
 LEAGUE_GOALIE_SV_PCT = 0.902
 DEFAULT_BACKUP_SV_PCT = 0.892
 AVG_SHOTS_PER_GAME = 29.5
+GHOST_TEAM_GAMES_MISSED = 8
 
 
 def _extract_athlete_id(athlete_obj: Dict[str, Any]) -> str:
@@ -3182,6 +3229,8 @@ def fetch_espn_injuries() -> List[Dict[str, Any]]:
             if not isinstance(item, dict):
                 continue
             athlete = item.get("athlete") or {}
+            if not isinstance(athlete, dict):
+                continue
             ath_team = athlete.get("team") or {}
             team_abbr = config.normalize_team(
                 abbr=ath_team.get("abbreviation") or block_abbr,
@@ -3196,8 +3245,14 @@ def fetch_espn_injuries() -> List[Dict[str, Any]]:
             if not name:
                 continue
 
-            pos_obj = athlete.get("position") or {}
-            pos = str(pos_obj.get("abbreviation") or "").strip().upper()
+            pos_raw = athlete.get("position")
+            if isinstance(pos_raw, dict):
+                pos = str(pos_raw.get("abbreviation") or pos_raw.get("name") or "").strip().upper()
+            elif isinstance(pos_raw, str):
+                pos = pos_raw.strip().upper()
+            else:
+                pos = ""
+
             aid = _extract_athlete_id(athlete)
             status_label, is_out = _classify_strict_status(item)
 
@@ -3343,19 +3398,33 @@ def _team_goalie_profiles(
     return profiles
 
 
+def _games_missed_decay(games_missed: int) -> float:
+    if games_missed <= 3:
+        return 1.00
+    if games_missed <= 5:
+        return 0.70
+    if games_missed <= 7:
+        return 0.40
+    return 0.00
+
+
 def compute_team_injury_report(
     slate_date_et: str,
     b2b_teams: Optional[Dict[str, bool]] = None,
 ) -> Dict[str, Dict[str, Any]]:
     """
-    Compute empirical skater & defenseman replacement adjustments from ESPN /injuries
-    and trailing 15-game boxscores in data/player_gamelogs_2026.csv.
+    Compute strictly causal empirical skater & defenseman replacement adjustments
+    from ESPN /injuries and trailing 15-game boxscores strictly prior to slate_date_et.
+    Uses team games missed (immune to Olympic/All-Star breaks) with smooth decay.
     Note: Goalie numerical adjustments are delegated strictly to goalies.py to avoid
     double-counting; injured goalies are still flagged in items & display_items.
     """
+    _ = b2b_teams
     slate_dt = pd.to_datetime(slate_date_et)
     raw_injuries = fetch_espn_injuries()
     logs = _load_recent_player_logs()
+    if not logs.empty:
+        logs = logs[logs["dt"] < slate_dt].copy()
 
     skaters_df = logs[logs["is_goalie"] == 0].copy() if not logs.empty else pd.DataFrame()
     goalies_df = logs[logs["is_goalie"] == 1].copy() if not logs.empty else pd.DataFrame()
@@ -3372,6 +3441,12 @@ def compute_team_injury_report(
         d_only = recent_skaters[recent_skaters["position"] == "D"]
         if not d_only.empty:
             team_d_toi = d_only.groupby("team")["toi_min"].mean().to_dict()
+
+    team_game_dates: Dict[str, pd.Series] = {}
+    if not logs.empty:
+        tg = logs[["team", "game_id", "dt"]].drop_duplicates(subset=["team", "game_id"])
+        for t, tgrp in tg.groupby("team"):
+            team_game_dates[str(t)] = tgrp["dt"].sort_values().reset_index(drop=True)
 
     team_report: Dict[str, Dict[str, Any]] = {
         t: {
@@ -3397,19 +3472,30 @@ def compute_team_injury_report(
         if not logs.empty:
             if aid:
                 p_logs = logs[(logs["team"] == team) & (logs["athlete_id"] == aid)]
+                if len(p_logs) < 3:
+                    all_team_p = logs[logs["athlete_id"] == aid]
+                    if len(all_team_p) > len(p_logs):
+                        p_logs = all_team_p
             if p_logs.empty:
                 p_logs = logs[(logs["team"] == team) & (logs["player_name_norm"] == pname_norm)]
 
         if not p_logs.empty:
-            p_logs = p_logs[p_logs["dt"] < slate_dt].sort_values("dt")
+            p_logs = p_logs.sort_values("dt")
 
         if p_logs.empty:
             days_inactive = 999
+            games_missed = 999
             is_ghost = True
         else:
             last_played_dt = p_logs["dt"].max()
             days_inactive = int((slate_dt - last_played_dt).days)
-            is_ghost = days_inactive > config.GHOST_PLAYER_DAYS
+            t_dates = team_game_dates.get(team)
+            if t_dates is not None and not t_dates.empty:
+                games_missed = int((t_dates > last_played_dt).sum())
+                is_ghost = games_missed >= GHOST_TEAM_GAMES_MISSED
+            else:
+                games_missed = 0
+                is_ghost = days_inactive > config.GHOST_PLAYER_DAYS
 
         off_imp = 0.0
         def_imp = 0.0
@@ -3420,6 +3506,7 @@ def compute_team_injury_report(
         if is_out and not is_ghost and not p_logs.empty:
             tail = p_logs.tail(config.PLAYER_IMPACT_WINDOW)
             is_goalie_player = bool(is_goalie_player or tail["is_goalie"].mean() >= 0.5)
+            decay_w = _games_missed_decay(games_missed)
 
             if is_goalie_player:
                 g_prof = goalie_profiles.get(team) or {}
@@ -3435,7 +3522,7 @@ def compute_team_injury_report(
                     team_report[team]["starter_out"] = True
                     # Display informational dropoff; actual numerical penalty comes from goalies.py
                     display_imp = float(g_prof.get("dropoff_goals", 0.15))
-                    note = f"Starter G out ({days_inactive}d ago)"
+                    note = f"Starter G out ({games_missed} GP ago)"
                 else:
                     note = "Backup G"
             else:
@@ -3448,17 +3535,17 @@ def compute_team_injury_report(
                 repl_rate = repl_rates.get(team, LEAGUE_REPLACEMENT_OFF_PER_MIN)
                 raw_off = 0.45 * avg_g + 0.22 * avg_a + 0.015 * avg_sog
                 repl_off = avg_toi * repl_rate
-                off_imp = float(np.clip(0.85 * max(0.0, raw_off - repl_off), 0.0, 0.28))
+                off_imp = float(np.clip(decay_w * 0.85 * max(0.0, raw_off - repl_off), 0.0, 0.28))
 
                 if pos == "D":
                     avg_d = float(team_d_toi.get(team, 18.0))
                     if avg_toi > max(18.0, avg_d):
-                        def_imp = float(np.clip(0.012 * (avg_toi - 17.5), 0.0, 0.12))
+                        def_imp = float(np.clip(decay_w * 0.012 * (avg_toi - 17.5), 0.0, 0.12))
 
                 display_imp = off_imp + def_imp
                 note = f"{avg_toi:.1f}m TOI | {avg_g + avg_a:.2f} P/G"
         elif is_out and is_ghost:
-            note = "Baked In (>14d out)"
+            note = f"Baked In ({games_missed} GP out)"
         elif not is_out:
             note = f"{inj['status']} (unpenalized)"
 
@@ -3471,6 +3558,7 @@ def compute_team_injury_report(
             "is_out": is_out,
             "is_ghost": is_ghost,
             "days_inactive": days_inactive,
+            "games_missed": games_missed,
             "off_impact": round(off_imp, 3),
             "def_impact": round(def_imp, 3),
             "total_impact": total_imp,
@@ -3499,12 +3587,16 @@ FILE: features.py
 ```python
 from __future__ import annotations
 
+from datetime import datetime
 from typing import Any, Dict, List, Optional, Tuple
+from zoneinfo import ZoneInfo
 
 import numpy as np
 import pandas as pd
 
 import config
+
+ET_ZONE = ZoneInfo(config.TZ_ET)
 
 # League baseline priors for Empirical Bayes early-season shrinkage
 PRIOR_GF = 3.00
@@ -3594,7 +3686,7 @@ def _load_causal_starter_goalie_sv() -> pd.DataFrame:
     """
     Build stationary strictly causal .shift(1) starting goalie SV% using
     exponentially weighted trailing starts (halflife=25 starts, K=1,200 shots)
-    so feature variance stays consistent across 2023-2026.
+    so feature variance stays consistent across seasons.
     """
     path = config.GOALIE_LOGS_CSV if config.GOALIE_LOGS_CSV.exists() else config.PLAYER_LOGS_CSV
     if not path.exists():
@@ -3788,6 +3880,16 @@ def _compute_pass1_team_stats(logs: pd.DataFrame) -> pd.DataFrame:
             return league_default
         return PRIOR_SEASON_CARRY_WEIGHT * prev[key] + (1.0 - PRIOR_SEASON_CARRY_WEIGHT) * league_default
 
+    teams_arr = df["team"].astype(str).tolist()
+    seasons_arr = df["season"].astype(int).tolist()
+
+    def prior_vec(key: str, league_default: float) -> pd.Series:
+        return pd.Series(
+            [get_prior(t, s, key, league_default) for t, s in zip(teams_arr, seasons_arr)],
+            index=df.index,
+            dtype=float,
+        )
+
     ts_grp = df.groupby(["team", "season"], sort=False)
     df["szn_gp"] = ts_grp.cumcount()
 
@@ -3804,9 +3906,7 @@ def _compute_pass1_team_stats(logs: pd.DataFrame) -> pd.DataFrame:
         ("ppo_a", "ppo_a", PRIOR_PPO),
         ("pim", "pim", PRIOR_PIM),
     ]:
-        prior_series = df.apply(
-            lambda r: get_prior(str(r["team"]), int(r["season"]), key, default_val), axis=1
-        )
+        prior_series = prior_vec(key, default_val)
         szn_cumsum = ts_grp[col].transform(lambda s: s.shift(1).fillna(0.0).cumsum())
         df[f"{col}_szn"] = (SEASON_SHRINK_GAMES * prior_series + szn_cumsum) / (
             SEASON_SHRINK_GAMES + df["szn_gp"]
@@ -3814,18 +3914,14 @@ def _compute_pass1_team_stats(logs: pd.DataFrame) -> pd.DataFrame:
 
     szn_ppg_sum = ts_grp["ppg"].transform(lambda s: s.shift(1).fillna(0.0).cumsum())
     szn_ppo_f_sum = ts_grp["ppo_f"].transform(lambda s: s.shift(1).fillna(0.0).cumsum())
-    prior_pp = df.apply(
-        lambda r: get_prior(str(r["team"]), int(r["season"]), "pp_pct", PRIOR_PP_PCT), axis=1
-    )
+    prior_pp = prior_vec("pp_pct", PRIOR_PP_PCT)
     df["pp_pct_szn"] = (SPECIAL_TEAMS_PRIOR_OPPS * prior_pp + szn_ppg_sum) / (
         SPECIAL_TEAMS_PRIOR_OPPS + szn_ppo_f_sum
     )
 
     szn_opp_ppg_sum = ts_grp["opp_ppg"].transform(lambda s: s.shift(1).fillna(0.0).cumsum())
     szn_ppo_a_sum = ts_grp["ppo_a"].transform(lambda s: s.shift(1).fillna(0.0).cumsum())
-    prior_pk = df.apply(
-        lambda r: get_prior(str(r["team"]), int(r["season"]), "pk_pct", PRIOR_PK_PCT), axis=1
-    )
+    prior_pk = prior_vec("pk_pct", PRIOR_PK_PCT)
     df["pk_pct_szn"] = 1.0 - (
         (SPECIAL_TEAMS_PRIOR_OPPS * (1.0 - prior_pk) + szn_opp_ppg_sum)
         / (SPECIAL_TEAMS_PRIOR_OPPS + szn_ppo_a_sum)
@@ -3845,6 +3941,7 @@ def _compute_pass1_team_stats(logs: pd.DataFrame) -> pd.DataFrame:
     days_since_2back = (df["dt"] - prev2_dt).dt.days
     df["is_3_in_4"] = (days_since_2back.notna() & (days_since_2back <= 3)).astype(float)
 
+    # Strictly within-season rolling windows (ts_grp) so October Week-1 never leaks April/June stats
     for win in (10, 5):
         for col, szn_fallback in [
             ("gf", "gf_szn"),
@@ -3859,23 +3956,23 @@ def _compute_pass1_team_stats(logs: pd.DataFrame) -> pd.DataFrame:
             ("ppo_a", "ppo_a_szn"),
             ("pim", "pim_szn"),
         ]:
-            rolled = t_grp[col].transform(
+            rolled = ts_grp[col].transform(
                 lambda s: s.shift(1).rolling(window=win, min_periods=1).mean()
             )
-            cnt = t_grp[col].transform(
+            cnt = ts_grp[col].transform(
                 lambda s: s.shift(1).rolling(window=win, min_periods=1).count()
             ).fillna(0.0)
             w = (cnt / float(win)).clip(0.0, 1.0)
             df[f"{col}_{win}g"] = w * rolled.fillna(df[szn_fallback]) + (1.0 - w) * df[szn_fallback]
 
-        gf_sum = t_grp["gf"].transform(lambda s: s.shift(1).rolling(win, min_periods=1).sum()).fillna(0.0)
-        ga_sum = t_grp["ga"].transform(lambda s: s.shift(1).rolling(win, min_periods=1).sum()).fillna(0.0)
-        sogf_sum = t_grp["sog_f"].transform(lambda s: s.shift(1).rolling(win, min_periods=1).sum()).fillna(0.0)
-        soga_sum = t_grp["sog_a"].transform(lambda s: s.shift(1).rolling(win, min_periods=1).sum()).fillna(0.0)
-        ppg_sum = t_grp["ppg"].transform(lambda s: s.shift(1).rolling(win, min_periods=1).sum()).fillna(0.0)
-        ppof_sum = t_grp["ppo_f"].transform(lambda s: s.shift(1).rolling(win, min_periods=1).sum()).fillna(0.0)
-        oppg_sum = t_grp["opp_ppg"].transform(lambda s: s.shift(1).rolling(win, min_periods=1).sum()).fillna(0.0)
-        ppoa_sum = t_grp["ppo_a"].transform(lambda s: s.shift(1).rolling(win, min_periods=1).sum()).fillna(0.0)
+        gf_sum = ts_grp["gf"].transform(lambda s: s.shift(1).rolling(win, min_periods=1).sum()).fillna(0.0)
+        ga_sum = ts_grp["ga"].transform(lambda s: s.shift(1).rolling(win, min_periods=1).sum()).fillna(0.0)
+        sogf_sum = ts_grp["sog_f"].transform(lambda s: s.shift(1).rolling(win, min_periods=1).sum()).fillna(0.0)
+        soga_sum = ts_grp["sog_a"].transform(lambda s: s.shift(1).rolling(win, min_periods=1).sum()).fillna(0.0)
+        ppg_sum = ts_grp["ppg"].transform(lambda s: s.shift(1).rolling(win, min_periods=1).sum()).fillna(0.0)
+        ppof_sum = ts_grp["ppo_f"].transform(lambda s: s.shift(1).rolling(win, min_periods=1).sum()).fillna(0.0)
+        oppg_sum = ts_grp["opp_ppg"].transform(lambda s: s.shift(1).rolling(win, min_periods=1).sum()).fillna(0.0)
+        ppoa_sum = ts_grp["ppo_a"].transform(lambda s: s.shift(1).rolling(win, min_periods=1).sum()).fillna(0.0)
 
         pseudo_sog = 90.0 if win == 5 else 150.0
         df[f"sh_pct_{win}g"] = (pseudo_sog * df["sh_pct_szn"] + gf_sum) / (pseudo_sog + sogf_sum)
@@ -3987,7 +4084,6 @@ def _compute_pass2_sos(pass1_df: pd.DataFrame) -> pd.DataFrame:
     ).reset_index(drop=True)
 
     ts_grp = df.groupby(["team", "season"], sort=False)
-    t_grp = df.groupby("team", sort=False)
 
     for col, fallback_col in [
         ("sos_gf", "gf_szn"),
@@ -4004,10 +4100,10 @@ def _compute_pass2_sos(pass1_df: pd.DataFrame) -> pd.DataFrame:
         )
 
         for win in (10, 5):
-            rolled = t_grp[g_col].transform(
+            rolled = ts_grp[g_col].transform(
                 lambda s: s.shift(1).rolling(window=win, min_periods=1).mean()
             )
-            cnt = t_grp[g_col].transform(
+            cnt = ts_grp[g_col].transform(
                 lambda s: s.shift(1).rolling(window=win, min_periods=1).count()
             ).fillna(0.0)
             w = (cnt / float(win)).clip(0.0, 1.0)
@@ -4089,13 +4185,25 @@ def _schedule_context_for_upcoming(
     commence_utc: str,
     games_df: pd.DataFrame,
     recent_post_dates: List[pd.Timestamp],
+    today_et_str: str,
 ) -> Tuple[float, float, float]:
+    _ = commence_utc
     target_dt = pd.to_datetime(game_date_et)
     all_dates = list(recent_post_dates)
 
+    g_dates = games_df["game_date_et"].astype(str)
+    g_states = games_df["game_state"].astype(str).str.lower()
+    g_status = games_df.get("status_desc", pd.Series("", index=games_df.index)).astype(str).str.lower()
+    valid_played_or_tonight = (
+        (g_states == "post")
+        | (g_states == "in")
+        | ((g_states == "pre") & (g_dates >= today_et_str))
+    ) & (~g_status.str.contains("postponed|cancel", na=False))
+
     sched = games_df[
         ((games_df["home_team"] == team) | (games_df["away_team"] == team))
-        & (games_df["game_date_et"].astype(str) < str(game_date_et))
+        & (g_dates < str(game_date_et))
+        & valid_played_or_tonight
     ]
     for d in sched["game_date_et"].dropna().astype(str):
         dt_val = pd.to_datetime(d)
@@ -4241,20 +4349,22 @@ def build_feature_table(
     if games_df.empty:
         return pd.DataFrame()
 
-    logs = _build_team_gamelogs(games_df, mp_df=mp_df)
+    games_clean = games_df.drop_duplicates(subset=["game_id"], keep="last").copy()
+    logs = _build_team_gamelogs(games_clean, mp_df=mp_df)
     if logs.empty:
         return pd.DataFrame()
 
     pass1 = _compute_pass1_team_stats(logs)
     pass2 = _compute_pass2_sos(pass1)
-    snapshots = _latest_team_snapshots(games_df, logs)
+    snapshots = _latest_team_snapshots(games_clean, logs)
+    today_et_str = datetime.now(ET_ZONE).strftime("%Y-%m-%d")
 
     hist_index: Dict[Tuple[str, str], Dict[str, Any]] = {}
     for _, r in pass2.iterrows():
         hist_index[(str(r["game_id"]), str(r["team"]))] = r.to_dict()
 
     feature_rows: List[Dict[str, Any]] = []
-    for _, g in games_df.iterrows():
+    for _, g in games_clean.iterrows():
         gid = str(g["game_id"])
         home = _canon_hist_team(str(g["home_team"]))
         away = _canon_hist_team(str(g["away_team"]))
@@ -4273,15 +4383,17 @@ def build_feature_table(
                 home,
                 str(g["game_date_et"]),
                 str(g.get("commence_time_utc") or ""),
-                games_df,
+                games_clean,
                 h.get("_recent_dates", []),
+                today_et_str,
             )
             a_rest, a_b2b, a_3in4 = _schedule_context_for_upcoming(
                 away,
                 str(g["game_date_et"]),
                 str(g.get("commence_time_utc") or ""),
-                games_df,
+                games_clean,
                 a.get("_recent_dates", []),
+                today_et_str,
             )
         else:
             continue
@@ -4295,8 +4407,8 @@ def build_feature_table(
     if not feature_rows:
         return pd.DataFrame()
 
-    feat_df = pd.DataFrame(feature_rows)
-    merged = games_df.merge(feat_df, on="game_id", how="inner")
+    feat_df = pd.DataFrame(feature_rows).drop_duplicates(subset=["game_id"], keep="last")
+    merged = games_clean.merge(feat_df, on="game_id", how="inner")
 
     merged["target_home_reg"] = pd.to_numeric(merged["home_reg_goals"], errors="coerce")
     merged["target_away_reg"] = pd.to_numeric(merged["away_reg_goals"], errors="coerce")
