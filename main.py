@@ -3,6 +3,7 @@ from __future__ import annotations
 import argparse
 import json
 
+import bundle_code
 import config
 import features
 import forward_log
@@ -28,7 +29,7 @@ def _needs_training(games_df, force_retrain: bool = False) -> bool:
         with open(config.MODEL_META_JSON, "r", encoding="utf-8") as f:
             meta = json.load(f)
         cal = meta.get("calibration") or {}
-        if cal.get("cal_version") != 11 or "temp_b" not in cal:
+        if cal.get("cal_version") != 12 or "temp_b" not in cal:
             return True
         prev_max_date = str(meta.get("date_max") or "")
         post_df = games_df[games_df["game_state"] == "post"]
@@ -62,7 +63,7 @@ def run_pipeline(
     if feat_df.empty:
         raise RuntimeError("Feature table is empty — check ESPN ingestion data.")
 
-    # 4. Train or refresh Modern Time-Decayed Unified RidgeCV + Logistic ML models
+    # 4. Train or refresh Time-Decayed Unified RidgeCV + Logistic ML models
     if _needs_training(games_df, force_retrain=force_retrain):
         model.train_models(feat_df)
     else:
@@ -89,6 +90,10 @@ def run_pipeline(
         tomorrow_et=tomorrow_et,
         tomorrow_inj=tomorrow_inj,
     )
+
+    # 8. Export complete, zero-bloat source codebase dossier to reports/CODEBASE_EXPORT.md
+    bundle_code.export_codebase()
+
     print("[main] Pipeline finished successfully.")
 
 
