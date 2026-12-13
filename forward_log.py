@@ -125,7 +125,7 @@ def _unit_risk_and_pnl(result: str, odds: Optional[int]) -> Tuple[float, float]:
 
 def _grade_row(row: Dict[str, Any], game_row: Dict[str, Any]) -> Dict[str, Any]:
     """Grade Moneyline, Puck Line, and Total picks on a completed ('post') NHL game."""
-    state = str(game_row.get("game_state") or "pre")
+    state = espn_client.clean_str(game_row.get("game_state") or "pre").lower()
     row["final_state"] = state
     if state != "post":
         return row
@@ -142,9 +142,9 @@ def _grade_row(row: Dict[str, Any], game_row: Dict[str, Any]) -> Dict[str, Any]:
     row["is_ot_so"] = espn_client.safe_int(game_row.get("is_ot_so")) or 0
 
     # 1. Moneyline Grading
-    ml_pick = str(row.get("ml_pick") or "PASS")
+    ml_pick = espn_client.clean_str(row.get("ml_pick")) or "PASS"
     if ml_pick != "PASS":
-        ml_side = str(row.get("ml_side") or "").lower()
+        ml_side = espn_client.clean_str(row.get("ml_side")).lower()
         ml_odds = espn_client.parse_american_odds(row.get("ml_odds"))
         if ml_odds is None:
             ml_odds = espn_client.parse_american_odds(
@@ -168,9 +168,9 @@ def _grade_row(row: Dict[str, Any], game_row: Dict[str, Any]) -> Dict[str, Any]:
         row["ml_pnl"] = 0.0
 
     # 2. Puck Line Grading (Official score incl. OT/SO)
-    pl_pick = str(row.get("pl_pick") or "PASS")
+    pl_pick = espn_client.clean_str(row.get("pl_pick")) or "PASS"
     if pl_pick != "PASS":
-        pl_side = str(row.get("pl_side") or "").lower()
+        pl_side = espn_client.clean_str(row.get("pl_side")).lower()
         pl_line = espn_client.safe_float(row.get("pl_line"))
         pl_odds = espn_client.parse_american_odds(row.get("pl_odds"))
         if pl_odds is None:
@@ -200,9 +200,9 @@ def _grade_row(row: Dict[str, Any], game_row: Dict[str, Any]) -> Dict[str, Any]:
         row["pl_pnl"] = 0.0
 
     # 3. Total Grading (Official final total incl. OT/SO)
-    tot_pick = str(row.get("total_pick") or "PASS")
+    tot_pick = espn_client.clean_str(row.get("total_pick")) or "PASS"
     if tot_pick != "PASS":
-        tot_side = str(row.get("total_side") or "").upper()
+        tot_side = espn_client.clean_str(row.get("total_side")).upper()
         tot_line = espn_client.safe_float(row.get("total_line"))
         tot_odds = espn_client.parse_american_odds(row.get("total_odds"))
         if tot_odds is None:
@@ -249,9 +249,8 @@ def update_forward_log(
     Upsert today's pre-game projections into data/forward_log.csv and grade completed games.
     Strict Pre-Tip Rules:
       - NEVER insert a brand-new game if live_state != 'pre' (prevents retroactive logging).
-      - Unstarted games (live_state == 'pre') overwrite morning rows at the 5:00 PM CT run
-        so closing lines & B2B goalie news are captured accurately.
-      - Once puck has dropped (live_state in ['in', 'post']), prior pre-game lines & picks
+      - Unstarted games (live_state == 'pre') refresh with latest closing lines & goalie news.
+      - Once puck drops (live_state in ['in', 'post']), prior pre-game lines & picks
         remain locked and are only graded upon completion.
     """
     config.ensure_directories()
@@ -261,15 +260,17 @@ def update_forward_log(
     log_map: Dict[str, Dict[str, Any]] = {}
     if not existing.empty:
         for _, r in existing.iterrows():
-            gid = str(r["game_id"])
-            log_map[gid] = r.to_dict()
+            gid = espn_client.clean_str(r["game_id"])
+            if gid:
+                log_map[gid] = r.to_dict()
 
     if proj_df is not None and not proj_df.empty:
         for _, p in proj_df.iterrows():
-            gid = str(p["game_id"])
-            live_state = str(p.get("game_state") or "pre").lower()
+            gid = espn_client.clean_str(p["game_id"])
+            if not gid:
+                continue
+            live_state = espn_client.clean_str(p.get("game_state") or "pre").lower()
 
-            # Only log or overwrite games that have NOT dropped the puck yet
             if live_state != "pre":
                 continue
 
@@ -285,7 +286,9 @@ def update_forward_log(
     games_index: Dict[str, Dict[str, Any]] = {}
     if games_df is not None and not games_df.empty:
         for _, g in games_df.iterrows():
-            games_index[str(g["game_id"])] = g.to_dict()
+            gid = espn_client.clean_str(g["game_id"])
+            if gid:
+                games_index[gid] = g.to_dict()
 
     for gid, rec in list(log_map.items()):
         g_row = games_index.get(gid)
