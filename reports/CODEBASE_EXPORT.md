@@ -185,7 +185,6 @@ MODELS_DIR = BASE_DIR / "models"
 REPORTS_DIR = BASE_DIR / "reports"
 
 GAMES_CSV = DATA_DIR / "nhl_games.csv"
-TEAM_LOGS_CSV = DATA_DIR / "team_gamelogs.csv"
 PLAYER_LOGS_CSV = DATA_DIR / "player_gamelogs_2026.csv"
 GOALIE_LOGS_CSV = DATA_DIR / "goalie_gamelogs.csv"
 MONEYPUCK_GAMES_CSV = DATA_DIR / "moneypuck_games.csv"
@@ -237,15 +236,6 @@ ESPN_TEAMS_URL = "https://site.api.espn.com/apis/site/v2/sports/hockey/nhl/teams
 MONEYPUCK_ALL_TEAMS_URL = "https://moneypuck.com/moneypuck/playerData/careers/gameByGame/all_teams.csv"
 MONEYPUCK_GOALIES_URL_TMPL = "https://moneypuck.com/moneypuck/playerData/seasonSummary/{season}/regular/goalies.csv"
 DAILYFACEOFF_GOALIES_URL = "https://www.dailyfaceoff.com/starting-goalies"
-
-HTTP_HEADERS = {
-    "User-Agent": (
-        "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
-        "AppleWebKit/537.36 (KHTML, like Gecko) "
-        "Chrome/128.0.0.0 Safari/537.36"
-    ),
-    "Accept": "application/json",
-}
 
 MAX_WORKERS = 16
 REQUEST_TIMEOUT = 15
@@ -368,12 +358,14 @@ TEAM_NAME_TO_ABBR = {
     "utah": "UTA",
     "st louis blues": "STL",
     "st. louis blues": "STL",
+    "st-louis-blues": "STL",
     "montreal canadiens": "MTL",
     "montréal canadiens": "MTL",
 }
 for _abbr, _full in TEAM_FULL_NAMES.items():
     TEAM_NAME_TO_ABBR[_full.lower()] = _abbr
     TEAM_NAME_TO_ABBR[_full.lower().replace(" ", "-")] = _abbr
+    TEAM_NAME_TO_ABBR[_full.lower().replace(".", "").replace(" ", "-")] = _abbr
     TEAM_NAME_TO_ABBR[_full.lower().split()[-1]] = _abbr
 
 
@@ -400,7 +392,7 @@ def normalize_team(abbr=None, team_id=None, name=None) -> str:
 
 
 # =============================================================================
-# POISSON MODELING, FEATURE & +EV THRESHOLD PARAMETERS
+# POISSON MODELING, TRUE EV & DUAL-GATE THRESHOLD PARAMETERS
 # =============================================================================
 POISSON_MAX_GOALS = 10
 LEAGUE_AVG_GOALS_PER_TEAM = 3.00
@@ -409,13 +401,26 @@ MAX_EXPECTED_GOALS = 5.20
 
 OT_SKILL_TILT = 0.25
 
-# Odds parsing & +EV selection guards
+# Odds parsing & dual-gated True EV selection guards
 MIN_AMERICAN_ODDS_ABS = 100
-EV_EDGE_ML_MIN = 0.040          # +4.0% EV minimum on Moneyline
-ML_MIN_WIN_PROB = 0.450         # >= 45.0% Model Win Prob guard against longshot traps
-EV_EDGE_PL_MIN = 0.030          # +3.0% EV minimum on Puck Line (-1.5 / +1.5)
-EV_EDGE_TOTAL_MIN = 0.030       # +3.0% EV minimum on Totals (5.5 / 6.0 / 6.5)
-SWEET_SPOT_EV_MIN = 0.060       # +6.0% EV tier for Sweet Spot tracking
+TRUE_EV_ML_MIN = 0.055          # >= +5.5% Expected ROI on Moneyline
+PROB_EDGE_ML_MIN = 0.035        # >= +3.5% probability edge on Moneyline
+ML_MIN_WIN_PROB = 0.420         # >= 42.0% Model Win Prob guard (allows dogs up to ~+138)
+
+TRUE_EV_PL_MIN = 0.045          # >= +4.5% Expected ROI on Puck Line
+PROB_EDGE_PL_MIN = 0.030        # >= +3.0% probability edge on Puck Line
+
+TRUE_EV_TOTAL_MIN = 0.045       # >= +4.5% Expected ROI on Totals (incl. push discount)
+PROB_EDGE_TOTAL_MIN = 0.030     # >= +3.0% conditional probability edge on Totals
+
+SWEET_SPOT_TRUE_EV_MIN = 0.080  # >= +8.0% Expected ROI for Sweet Spot tier
+DIAMOND_TRUE_EV_MIN = 0.110     # >= +11.0% Expected ROI for Diamond tier
+
+# Legacy aliases for backwards compatibility
+EV_EDGE_ML_MIN = PROB_EDGE_ML_MIN
+EV_EDGE_PL_MIN = PROB_EDGE_PL_MIN
+EV_EDGE_TOTAL_MIN = PROB_EDGE_TOTAL_MIN
+SWEET_SPOT_EV_MIN = SWEET_SPOT_TRUE_EV_MIN
 
 # Injury & Starting Goalie adjustment limits
 PLAYER_IMPACT_WINDOW = 15
