@@ -2509,7 +2509,9 @@ from __future__ import annotations
 import json
 import re
 import unicodedata
-from typing import Any, Dict, List, Tuple
+from datetime import datetime
+from typing import Any, Dict, List, Optional, Tuple
+from zoneinfo import ZoneInfo
 
 import numpy as np
 import pandas as pd
@@ -2517,21 +2519,36 @@ import requests
 
 import config
 
+ET_ZONE = ZoneInfo(config.TZ_ET)
+UTC_ZONE = ZoneInfo("UTC")
+
 LEAGUE_AVG_SV_PCT = 0.902
 AVG_SHOTS_FACED = 29.5
-AVG_B2B_BACKUP_PENALTY = 0.12
+AVG_B2B_BACKUP_PENALTY = 0.08
 
-# Stationary Multi-Season Bayesian Goalie Shrinkage (aligned 1:1 with features.py)
+# Stationary Multi-Season Bayesian Goalie Shrinkage
 GOALIE_GSAX_PRIOR_SEC = 144000.0   # 2,400 minutes = 40 starts
 GOALIE_SV_PRIOR_SHOTS = 1200.0     # ~40 starts of shots
-SEASON_WEIGHTS = {2026: 1.00, 2025: 0.55, 2024: 0.25}
+
+MP_CURRENT_SEASON = config.CURRENT_SEASON - 1
+SEASON_WEIGHTS = {
+    MP_CURRENT_SEASON: 1.00,
+    MP_CURRENT_SEASON - 1: 0.55,
+    MP_CURRENT_SEASON - 2: 0.25,
+}
+
+DFO_STATUS_RANK = {
+    "Confirmed": 3,
+    "Likely": 2,
+    "Unconfirmed": 1,
+}
 
 
 def _norm_name(name: Any) -> str:
     if name is None:
         return ""
     s = str(name).strip()
-    if not s or s.lower() in {"nan", "none", "null", "tbd"}:
+    if not s or s.lower() in {"nan", "<na>", "none", "null", "tbd"}:
         return ""
     s = unicodedata.normalize("NFKD", s).encode("ascii", "ignore").decode("ascii")
     s = re.sub(r"[^a-zA-Z\s]", " ", s).lower()
@@ -2541,6 +2558,11 @@ def _norm_name(name: Any) -> str:
 def _last_name(norm_name: str) -> str:
     parts = norm_name.split()
     return parts[-1] if parts else ""
+
+
+def _first_initial(norm_name: str) -> str:
+    parts = norm_name.split()
+    return parts[0][0] if parts and parts[0] else ""
 
 
 def _short_goalie_name(full_name: str) -> str:
@@ -2568,6 +2590,8 @@ def _norm_dfo_status(raw_status: Any, confirmed_flag: Any = None) -> str:
     if confirmed_flag is True:
         return "Confirmed"
     s = str(raw_status or "").strip().lower()
+    if "unconfirm" in s or "not confirm" in s:
+        return "Unconfirmed"
     if "confirm" in s:
         return "Confirmed"
     if "likely" in s or "expect" in s or "prob" in s:
@@ -2575,7 +2599,25 @@ def _norm_dfo_status(raw_status: Any, confirmed_flag: Any = None) -> str:
     return "Unconfirmed"
 
 
-def fetch_dailyfaceoff_goalies() -> Dict[str, Dict[str, str]]:
+def _extract_dfo_et_date(m_obj: Dict[str, Any]) -> str:
+    for key in ("dateUtc", "startTime", "gameDate", "date", "dateTime", "commenceTime"):
+        raw = m_obj.get(key)
+        if not raw:
+            continue
+        s = str(raw).strip()
+        if re.match(r"^\d{4}-\d{2}-\d{2}$", s):
+            return s
+        try:
+            dt = datetime.fromisoformat(s.replace("Z", "+00:00"))
+            if dt.tzinfo is None:
+                dt = dt.replace(tzinfo=UTC_ZONE)
+            return dt.astimezone(ET_ZONE).strftime("%Y-%m-%d")
+        except Exception:
+            continue
+    return ""
+
+
+def fetch_dailyfaceoff_goalies(target_date_et: Optional[str] = None) -> Dict[str, Dict[str, str]]:
     result: Dict[str, Dict[str, str]] = {}
     try:
         resp = requests.get(
@@ -2605,6 +2647,11 @@ def fetch_dailyfaceoff_goalies() -> Dict[str, Dict[str, str]]:
         _walk_json_for_matchups(payload, matchups)
 
         for m_obj in matchups:
+            if target_date_et:
+                m_date = _extract_dfo_et_date(m_obj)
+                if m_date and m_date != str(target_date_et):
+                    continue
+
             h_team = config.normalize_team(
                 abbr=m_obj.get("homeTeamSlug") or m_obj.get("homeTeamAbbreviation"),
                 name=m_obj.get("homeTeamName") or m_obj.get("homeTeamSlug"),
@@ -2634,16 +2681,18 @@ def fetch_dailyfaceoff_goalies() -> Dict[str, Dict[str, str]]:
                 m_obj.get("awayGoalieConfirmed"),
             )
 
-            if h_team and h_g and str(h_g).strip().lower() not in {"tbd", "none", ""}:
-                result[h_team] = {
-                    "name": str(h_g).strip(),
-                    "status": h_st,
-                    "source": "DailyFaceoff",
-                }
-            if a_team and a_g and str(a_g).strip().lower() not in {"tbd", "none", ""}:
-                result[a_team] = {
-                    "name": str(a_g).strip(),
-                    "status": a_st,
+            for team_k, g_name, g_st in ((h_team, h_g, h_st), (a_team, a_g, a_st)):
+                if not team_k or not g_name:
+                    continue
+                clean_g = str(g_name).strip()
+                if clean_g.lower() in {"tbd", "none", "nan", ""}:
+                    continue
+                prev = result.get(team_k)
+                if prev is not None and DFO_STATUS_RANK.get(g_st, 0) < DFO_STATUS_RANK.get(prev["status"], 0):
+                    continue
+                result[team_k] = {
+                    "name": clean_g,
+                    "status": g_st,
                     "source": "DailyFaceoff",
                 }
 
@@ -2674,7 +2723,7 @@ def _load_moneypuck_goalie_map() -> Dict[Tuple[str, str], Dict[str, float]]:
     for _, r in df.iterrows():
         n_norm = str(r["n_norm"])
         team = str(r.get("team_norm") or "")
-        szn = int(r.get("mp_season", 2026))
+        szn = int(r.get("mp_season", MP_CURRENT_SEASON))
         w = SEASON_WEIGHTS.get(szn, 0.25)
 
         ice = float(r.get("icetime", 0.0)) * w
@@ -2718,17 +2767,35 @@ def _load_moneypuck_goalie_map() -> Dict[Tuple[str, str], Dict[str, float]]:
 
 def _lookup_mp_by_name(
     team: str, n_norm: str, mp_map: Dict[Tuple[str, str], Dict[str, float]]
-) -> Dict[str, float] | None:
+) -> Optional[Dict[str, float]]:
     if not n_norm:
         return None
     if (team, n_norm) in mp_map:
         return mp_map[(team, n_norm)]
     if ("*", n_norm) in mp_map:
         return mp_map[("*", n_norm)]
+
     ln = _last_name(n_norm)
-    for (mt, mn), mv in mp_map.items():
-        if mt == team and _last_name(mn) == ln:
-            return mv
+    fi = _first_initial(n_norm)
+
+    # Team-scoped last-name + first-initial fallback (handles Dan vs Daniel)
+    team_matches = [
+        mv
+        for (mt, mn), mv in mp_map.items()
+        if mt == team and _last_name(mn) == ln and (not fi or _first_initial(mn) == fi)
+    ]
+    if len(team_matches) == 1:
+        return team_matches[0]
+
+    # League-wide unique last-name + first-initial fallback (handles freshly traded goalies)
+    global_matches = [
+        mv
+        for (mt, mn), mv in mp_map.items()
+        if mt == "*" and _last_name(mn) == ln and (not fi or _first_initial(mn) == fi)
+    ]
+    if len(global_matches) == 1:
+        return global_matches[0]
+
     return None
 
 
@@ -2801,8 +2868,13 @@ def _load_team_goalie_history(
         goalies_list.sort(key=lambda x: (x["total_sa"], x["gp"]), reverse=True)
         ranked_by_team[t_str] = goalies_list
 
-        last10_games = sorted(tgrp["game_id"].unique())[-10:]
-        t10 = tgrp[tgrp["game_id"].isin(last10_games)]
+        ordered_gids = (
+            tgrp.sort_values(["dt", "game_id"])["game_id"]
+            .drop_duplicates()
+            .tail(10)
+            .tolist()
+        )
+        t10 = tgrp[tgrp["game_id"].isin(ordered_gids)]
         tot_sa_10 = float(t10["goalie_sa"].sum())
         if tot_sa_10 > 0:
             by_g = {x["athlete_id"]: x for x in goalies_list}
@@ -2846,9 +2918,15 @@ def _lookup_goalie_profile(
             if g["name_norm"] == n_norm:
                 return g
         ln = _last_name(n_norm)
-        for g in ranked_goalies:
-            if _last_name(g["name_norm"]) == ln:
-                return g
+        fi = _first_initial(n_norm)
+        ln_matches = [
+            g
+            for g in ranked_goalies
+            if _last_name(g["name_norm"]) == ln
+            and (not fi or _first_initial(g["name_norm"]) == fi)
+        ]
+        if len(ln_matches) == 1:
+            return ln_matches[0]
 
         mp_info = _lookup_mp_by_name(team, n_norm, mp_map)
         if mp_info:
@@ -2882,7 +2960,7 @@ def resolve_slate_goalies(
     slate_dt = pd.to_datetime(slate_date_et)
     ranked_by_team, team_baseline = _load_team_goalie_history(slate_dt)
     mp_map = _load_moneypuck_goalie_map()
-    dfo_map = fetch_dailyfaceoff_goalies() if use_dailyfaceoff else {}
+    dfo_map = fetch_dailyfaceoff_goalies(target_date_et=slate_date_et) if use_dailyfaceoff else {}
 
     out_goalies_by_team: Dict[str, set] = {}
     for team, rep in (inj_report or {}).items():
@@ -2907,10 +2985,10 @@ def resolve_slate_goalies(
             backup_2 = pool[1] if len(pool) >= 2 else None
 
             espn_name = str(row.get(f"{side}_probable_goalie") or "").strip()
-            if espn_name.lower() in {"nan", "none", "null"}:
+            if espn_name.lower() in {"nan", "<na>", "none", "null"}:
                 espn_name = ""
             espn_id = str(row.get(f"{side}_probable_goalie_id") or "").strip()
-            if espn_id.lower() in {"nan", "none", "null"}:
+            if espn_id.lower() in {"nan", "<na>", "none", "null"}:
                 espn_id = ""
             espn_status = str(row.get(f"{side}_probable_status") or "Probable").strip()
 
@@ -2957,14 +3035,9 @@ def resolve_slate_goalies(
             sv_diff_goals = AVG_SHOTS_FACED * float(base["base_sv_pct"] - prof["sv_pct"])
             raw_adj = 0.70 * (0.70 * gsax_diff + 0.30 * sv_diff_goals)
 
-            is_primary_starter = bool(
-                ranked and _norm_name(chosen_name) == ranked[0]["name_norm"]
-            )
+            # Remove the implicit backup-goalie share already priced into def_is_b2b symmetrically
             if is_b2b:
-                if is_primary_starter and chosen_status in ("Confirmed", "Likely", "Probable"):
-                    raw_adj -= AVG_B2B_BACKUP_PENALTY
-                else:
-                    raw_adj = max(0.0, raw_adj - AVG_B2B_BACKUP_PENALTY) if raw_adj > 0 else raw_adj
+                raw_adj -= AVG_B2B_BACKUP_PENALTY
 
             goalie_ga_adj = round(
                 float(np.clip(raw_adj, -0.22, config.MAX_GOALIE_MATCHUP_ADJ)), 3
@@ -4273,6 +4346,7 @@ from sklearn.preprocessing import StandardScaler
 import config
 import features
 
+CAL_VERSION = 12
 ALPHA_GRID = np.logspace(1.8, 4.5, 25)
 C_GRID = np.logspace(-3.0, -0.3, 15)
 MODEL_ML_PKL = config.MODELS_DIR / "model_ml.pkl"
@@ -4317,14 +4391,19 @@ def _fit_weighted_ridge_ts(
     best_loss = float("inf")
 
     y_arr = y.to_numpy(dtype=float)
+    n_full = max(float(sample_weight.sum()), 1.0)
+
     for alpha in ALPHA_GRID:
         fold_errs = []
         fold_ws = []
         for tr, va in tscv.split(X):
+            w_tr_sum = max(float(sample_weight[tr].sum()), 1.0)
+            alpha_fold = float(alpha) * (w_tr_sum / n_full)
+
             scaler = StandardScaler()
             X_tr = scaler.fit_transform(X.iloc[tr])
             X_va = scaler.transform(X.iloc[va])
-            reg = Ridge(alpha=float(alpha))
+            reg = Ridge(alpha=alpha_fold)
             reg.fit(X_tr, y_arr[tr], sample_weight=sample_weight[tr])
             pred = reg.predict(X_va)
             mse_w = np.average((y_arr[va] - pred) ** 2, weights=sample_weight[va])
@@ -4348,14 +4427,19 @@ def _fit_weighted_logit_ts(
     best_ll = float("inf")
 
     y_arr = y.to_numpy(dtype=int)
+    n_full = max(float(sample_weight.sum()), 1.0)
+
     for c_val in C_GRID:
         fold_lls = []
         fold_ws = []
         for tr, va in tscv.split(X):
+            w_tr_sum = max(float(sample_weight[tr].sum()), 1.0)
+            c_fold = float(c_val) * (n_full / w_tr_sum)
+
             scaler = StandardScaler()
             X_tr = scaler.fit_transform(X.iloc[tr])
             X_va = scaler.transform(X.iloc[va])
-            clf = LogisticRegression(C=float(c_val), max_iter=500)
+            clf = LogisticRegression(C=c_fold, max_iter=500)
             clf.fit(X_tr, y_arr[tr], sample_weight=sample_weight[tr])
             prob = np.clip(clf.predict_proba(X_va)[:, 1], 0.005, 0.995)
             ll_w = log_loss(y_arr[va], prob, sample_weight=sample_weight[va])
@@ -4495,12 +4579,16 @@ def _fit_calibration_params(
     raw_diff = raw_h - raw_a
     k = np.arange(0, config.POISSON_MAX_GOALS + 1)
     margin = k[:, None] - k[None, :]
-    m_gt = margin > 0
-    m_lt = margin < 0
+    m_h2p = margin >= 2
+    m_a2p = margin <= -2
+    m_h1 = margin == 1
+    m_a1 = margin == -1
     m_eq = margin == 0
 
-    def ml_obj(params: np.ndarray) -> float:
-        b0, b1 = float(params[0]), float(params[1])
+    obs_tie = float(np.average(y_is_ot, weights=rec_w))
+    obs_2plus = float(np.average((np.abs(h_sc - a_sc) >= 2.0).astype(float), weights=rec_w))
+
+    def _grid_components(b0: float, b1: float):
         cal_diff = b0 + b1 * raw_diff
         lh = np.clip(0.5 * (lam_sum + cal_diff), config.MIN_EXPECTED_GOALS, config.MAX_EXPECTED_GOALS)
         la = np.clip(0.5 * (lam_sum - cal_diff), config.MIN_EXPECTED_GOALS, config.MAX_EXPECTED_GOALS)
@@ -4511,51 +4599,58 @@ def _fit_calibration_params(
         pa /= pa.sum(axis=1, keepdims=True)
         grids = ph[:, :, None] * pa[:, None, :]
 
-        p_reg_h = grids[:, m_gt].sum(axis=1)
-        p_reg_a = grids[:, m_lt].sum(axis=1)
-        p_tie = grids[:, m_eq].sum(axis=1)
-        ot_share = np.clip(0.50 + config.OT_SKILL_TILT * (p_reg_h - p_reg_a), 0.38, 0.62)
-        p_ml = np.clip(p_reg_h + ot_share * p_tie, 0.01, 0.99)
-        return float(log_loss(y_home_win, p_ml, sample_weight=rec_w))
+        return (
+            grids[:, m_h2p].sum(axis=1),
+            grids[:, m_a2p].sum(axis=1),
+            grids[:, m_h1].sum(axis=1),
+            grids[:, m_a1].sum(axis=1),
+            grids[:, m_eq].sum(axis=1),
+        )
 
-    opt = minimize(
-        ml_obj,
-        x0=np.array([0.0, 1.15]),
-        bounds=[(-0.08, 0.08), (0.95, 1.45)],
-        method="L-BFGS-B",
-    )
-    intercept = float(opt.x[0]) if opt.success else 0.0
-    slope = float(opt.x[1]) if opt.success else 1.15
+    def _compute_tau_eps(rh2p: np.ndarray, ra2p: np.ndarray, rh1: np.ndarray, ra1: np.ndarray, rtie: np.ndarray) -> Tuple[float, float]:
+        mean_1goal = float(np.average(rh1 + ra1, weights=rec_w))
+        raw_tie_mean = float(np.average(rtie, weights=rec_w))
+        raw_2plus_mean = float(np.average(rh2p + ra2p, weights=rec_w))
 
-    cal_diff = intercept + slope * raw_diff
-    lam_h = np.clip(0.5 * (lam_sum + cal_diff), config.MIN_EXPECTED_GOALS, config.MAX_EXPECTED_GOALS)
-    lam_a = np.clip(0.5 * (lam_sum - cal_diff), config.MIN_EXPECTED_GOALS, config.MAX_EXPECTED_GOALS)
+        tau_v = float(np.clip((obs_tie - raw_tie_mean) / max(mean_1goal, 0.05), 0.0, 0.28))
+        eps_v = float(np.clip((obs_2plus - raw_2plus_mean) / max(mean_1goal, 0.05), 0.0, 0.34))
+        if tau_v + eps_v > 0.58:
+            sc = 0.58 / (tau_v + eps_v)
+            tau_v *= sc
+            eps_v *= sc
+        return tau_v, eps_v
 
-    ph = poisson.pmf(k[None, :], lam_h[:, None])
-    pa = poisson.pmf(k[None, :], lam_a[:, None])
-    ph /= ph.sum(axis=1, keepdims=True)
-    pa /= pa.sum(axis=1, keepdims=True)
-    grids = ph[:, :, None] * pa[:, None, :]
+    # Two-pass coupled optimization so (b0, b1) is optimized WITH active (tau, eps)
+    tau, eps = 0.0, 0.0
+    intercept, slope = 0.0, 1.15
+    for _ in range(2):
+        def ml_obj(params: np.ndarray, cur_tau: float = tau, cur_eps: float = eps) -> float:
+            b0, b1 = float(params[0]), float(params[1])
+            rh2p, ra2p, rh1, ra1, rtie = _grid_components(b0, b1)
+            ch2p = rh2p + cur_eps * rh1
+            ca2p = ra2p + cur_eps * ra1
+            ch1 = (1.0 - cur_eps - cur_tau) * rh1
+            ca1 = (1.0 - cur_eps - cur_tau) * ra1
+            ctie = rtie + cur_tau * (rh1 + ra1)
+            h_reg = ch2p + ch1
+            a_reg = ca2p + ca1
+            ot_share = np.clip(0.50 + config.OT_SKILL_TILT * (h_reg - a_reg), 0.38, 0.62)
+            p_ml = np.clip(h_reg + ot_share * ctie, 0.01, 0.99)
+            return float(log_loss(y_home_win, p_ml, sample_weight=rec_w))
 
-    raw_h2p = grids[:, margin >= 2].sum(axis=1)
-    raw_a2p = grids[:, margin <= -2].sum(axis=1)
-    raw_h1 = grids[:, margin == 1].sum(axis=1)
-    raw_a1 = grids[:, margin == -1].sum(axis=1)
-    raw_tie = grids[:, margin == 0].sum(axis=1)
+        opt = minimize(
+            ml_obj,
+            x0=np.array([intercept, slope]),
+            bounds=[(-0.08, 0.08), (0.95, 1.45)],
+            method="L-BFGS-B",
+        )
+        if opt.success:
+            intercept = float(opt.x[0])
+            slope = float(opt.x[1])
+        rh2p, ra2p, rh1, ra1, rtie = _grid_components(intercept, slope)
+        tau, eps = _compute_tau_eps(rh2p, ra2p, rh1, ra1, rtie)
 
-    mean_1goal = float(np.average(raw_h1 + raw_a1, weights=rec_w))
-    obs_tie = float(np.average(y_is_ot, weights=rec_w))
-    raw_tie_mean = float(np.average(raw_tie, weights=rec_w))
-    obs_2plus = float(np.average((np.abs(h_sc - a_sc) >= 2.0).astype(float), weights=rec_w))
-    raw_2plus_mean = float(np.average(raw_h2p + raw_a2p, weights=rec_w))
-
-    tau = float(np.clip((obs_tie - raw_tie_mean) / max(mean_1goal, 0.05), 0.0, 0.28))
-    eps = float(np.clip((obs_2plus - raw_2plus_mean) / max(mean_1goal, 0.05), 0.0, 0.34))
-    if tau + eps > 0.58:
-        sc = 0.58 / (tau + eps)
-        tau *= sc
-        eps *= sc
-
+    raw_h2p, raw_a2p, raw_h1, raw_a1, raw_tie = _grid_components(intercept, slope)
     ch2p = raw_h2p + eps * raw_h1
     ca2p = raw_a2p + eps * raw_a1
     ch1 = (1.0 - eps - tau) * raw_h1
@@ -4797,7 +4892,7 @@ def _fit_poisson_grid_calibration_and_audit(
 
     prod_cal = _fit_calibration_params(rh, ra, rt, pl, y_win, y_ot, h_sc, a_sc)
     prod_cal.update(audit["calibration_check"])
-    prod_cal["cal_version"] = 11
+    prod_cal["cal_version"] = CAL_VERSION
     return {
         "calibration": prod_cal,
         "validation": audit["validation"],
@@ -4806,8 +4901,8 @@ def _fit_poisson_grid_calibration_and_audit(
 
 def train_models(feat_df: pd.DataFrame) -> Dict[str, Any]:
     """
-    Train modern (2024-2026, season >= 2025) time-decayed Unified RidgeCV + Logistic ML
-    + Dedicated Totals RidgeCV on 18 orthogonal MoneyPuck xG & ESPN features.
+    Train modern (season >= 2025) time-decayed Unified Ridge + Logistic ML
+    + Dedicated Totals Ridge on 18 orthogonal MoneyPuck xG & ESPN features.
     (2023-24 remains cached in features.py purely for warm 2024-25 season priors.)
     """
     config.ensure_directories()
@@ -4844,8 +4939,8 @@ def train_models(feat_df: pd.DataFrame) -> Dict[str, Any]:
     w_games = w_games / np.mean(w_games)
 
     print(
-        f"[model] Training Time-Decayed Unified RidgeCV ({2 * n} team-games) "
-        f"+ Weighted ML Logistic on {n} modern NHL games (2024-2026)..."
+        f"[model] Training Time-Decayed Unified Ridge ({2 * n} team-games) "
+        f"+ Weighted ML Logistic on {n} modern NHL games (season >= 2025)..."
     )
 
     oof_home, oof_away, oof_tot, oof_logit, cv_metrics = _walk_forward_unified_and_tot(
@@ -4902,12 +4997,19 @@ def train_models(feat_df: pd.DataFrame) -> Dict[str, Any]:
             "weights": goal_weights,
         },
         "away_model": {
-            "alpha": round(best_c, 5),
-            "target": "direct_ml_logit",
-            "train_mean_target": round(float(y_home.mean()), 4),
+            "alpha": round(alpha_goal, 4),
+            "target": "unified_team_reg_goals",
+            "train_mean_target": round(float(y_away.mean()), 4),
             "train_mean_pred": round(float(pred_a_in.mean()), 4),
             **cv_metrics["away_cv"],
             "features": list(X_away.columns),
+            "weights": goal_weights,
+        },
+        "ml_model": {
+            "c": round(best_c, 5),
+            "target": "home_winner_logit",
+            "train_win_rate": round(float(y_win.mean()), 4),
+            "features": list(X_diff_all.columns),
             "weights": ml_weights,
         },
         "total_model": {
@@ -6925,7 +7027,7 @@ def _needs_training(games_df, force_retrain: bool = False) -> bool:
         with open(config.MODEL_META_JSON, "r", encoding="utf-8") as f:
             meta = json.load(f)
         cal = meta.get("calibration") or {}
-        if cal.get("cal_version") != 12 or "temp_b" not in cal:
+        if cal.get("cal_version") != model.CAL_VERSION or "temp_b" not in cal:
             return True
         prev_max_date = str(meta.get("date_max") or "")
         post_df = games_df[games_df["game_state"] == "post"]
@@ -6941,14 +7043,16 @@ def run_pipeline(
     target_date_et: str | None = None,
 ) -> None:
     config.ensure_directories()
-    slate_date_et = target_date_et or ingest.today_et_str()
+    today_et = ingest.today_et_str()
+    slate_date_et = target_date_et or today_et
     tomorrow_et = ingest.tomorrow_et_str(slate_date_et)
+    is_historical_override = bool(target_date_et and target_date_et < today_et)
     print(f"[main] Starting NHL Quant Pipeline for ET slate date: {slate_date_et}")
 
-    # 1. Ingest real ESPN historical (2023-2026) + live games, boxscores, player/goalie logs, & odds
+    # 1. Ingest real ESPN historical (2023-present) + live games, boxscores, player/goalie logs, & odds
     games_df, _ = ingest.run_ingest(force_full=force_full_ingest)
 
-    # 2. Sync MoneyPuck game-by-game xG/Corsi (2023-2026) + multi-season goalie GSAx/60
+    # 2. Sync MoneyPuck game-by-game xG/Corsi + multi-season goalie GSAx/60
     post_df = games_df[games_df["game_state"] == "post"]
     latest_post_date = str(post_df["game_date_et"].max() or "") if not post_df.empty else ""
     mp_df = moneypuck_client.sync_moneypuck_games(latest_post_date)
@@ -6959,19 +7063,23 @@ def run_pipeline(
     if feat_df.empty:
         raise RuntimeError("Feature table is empty — check ESPN ingestion data.")
 
-    # 4. Train or refresh Time-Decayed Unified RidgeCV + Logistic ML models
+    # 4. Train or refresh Time-Decayed Unified Ridge + Logistic ML models
     if _needs_training(games_df, force_retrain=force_retrain):
         model.train_models(feat_df)
     else:
         print("[main] Models up-to-date; loading persisted artifacts.")
 
     # 5. Run live Poisson Score Grid + Logistic ML projections with live starting goalies & injuries
-    proj_df, inj_report = project.project_slate(feat_df, slate_date_et, use_dailyfaceoff=True)
+    proj_df, inj_report = project.project_slate(feat_df, slate_date_et, use_dailyfaceoff=(not is_historical_override))
     tomorrow_df, tomorrow_inj = project.project_slate(feat_df, tomorrow_et, use_dailyfaceoff=False)
     print(
         f"[main] Projected {len(proj_df)} game(s) for {slate_date_et} "
         f"(+{len(tomorrow_df)} early-look games for {tomorrow_et})."
     )
+
+    if is_historical_override:
+        print(f"[main] Historical --date ({slate_date_et}) run complete; skipping live forward_log & README overwrite.")
+        return
 
     # 6. Update forward_log.csv (strict pre-tip logging & overwrite) + grade finished games
     log_df = forward_log.update_forward_log(proj_df, games_df)
