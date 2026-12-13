@@ -5206,19 +5206,19 @@ import goalies
 import injuries
 import model
 
-# True EV (Expected ROI %) & Probability Edge Selection Thresholds
-TRUE_EV_ML_MIN = 0.055           # >= +5.5% Expected ROI on Moneyline
-PROB_EDGE_ML_MIN = 0.035         # >= +3.5% probability edge on Moneyline
-ML_MIN_WIN_PROB = 0.420          # >= 42.0% win prob guard (allows strong dogs up to ~+138)
+# True EV (Expected ROI %) & Probability Edge Selection Thresholds (sourced from config.py)
+TRUE_EV_ML_MIN = config.TRUE_EV_ML_MIN
+PROB_EDGE_ML_MIN = config.PROB_EDGE_ML_MIN
+ML_MIN_WIN_PROB = config.ML_MIN_WIN_PROB
 
-TRUE_EV_PL_MIN = 0.045           # >= +4.5% Expected ROI on Puck Line
-PROB_EDGE_PL_MIN = config.EV_EDGE_PL_MIN   # >= +3.0% probability edge on Puck Line
+TRUE_EV_PL_MIN = config.TRUE_EV_PL_MIN
+PROB_EDGE_PL_MIN = config.PROB_EDGE_PL_MIN
 
-TRUE_EV_TOTAL_MIN = 0.045        # >= +4.5% Expected ROI on Totals (incl. push discount)
-PROB_EDGE_TOTAL_MIN = config.EV_EDGE_TOTAL_MIN  # >= +3.0% conditional probability edge
+TRUE_EV_TOTAL_MIN = config.TRUE_EV_TOTAL_MIN
+PROB_EDGE_TOTAL_MIN = config.PROB_EDGE_TOTAL_MIN
 
-SWEET_SPOT_TRUE_EV_MIN = 0.080   # >= +8.0% Expected ROI for Sweet Spot tier
-DIAMOND_TRUE_EV_MIN = 0.110      # >= +11.0% Expected ROI for Diamond tier
+SWEET_SPOT_TRUE_EV_MIN = config.SWEET_SPOT_TRUE_EV_MIN
+DIAMOND_TRUE_EV_MIN = config.DIAMOND_TRUE_EV_MIN
 
 # Lean thresholds (displayed for context; NOT logged in forward_log P&L)
 LEAN_TRUE_EV_MIN = 0.010
