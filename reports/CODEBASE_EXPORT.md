@@ -5197,10 +5197,23 @@ import goalies
 import injuries
 import model
 
+# True EV (Expected ROI %) & Probability Edge Selection Thresholds
+TRUE_EV_ML_MIN = 0.055           # >= +5.5% Expected ROI on Moneyline
+PROB_EDGE_ML_MIN = 0.035         # >= +3.5% probability edge on Moneyline
+ML_MIN_WIN_PROB = 0.420          # >= 42.0% win prob guard (allows strong dogs up to ~+138)
+
+TRUE_EV_PL_MIN = 0.045           # >= +4.5% Expected ROI on Puck Line
+PROB_EDGE_PL_MIN = config.EV_EDGE_PL_MIN   # >= +3.0% probability edge on Puck Line
+
+TRUE_EV_TOTAL_MIN = 0.045        # >= +4.5% Expected ROI on Totals (incl. push discount)
+PROB_EDGE_TOTAL_MIN = config.EV_EDGE_TOTAL_MIN  # >= +3.0% conditional probability edge
+
+SWEET_SPOT_TRUE_EV_MIN = 0.080   # >= +8.0% Expected ROI for Sweet Spot tier
+DIAMOND_TRUE_EV_MIN = 0.110      # >= +11.0% Expected ROI for Diamond tier
+
 # Lean thresholds (displayed for context; NOT logged in forward_log P&L)
-LEAN_EV_PL_MIN = 0.005
-LEAN_EV_TOTAL_MIN = 0.005
-LEAN_EV_ML_MIN = 0.005
+LEAN_TRUE_EV_MIN = 0.010
+LEAN_PROB_EDGE_MIN = 0.005
 LEAN_ML_MIN_WIN_PROB = 0.400
 
 
@@ -5256,6 +5269,37 @@ def american_to_profit_per_unit(odds: Optional[int]) -> Optional[float]:
     if parsed < 0:
         return 100.0 / abs(parsed)
     return parsed / 100.0
+
+
+def compute_true_ev(
+    p_win_decisive: Optional[float],
+    odds: Optional[int],
+    p_push: float = 0.0,
+) -> Optional[float]:
+    """
+    Compute exact Expected Value per unit risked (Expected ROI):
+      - Negative odds (< 0): risk |odds|/100 to win 1.00u.
+      - Positive odds (>= 100): risk 1.00u to win odds/100.
+      - Properly discounts expected return by (1 - p_push) on pushable integer lines.
+    """
+    if p_win_decisive is None:
+        return None
+    parsed = espn_client.parse_american_odds(odds)
+    if parsed is None:
+        return None
+
+    if parsed < 0:
+        risk = abs(parsed) / 100.0
+        win_profit = 1.0
+    else:
+        risk = 1.0
+        win_profit = parsed / 100.0
+
+    p_dec = float(np.clip(1.0 - p_push, 0.0, 1.0))
+    p_win = p_dec * float(np.clip(p_win_decisive, 0.0, 1.0))
+    p_loss = p_dec * (1.0 - float(np.clip(p_win_decisive, 0.0, 1.0)))
+    exp_profit = p_win * win_profit - p_loss * risk
+    return float(exp_profit / risk)
 
 
 def format_american(odds: Optional[int]) -> str:
@@ -5327,16 +5371,91 @@ def build_poisson_grid(
         "p_away_plus_1_5": p_away_plus_1_5,
         "p_away_minus_1_5": p_away_minus_1_5,
         "p_home_plus_1_5": p_home_plus_1_5,
+        "p_h1_cal": p_h1_cal,
+        "p_a1_cal": p_a1_cal,
+        "ot_home_share": ot_home_share,
         "tau": tau,
         "eps": eps,
     }
 
 
-def puck_line_prob_for_spread(grid_info: Dict[str, Any], spread: float, is_home: bool) -> float:
+def _solve_coherent_lambdas(
+    lam_home_init: float,
+    lam_away_init: float,
+    target_home_win_prob: float,
+    tau: float,
+    eps: float,
+) -> Tuple[float, float, Dict[str, Any]]:
+    """
+    Adjust (lambda_home, lambda_away) preserving their regulation sum while
+    anchoring the calibrated 11x11 Poisson grid to `target_home_win_prob`,
+    making Moneyline, Puck Line, and Projected Score 100% mutually coherent.
+    """
+    lam_sum = float(
+        np.clip(
+            lam_home_init + lam_away_init,
+            2.0 * config.MIN_EXPECTED_GOALS,
+            2.0 * config.MAX_EXPECTED_GOALS,
+        )
+    )
+    max_diff = min(
+        lam_sum - 2.0 * config.MIN_EXPECTED_GOALS,
+        2.0 * config.MAX_EXPECTED_GOALS - lam_sum,
+    )
+    lo = -max_diff
+    hi = max_diff
+    target = float(np.clip(target_home_win_prob, 0.02, 0.98))
+
+    p_lo = build_poisson_grid(0.5 * (lam_sum + lo), 0.5 * (lam_sum - lo), tau_tie=tau, eps_en=eps)["home_win_prob"]
+    p_hi = build_poisson_grid(0.5 * (lam_sum + hi), 0.5 * (lam_sum - hi), tau_tie=tau, eps_en=eps)["home_win_prob"]
+
+    if target <= p_lo:
+        best_diff = lo
+    elif target >= p_hi:
+        best_diff = hi
+    else:
+        a_d, b_d = lo, hi
+        for _ in range(24):
+            mid = 0.5 * (a_d + b_d)
+            g_mid = build_poisson_grid(0.5 * (lam_sum + mid), 0.5 * (lam_sum - mid), tau_tie=tau, eps_en=eps)
+            if g_mid["home_win_prob"] < target:
+                a_d = mid
+            else:
+                b_d = mid
+        best_diff = 0.5 * (a_d + b_d)
+
+    lh = float(np.clip(0.5 * (lam_sum + best_diff), config.MIN_EXPECTED_GOALS, config.MAX_EXPECTED_GOALS))
+    la = float(np.clip(0.5 * (lam_sum - best_diff), config.MIN_EXPECTED_GOALS, config.MAX_EXPECTED_GOALS))
+    grid_info = build_poisson_grid(lh, la, tau_tie=tau, eps_en=eps)
+    return lh, la, grid_info
+
+
+def puck_line_prob_and_push_for_spread(
+    grid_info: Dict[str, Any], spread: float, is_home: bool
+) -> Tuple[float, float]:
+    """Return (decisive_cover_prob, push_prob) for a given spread and side."""
     if abs(spread + 1.5) < 1e-6:
-        return grid_info["p_home_minus_1_5"] if is_home else grid_info["p_away_minus_1_5"]
+        return (grid_info["p_home_minus_1_5"] if is_home else grid_info["p_away_minus_1_5"], 0.0)
     if abs(spread - 1.5) < 1e-6:
-        return grid_info["p_home_plus_1_5"] if is_home else grid_info["p_away_plus_1_5"]
+        return (grid_info["p_home_plus_1_5"] if is_home else grid_info["p_away_plus_1_5"], 0.0)
+
+    # Integer +/-1.0 spreads using calibrated regulation + OT probabilities
+    if abs(spread + 1.0) < 1e-6:
+        p_2plus = grid_info["p_home_minus_1_5"] if is_home else grid_info["p_away_minus_1_5"]
+        p_reg1 = grid_info["p_h1_cal"] if is_home else grid_info["p_a1_cal"]
+        ot_w = grid_info["ot_home_share"] if is_home else (1.0 - grid_info["ot_home_share"])
+        p_push = p_reg1 + ot_w * grid_info["p_reg_tie"]
+        p_loss = 1.0 - p_2plus - p_push
+        dec = max(p_2plus + p_loss, 1e-9)
+        return (float(np.clip(p_2plus / dec, 0.01, 0.99)), float(np.clip(p_push, 0.0, 0.6)))
+    if abs(spread - 1.0) < 1e-6:
+        p_opp_2plus = grid_info["p_away_minus_1_5"] if is_home else grid_info["p_home_minus_1_5"]
+        p_opp_reg1 = grid_info["p_a1_cal"] if is_home else grid_info["p_h1_cal"]
+        opp_ot_w = (1.0 - grid_info["ot_home_share"]) if is_home else grid_info["ot_home_share"]
+        p_push = p_opp_reg1 + opp_ot_w * grid_info["p_reg_tie"]
+        p_win = 1.0 - p_opp_2plus - p_push
+        dec = max(p_win + p_opp_2plus, 1e-9)
+        return (float(np.clip(p_win / dec, 0.01, 0.99)), float(np.clip(p_push, 0.0, 0.6)))
 
     grid = grid_info["grid"]
     n = grid.shape[0]
@@ -5345,12 +5464,17 @@ def puck_line_prob_for_spread(grid_info: Dict[str, Any], spread: float, is_home:
 
     if spread < 0:
         req_margin = math.floor(abs(spread)) + 1
-        return float(grid[margin >= req_margin].sum())
+        return (float(grid[margin >= req_margin].sum()), 0.0)
 
     if spread < 1.0:
-        return grid_info["home_win_prob"] if is_home else grid_info["away_win_prob"]
+        return (grid_info["home_win_prob"] if is_home else grid_info["away_win_prob"], 0.0)
     opp_req = math.floor(spread) + 1
-    return 1.0 - float(grid[margin <= -opp_req].sum())
+    return (1.0 - float(grid[margin <= -opp_req].sum()), 0.0)
+
+
+def puck_line_prob_for_spread(grid_info: Dict[str, Any], spread: float, is_home: bool) -> float:
+    prob, _ = puck_line_prob_and_push_for_spread(grid_info, spread, is_home)
+    return prob
 
 
 def discrete_total_probs(
@@ -5401,68 +5525,69 @@ def _evaluate_matchup_markets(
     lambda_home: float,
     lambda_away: float,
     lambda_total: float,
-    tau: float,
-    eps: float,
+    grid_info: Dict[str, Any],
     platt_a: float,
     platt_b: float,
-    blended_home_win_prob: Optional[float] = None,
 ) -> Dict[str, Any]:
     home = str(row["home_team"])
     away = str(row["away_team"])
 
-    grid_info = build_poisson_grid(lambda_home, lambda_away, tau_tie=tau, eps_en=eps)
-    home_win_prob = (
-        float(np.clip(blended_home_win_prob, 0.02, 0.98))
-        if blended_home_win_prob is not None
-        else grid_info["home_win_prob"]
-    )
-    away_win_prob = 1.0 - home_win_prob
+    home_win_prob = float(grid_info["home_win_prob"])
+    away_win_prob = float(grid_info["away_win_prob"])
 
+    # -------------------------------------------------------------------------
+    # 1. Moneyline Evaluation (True Expected ROI + Prob Edge Guard)
+    # -------------------------------------------------------------------------
     home_ml = espn_client.parse_american_odds(row.get("home_ml"))
     away_ml = espn_client.parse_american_odds(row.get("away_ml"))
     home_ml_imp = american_to_implied_prob(home_ml)
     away_ml_imp = american_to_implied_prob(away_ml)
 
-    home_ml_ev = (home_win_prob - home_ml_imp) if home_ml_imp is not None else None
-    away_ml_ev = (away_win_prob - away_ml_imp) if away_ml_imp is not None else None
+    home_ml_edge = (home_win_prob - home_ml_imp) if home_ml_imp is not None else None
+    away_ml_edge = (away_win_prob - away_ml_imp) if away_ml_imp is not None else None
+    home_ml_ev = compute_true_ev(home_win_prob, home_ml)
+    away_ml_ev = compute_true_ev(away_win_prob, away_ml)
 
-    ml_candidates: List[Tuple[float, str, str, int, float, float]] = []
+    ml_candidates: List[Tuple[float, float, str, str, int, float, float]] = []
     ml_lean_candidates: List[Tuple[float, str]] = []
+    ml_all_eval: List[Tuple[float, float, Optional[float]]] = []
 
-    for ev_val, t_abbr, side_nm, odds_v, m_prob, imp_p in [
-        (home_ml_ev, home, "home", home_ml, home_win_prob, home_ml_imp or 0.0),
-        (away_ml_ev, away, "away", away_ml, away_win_prob, away_ml_imp or 0.0),
+    for ev_val, p_edge, t_abbr, side_nm, odds_v, m_prob, imp_p in [
+        (home_ml_ev, home_ml_edge, home, "home", home_ml, home_win_prob, home_ml_imp),
+        (away_ml_ev, away_ml_edge, away, "away", away_ml, away_win_prob, away_ml_imp),
     ]:
-        if ev_val is None or odds_v is None:
+        if ev_val is None or p_edge is None or odds_v is None or imp_p is None:
             continue
-        if ev_val >= config.EV_EDGE_ML_MIN and m_prob >= config.ML_MIN_WIN_PROB:
-            ml_candidates.append((ev_val, t_abbr, side_nm, odds_v, m_prob, imp_p))
-        elif ev_val >= LEAN_EV_ML_MIN and m_prob >= LEAN_ML_MIN_WIN_PROB:
+        ml_all_eval.append((ev_val, m_prob, imp_p))
+        if ev_val >= TRUE_EV_ML_MIN and p_edge >= PROB_EDGE_ML_MIN and m_prob >= ML_MIN_WIN_PROB:
+            ml_candidates.append((ev_val, p_edge, t_abbr, side_nm, odds_v, m_prob, imp_p))
+        elif ev_val >= LEAN_TRUE_EV_MIN and p_edge >= LEAN_PROB_EDGE_MIN and m_prob >= LEAN_ML_MIN_WIN_PROB:
             ml_lean_candidates.append((ev_val, f"{t_abbr} ML ({format_american(odds_v)})"))
 
     if ml_candidates:
         ml_candidates.sort(key=lambda x: x[0], reverse=True)
-        ml_ev, ml_team, ml_side, ml_odds, ml_prob, ml_imp = ml_candidates[0]
+        ml_ev, _, ml_team, ml_side, ml_odds, ml_prob, ml_imp = ml_candidates[0]
         ml_pick = f"{ml_team} ML ({format_american(ml_odds)})"
-        ml_sweet = int(ml_ev >= config.SWEET_SPOT_EV_MIN)
+        ml_sweet = int(ml_ev >= SWEET_SPOT_TRUE_EV_MIN)
         ml_lean, ml_lean_ev = "", None
     else:
         ml_pick = "PASS"
-        ml_team, ml_side, ml_odds, ml_prob, ml_imp, ml_ev, ml_sweet = (
-            "",
-            "",
-            None,
-            max(home_win_prob, away_win_prob),
-            None,
-            max([v for v in (home_ml_ev, away_ml_ev) if v is not None], default=None),
-            0,
-        )
+        ml_team, ml_side, ml_odds, ml_sweet = "", "", None, 0
+        if ml_all_eval:
+            ml_all_eval.sort(key=lambda x: x[0], reverse=True)
+            ml_ev, ml_prob, ml_imp = ml_all_eval[0]
+        else:
+            ml_ev, ml_prob, ml_imp = None, max(home_win_prob, away_win_prob), None
+
         if ml_lean_candidates:
             ml_lean_candidates.sort(key=lambda x: x[0], reverse=True)
             ml_lean_ev, ml_lean = ml_lean_candidates[0]
         else:
             ml_lean, ml_lean_ev = "", None
 
+    # -------------------------------------------------------------------------
+    # 2. Puck Line Evaluation (True Expected ROI + Coherent Grid)
+    # -------------------------------------------------------------------------
     home_spread = espn_client.safe_float(row.get("home_spread"))
     away_spread = espn_client.safe_float(row.get("away_spread"))
     if home_spread is not None and away_spread is None:
@@ -5473,115 +5598,115 @@ def _evaluate_matchup_markets(
     home_sp_odds = espn_client.parse_american_odds(row.get("home_spread_odds"))
     away_sp_odds = espn_client.parse_american_odds(row.get("away_spread_odds"))
 
-    home_pl_prob = (
-        puck_line_prob_for_spread(grid_info, home_spread, is_home=True)
-        if home_spread is not None
-        else grid_info["p_home_minus_1_5"]
-    )
-    away_pl_prob = (
-        puck_line_prob_for_spread(grid_info, away_spread, is_home=False)
-        if away_spread is not None
-        else grid_info["p_away_plus_1_5"]
-    )
+    if home_spread is not None:
+        home_pl_prob, home_pl_push = puck_line_prob_and_push_for_spread(grid_info, home_spread, is_home=True)
+    else:
+        home_pl_prob, home_pl_push = grid_info["p_home_minus_1_5"], 0.0
+
+    if away_spread is not None:
+        away_pl_prob, away_pl_push = puck_line_prob_and_push_for_spread(grid_info, away_spread, is_home=False)
+    else:
+        away_pl_prob, away_pl_push = grid_info["p_away_plus_1_5"], 0.0
 
     home_pl_imp = american_to_implied_prob(home_sp_odds)
     away_pl_imp = american_to_implied_prob(away_sp_odds)
-    home_pl_ev = (home_pl_prob - home_pl_imp) if home_pl_imp is not None else None
-    away_pl_ev = (away_pl_prob - away_pl_imp) if away_pl_imp is not None else None
+    home_pl_edge = (home_pl_prob - home_pl_imp) if home_pl_imp is not None else None
+    away_pl_edge = (away_pl_prob - away_pl_imp) if away_pl_imp is not None else None
+    home_pl_ev = compute_true_ev(home_pl_prob, home_sp_odds, p_push=home_pl_push)
+    away_pl_ev = compute_true_ev(away_pl_prob, away_sp_odds, p_push=away_pl_push)
 
-    pl_candidates: List[Tuple[float, str, str, float, int, float, float]] = []
+    pl_candidates: List[Tuple[float, float, str, str, float, int, float, float]] = []
     pl_lean_candidates: List[Tuple[float, str]] = []
+    pl_all_eval: List[Tuple[float, float, Optional[float]]] = []
 
-    for ev_val, t_abbr, side_nm, sp_ln, odds_v, m_prob, imp_p in [
-        (home_pl_ev, home, "home", home_spread, home_sp_odds, home_pl_prob, home_pl_imp or 0.0),
-        (away_pl_ev, away, "away", away_spread, away_sp_odds, away_pl_prob, away_pl_imp or 0.0),
+    for ev_val, p_edge, t_abbr, side_nm, sp_ln, odds_v, m_prob, imp_p in [
+        (home_pl_ev, home_pl_edge, home, "home", home_spread, home_sp_odds, home_pl_prob, home_pl_imp),
+        (away_pl_ev, away_pl_edge, away, "away", away_spread, away_sp_odds, away_pl_prob, away_pl_imp),
     ]:
-        if ev_val is None or sp_ln is None or odds_v is None:
+        if ev_val is None or p_edge is None or sp_ln is None or odds_v is None or imp_p is None:
             continue
+        pl_all_eval.append((ev_val, m_prob, imp_p))
         sign_str = f"+{sp_ln:g}" if sp_ln > 0 else f"{sp_ln:g}"
         label = f"{t_abbr} {sign_str} ({format_american(odds_v)})"
-        if ev_val >= config.EV_EDGE_PL_MIN:
-            pl_candidates.append((ev_val, t_abbr, side_nm, sp_ln, odds_v, m_prob, imp_p))
-        elif ev_val >= LEAN_EV_PL_MIN:
+        if ev_val >= TRUE_EV_PL_MIN and p_edge >= PROB_EDGE_PL_MIN:
+            pl_candidates.append((ev_val, p_edge, t_abbr, side_nm, sp_ln, odds_v, m_prob, imp_p))
+        elif ev_val >= LEAN_TRUE_EV_MIN and p_edge >= LEAN_PROB_EDGE_MIN:
             pl_lean_candidates.append((ev_val, label))
 
     if pl_candidates:
         pl_candidates.sort(key=lambda x: x[0], reverse=True)
-        pl_ev, pl_team, pl_side, pl_line, pl_odds, pl_prob, pl_imp = pl_candidates[0]
+        pl_ev, _, pl_team, pl_side, pl_line, pl_odds, pl_prob, pl_imp = pl_candidates[0]
         pl_sign = f"+{pl_line:g}" if pl_line > 0 else f"{pl_line:g}"
         pl_pick = f"{pl_team} {pl_sign} ({format_american(pl_odds)})"
-        pl_sweet = int(pl_ev >= config.SWEET_SPOT_EV_MIN)
+        pl_sweet = int(pl_ev >= SWEET_SPOT_TRUE_EV_MIN)
         pl_lean, pl_lean_ev = "", None
     else:
         pl_pick = "PASS"
-        pl_team, pl_side, pl_line, pl_odds, pl_prob, pl_imp, pl_ev, pl_sweet = (
-            "",
-            "",
-            home_spread,
-            None,
-            None,
-            None,
-            max([v for v in (home_pl_ev, away_pl_ev) if v is not None], default=None),
-            0,
-        )
+        pl_team, pl_side, pl_line, pl_odds, pl_sweet = "", "", home_spread, None, 0
+        if pl_all_eval:
+            pl_all_eval.sort(key=lambda x: x[0], reverse=True)
+            pl_ev, pl_prob, pl_imp = pl_all_eval[0]
+        else:
+            pl_ev, pl_prob, pl_imp = None, None, None
+
         if pl_lean_candidates:
             pl_lean_candidates.sort(key=lambda x: x[0], reverse=True)
             pl_lean_ev, pl_lean = pl_lean_candidates[0]
         else:
             pl_lean, pl_lean_ev = "", None
 
+    # -------------------------------------------------------------------------
+    # 3. Game Totals Evaluation (Push-Adjusted True Expected ROI)
+    # -------------------------------------------------------------------------
     total_line = espn_client.safe_float(row.get("total_line"))
     over_odds = espn_client.parse_american_odds(row.get("over_odds"))
     under_odds = espn_client.parse_american_odds(row.get("under_odds"))
 
-    if total_line is not None:
-        tot_probs = discrete_total_probs(lambda_total, total_line, platt_a=platt_a, platt_b=platt_b)
-        over_prob = tot_probs["over_prob"]
-        under_prob = tot_probs["under_prob"]
-        push_prob = tot_probs["p_push"]
-    else:
-        tot_probs = discrete_total_probs(lambda_total, 6.0, platt_a=platt_a, platt_b=platt_b)
-        over_prob = tot_probs["over_prob"]
-        under_prob = tot_probs["under_prob"]
-        push_prob = tot_probs["p_push"]
+    eval_line = total_line if total_line is not None else 6.0
+    tot_probs = discrete_total_probs(lambda_total, eval_line, platt_a=platt_a, platt_b=platt_b)
+    over_prob = tot_probs["over_prob"]
+    under_prob = tot_probs["under_prob"]
+    push_prob = tot_probs["p_push"]
 
     over_imp = american_to_implied_prob(over_odds)
     under_imp = american_to_implied_prob(under_odds)
-    over_ev = (over_prob - over_imp) if (total_line is not None and over_imp is not None) else None
-    under_ev = (under_prob - under_imp) if (total_line is not None and under_imp is not None) else None
+    over_edge = (over_prob - over_imp) if (total_line is not None and over_imp is not None) else None
+    under_edge = (under_prob - under_imp) if (total_line is not None and under_imp is not None) else None
+    over_ev = compute_true_ev(over_prob, over_odds, p_push=push_prob) if total_line is not None else None
+    under_ev = compute_true_ev(under_prob, under_odds, p_push=push_prob) if total_line is not None else None
 
-    tot_candidates: List[Tuple[float, str, float, int, float, float]] = []
+    tot_candidates: List[Tuple[float, float, str, float, int, float, float]] = []
     tot_lean_candidates: List[Tuple[float, str]] = []
+    tot_all_eval: List[Tuple[float, float, Optional[float]]] = []
 
-    for ev_val, side_nm, odds_v, m_prob, imp_p in [
-        (over_ev, "OVER", over_odds, over_prob, over_imp or 0.0),
-        (under_ev, "UNDER", under_odds, under_prob, under_imp or 0.0),
+    for ev_val, p_edge, side_nm, odds_v, m_prob, imp_p in [
+        (over_ev, over_edge, "OVER", over_odds, over_prob, over_imp),
+        (under_ev, under_edge, "UNDER", under_odds, under_prob, under_imp),
     ]:
-        if ev_val is None or total_line is None or odds_v is None:
+        if ev_val is None or p_edge is None or total_line is None or odds_v is None or imp_p is None:
             continue
+        tot_all_eval.append((ev_val, m_prob, imp_p))
         label = f"{side_nm} {total_line:g} ({format_american(odds_v)})"
-        if ev_val >= config.EV_EDGE_TOTAL_MIN:
-            tot_candidates.append((ev_val, side_nm, total_line, odds_v, m_prob, imp_p))
-        elif ev_val >= LEAN_EV_TOTAL_MIN:
+        if ev_val >= TRUE_EV_TOTAL_MIN and p_edge >= PROB_EDGE_TOTAL_MIN:
+            tot_candidates.append((ev_val, p_edge, side_nm, total_line, odds_v, m_prob, imp_p))
+        elif ev_val >= LEAN_TRUE_EV_MIN and p_edge >= LEAN_PROB_EDGE_MIN:
             tot_lean_candidates.append((ev_val, label))
 
     if tot_candidates:
         tot_candidates.sort(key=lambda x: x[0], reverse=True)
-        tot_ev, tot_side, tot_ln, tot_odds, tot_prob, tot_imp = tot_candidates[0]
+        tot_ev, _, tot_side, tot_ln, tot_odds, tot_prob, tot_imp = tot_candidates[0]
         tot_pick = f"{tot_side} {tot_ln:g} ({format_american(tot_odds)})"
-        tot_sweet = int(tot_ev >= config.SWEET_SPOT_EV_MIN)
+        tot_sweet = int(tot_ev >= SWEET_SPOT_TRUE_EV_MIN)
         tot_lean, tot_lean_ev = "", None
     else:
         tot_pick = "PASS"
-        tot_side, tot_ln, tot_odds, tot_prob, tot_imp, tot_ev, tot_sweet = (
-            "",
-            total_line,
-            None,
-            None,
-            None,
-            max([v for v in (over_ev, under_ev) if v is not None], default=None),
-            0,
-        )
+        tot_side, tot_ln, tot_odds, tot_sweet = "", total_line, None, 0
+        if tot_all_eval:
+            tot_all_eval.sort(key=lambda x: x[0], reverse=True)
+            tot_ev, tot_prob, tot_imp = tot_all_eval[0]
+        else:
+            tot_ev, tot_prob, tot_imp = None, None, None
+
         if tot_lean_candidates:
             tot_lean_candidates.sort(key=lambda x: x[0], reverse=True)
             tot_lean_ev, tot_lean = tot_lean_candidates[0]
@@ -5650,9 +5775,10 @@ def project_slate(
     use_dailyfaceoff: bool = True,
 ) -> Tuple[pd.DataFrame, Dict[str, Dict[str, Any]]]:
     """
-    Generate calibrated projections on modern 18 MoneyPuck xG + ESPN features,
+    Generate calibrated projections on modern MoneyPuck xG + ESPN features,
     applying stationary multi-season MoneyPuck goalie GSAx/60 (goalies.py) and
-    empirical skater injury impacts (injuries.py) via the calibrated Poisson delta.
+    empirical skater injury impacts (injuries.py) in logit space, then anchoring
+    the calibrated Poisson grid to the final win probability.
     """
     slate = feat_df[feat_df["game_date_et"].astype(str) == str(target_date_et)].copy()
     if slate.empty:
@@ -5693,6 +5819,8 @@ def project_slate(
     w_log = cal["w_logit_ml"]
     t_a = cal["temp_a"]
     t_b = cal["temp_b"]
+    tau = cal["tau_tie_pull"]
+    eps = cal["eps_empty_net"]
     proj_rows: List[Dict[str, Any]] = []
 
     for idx, row in slate.iterrows():
@@ -5719,14 +5847,14 @@ def project_slate(
         cal_h_base = float(np.clip(0.5 * (lam_sum + cal_diff), config.MIN_EXPECTED_GOALS, config.MAX_EXPECTED_GOALS))
         cal_a_base = float(np.clip(0.5 * (lam_sum - cal_diff), config.MIN_EXPECTED_GOALS, config.MAX_EXPECTED_GOALS))
 
-        lam_h = float(
+        lam_h_init = float(
             np.clip(
                 cal_h_base - h_off_loss + a_def_loss + a_goalie_adj,
                 config.MIN_EXPECTED_GOALS,
                 config.MAX_EXPECTED_GOALS,
             )
         )
-        lam_a = float(
+        lam_a_init = float(
             np.clip(
                 cal_a_base - a_off_loss + h_def_loss + h_goalie_adj,
                 config.MIN_EXPECTED_GOALS,
@@ -5737,35 +5865,39 @@ def project_slate(
             np.clip(
                 float(raw_lam_t[idx])
                 + cal["tot_mean_shift"]
-                - 0.50 * (h_off_loss + a_off_loss)
-                + (h_def_loss + a_def_loss)
+                - 0.70 * (h_off_loss + a_off_loss)
+                + 0.80 * (h_def_loss + a_def_loss)
                 + (h_goalie_adj + a_goalie_adj),
                 3.50,
                 9.50,
             )
         )
 
-        base_grid = build_poisson_grid(
-            cal_h_base, cal_a_base, tau_tie=cal["tau_tie_pull"], eps_en=cal["eps_empty_net"]
-        )
-        adj_grid = build_poisson_grid(
-            lam_h, lam_a, tau_tie=cal["tau_tie_pull"], eps_en=cal["eps_empty_net"]
-        )
+        base_grid = build_poisson_grid(cal_h_base, cal_a_base, tau_tie=tau, eps_en=eps)
+        adj_grid_raw = build_poisson_grid(lam_h_init, lam_a_init, tau_tie=tau, eps_en=eps)
+
         raw_blend = float(np.clip(w_log * float(p_logit_ml[idx]) + (1.0 - w_log) * base_grid["home_win_prob"], 0.01, 0.99))
         temp_cal_prob = float(np.clip(expit(t_a + t_b * logit(raw_blend)), 0.02, 0.98))
-        live_delta = adj_grid["home_win_prob"] - base_grid["home_win_prob"]
-        blended_home_ml = float(np.clip(temp_cal_prob + live_delta, 0.02, 0.98))
+
+        # Logit-space Bayesian update for live goalie & injury adjustments
+        p_base_c = float(np.clip(base_grid["home_win_prob"], 0.02, 0.98))
+        p_adj_c = float(np.clip(adj_grid_raw["home_win_prob"], 0.02, 0.98))
+        live_logit_delta = float(logit(p_adj_c) - logit(p_base_c))
+        blended_home_ml = float(np.clip(expit(logit(temp_cal_prob) + live_logit_delta), 0.02, 0.98))
+
+        # Anchor Poisson grid to final calibrated Moneyline probability
+        lam_h, lam_a, coherent_grid = _solve_coherent_lambdas(
+            lam_h_init, lam_a_init, blended_home_ml, tau=tau, eps=eps
+        )
 
         mkt = _evaluate_matchup_markets(
             row,
             lam_h,
             lam_a,
             lam_t,
-            cal["tau_tie_pull"],
-            cal["eps_empty_net"],
+            coherent_grid,
             cal["tot_platt_a"],
             cal["tot_platt_b"],
-            blended_home_win_prob=blended_home_ml,
         )
 
         proj_rows.append(
@@ -5778,6 +5910,7 @@ def project_slate(
                 "status_desc": str(row.get("status_desc") or ""),
                 "home_score": espn_client.safe_int(row.get("home_score")),
                 "away_score": espn_client.safe_int(row.get("away_score")),
+                "is_so": espn_client.safe_int(row.get("is_so")) or 0,
                 "is_ot_so": espn_client.safe_int(row.get("is_ot_so")) or 0,
                 "away_team": away,
                 "home_team": home,
@@ -5949,7 +6082,7 @@ def _unit_risk_and_pnl(result: str, odds: Optional[int]) -> Tuple[float, float]:
 
 def _grade_row(row: Dict[str, Any], game_row: Dict[str, Any]) -> Dict[str, Any]:
     """Grade Moneyline, Puck Line, and Total picks on a completed ('post') NHL game."""
-    state = str(game_row.get("game_state") or "pre")
+    state = espn_client.clean_str(game_row.get("game_state") or "pre").lower()
     row["final_state"] = state
     if state != "post":
         return row
@@ -5966,9 +6099,9 @@ def _grade_row(row: Dict[str, Any], game_row: Dict[str, Any]) -> Dict[str, Any]:
     row["is_ot_so"] = espn_client.safe_int(game_row.get("is_ot_so")) or 0
 
     # 1. Moneyline Grading
-    ml_pick = str(row.get("ml_pick") or "PASS")
+    ml_pick = espn_client.clean_str(row.get("ml_pick")) or "PASS"
     if ml_pick != "PASS":
-        ml_side = str(row.get("ml_side") or "").lower()
+        ml_side = espn_client.clean_str(row.get("ml_side")).lower()
         ml_odds = espn_client.parse_american_odds(row.get("ml_odds"))
         if ml_odds is None:
             ml_odds = espn_client.parse_american_odds(
@@ -5992,9 +6125,9 @@ def _grade_row(row: Dict[str, Any], game_row: Dict[str, Any]) -> Dict[str, Any]:
         row["ml_pnl"] = 0.0
 
     # 2. Puck Line Grading (Official score incl. OT/SO)
-    pl_pick = str(row.get("pl_pick") or "PASS")
+    pl_pick = espn_client.clean_str(row.get("pl_pick")) or "PASS"
     if pl_pick != "PASS":
-        pl_side = str(row.get("pl_side") or "").lower()
+        pl_side = espn_client.clean_str(row.get("pl_side")).lower()
         pl_line = espn_client.safe_float(row.get("pl_line"))
         pl_odds = espn_client.parse_american_odds(row.get("pl_odds"))
         if pl_odds is None:
@@ -6024,9 +6157,9 @@ def _grade_row(row: Dict[str, Any], game_row: Dict[str, Any]) -> Dict[str, Any]:
         row["pl_pnl"] = 0.0
 
     # 3. Total Grading (Official final total incl. OT/SO)
-    tot_pick = str(row.get("total_pick") or "PASS")
+    tot_pick = espn_client.clean_str(row.get("total_pick")) or "PASS"
     if tot_pick != "PASS":
-        tot_side = str(row.get("total_side") or "").upper()
+        tot_side = espn_client.clean_str(row.get("total_side")).upper()
         tot_line = espn_client.safe_float(row.get("total_line"))
         tot_odds = espn_client.parse_american_odds(row.get("total_odds"))
         if tot_odds is None:
@@ -6073,9 +6206,8 @@ def update_forward_log(
     Upsert today's pre-game projections into data/forward_log.csv and grade completed games.
     Strict Pre-Tip Rules:
       - NEVER insert a brand-new game if live_state != 'pre' (prevents retroactive logging).
-      - Unstarted games (live_state == 'pre') overwrite morning rows at the 5:00 PM CT run
-        so closing lines & B2B goalie news are captured accurately.
-      - Once puck has dropped (live_state in ['in', 'post']), prior pre-game lines & picks
+      - Unstarted games (live_state == 'pre') refresh with latest closing lines & goalie news.
+      - Once puck drops (live_state in ['in', 'post']), prior pre-game lines & picks
         remain locked and are only graded upon completion.
     """
     config.ensure_directories()
@@ -6085,15 +6217,17 @@ def update_forward_log(
     log_map: Dict[str, Dict[str, Any]] = {}
     if not existing.empty:
         for _, r in existing.iterrows():
-            gid = str(r["game_id"])
-            log_map[gid] = r.to_dict()
+            gid = espn_client.clean_str(r["game_id"])
+            if gid:
+                log_map[gid] = r.to_dict()
 
     if proj_df is not None and not proj_df.empty:
         for _, p in proj_df.iterrows():
-            gid = str(p["game_id"])
-            live_state = str(p.get("game_state") or "pre").lower()
+            gid = espn_client.clean_str(p["game_id"])
+            if not gid:
+                continue
+            live_state = espn_client.clean_str(p.get("game_state") or "pre").lower()
 
-            # Only log or overwrite games that have NOT dropped the puck yet
             if live_state != "pre":
                 continue
 
@@ -6109,7 +6243,9 @@ def update_forward_log(
     games_index: Dict[str, Dict[str, Any]] = {}
     if games_df is not None and not games_df.empty:
         for _, g in games_df.iterrows():
-            games_index[str(g["game_id"])] = g.to_dict()
+            gid = espn_client.clean_str(g["game_id"])
+            if gid:
+                games_index[gid] = g.to_dict()
 
     for gid, rec in list(log_map.items()):
         g_row = games_index.get(gid)
@@ -6341,10 +6477,7 @@ def _badge(label: str, message: str, color: str) -> str:
 
 
 def _clean_opt_str(val: Any) -> str:
-    if val is None or (isinstance(val, float) and pd.isna(val)) or pd.isna(val):
-        return ""
-    s = str(val).strip()
-    return "" if s.lower() in {"nan", "none", "null"} else s
+    return espn_client.clean_str(val)
 
 
 def _goalie_last(short_name: Any) -> str:
@@ -6383,12 +6516,14 @@ def _fmt_ev(ev: Any) -> str:
     return f"+{pct:.1f}% EV" if pct >= 0 else f"{pct:.1f}% EV"
 
 
-def _fmt_ev_short(ev: Any) -> str:
-    v = espn_client.safe_float(ev)
-    if v is None:
-        return ""
-    pct = round(v * 100.0)
-    return f"+{pct}% EV" if pct >= 0 else f"{pct}% EV"
+def _ev_tier_icon(ev: float) -> str:
+    if ev >= project.DIAMOND_TRUE_EV_MIN:
+        return "💎"
+    if ev >= project.SWEET_SPOT_TRUE_EV_MIN:
+        return "⭐"
+    if ev >= 0.05:
+        return "🔥"
+    return ""
 
 
 def _count_slate_signals(proj_df: pd.DataFrame) -> Dict[str, int]:
@@ -6477,10 +6612,10 @@ def _top_edges_nba_style(
             if best_pl is None or ev > best_pl["ev"]:
                 line_val = float(r.get("pl_line") or 0.0)
                 cov_icon = "🛡️" if line_val > 0 else "⚔️"
-                tier_icon = "💎" if ev >= 0.08 else ("⭐" if ev >= 0.06 else "🔥")
+                tier_icon = _ev_tier_icon(ev)
                 best_pl = {
                     "ev": ev,
-                    "text": f"{cov_icon} **Best Puck Line:** {r['pl_pick']} • {_fmt_ev(ev)} {tier_icon}",
+                    "text": f"{cov_icon} **Best Puck Line:** {r['pl_pick']} • {_fmt_ev(ev)} {tier_icon}".strip(),
                 }
 
         tot_pick = str(r.get("total_pick") or "PASS")
@@ -6488,10 +6623,10 @@ def _top_edges_nba_style(
             ev = float(r.get("total_ev") or 0.0)
             if best_tot is None or ev > best_tot["ev"]:
                 dir_icon = "🔺" if str(r.get("total_side") or "").upper() == "OVER" else "🔻"
-                tier_icon = "💎" if ev >= 0.06 else "🔥"
+                tier_icon = _ev_tier_icon(ev)
                 best_tot = {
                     "ev": ev,
-                    "text": f"{dir_icon} **Best Total:** {r['away_team']}/{r['home_team']} {r['total_pick']} • {_fmt_ev(ev)} {tier_icon}",
+                    "text": f"{dir_icon} **Best Total:** {r['away_team']}/{r['home_team']} {r['total_pick']} • {_fmt_ev(ev)} {tier_icon}".strip(),
                 }
 
         ml_pick = str(r.get("ml_pick") or "PASS")
@@ -6500,10 +6635,10 @@ def _top_edges_nba_style(
             if best_ml is None or ev > best_ml["ev"]:
                 odds_val = espn_client.parse_american_odds(r.get("ml_odds")) or 0
                 dog_icon = "🐶" if odds_val > 0 else "👑"
-                tier_icon = "⭐" if ev >= 0.06 else ""
+                tier_icon = _ev_tier_icon(ev)
                 best_ml = {
                     "ev": ev,
-                    "text": f"{dog_icon} **Best Moneyline Value:** {r['ml_pick']} ({_fmt_ev(ev)}) {tier_icon}".strip(),
+                    "text": f"{dog_icon} **Best Moneyline Value:** {r['ml_pick']} • {_fmt_ev(ev)} {tier_icon}".strip(),
                 }
 
     lines = []
@@ -6528,7 +6663,12 @@ def _action_board_rows_nba(proj_df: pd.DataFrame) -> List[str]:
         if state == "post":
             a_sc = espn_client.safe_int(r.get("away_score"))
             h_sc = espn_client.safe_int(r.get("home_score"))
-            ot_str = " (OT)" if (espn_client.safe_int(r.get("is_ot_so")) or 0) == 1 else ""
+            if (espn_client.safe_int(r.get("is_so")) or 0) == 1:
+                ot_str = " (SO)"
+            elif (espn_client.safe_int(r.get("is_ot_so")) or 0) == 1:
+                ot_str = " (OT)"
+            else:
+                ot_str = ""
             status_str = f"🏁 *Final {a_sc}–{h_sc}{ot_str}*"
         elif state == "in":
             status_str = f"🔴 *LIVE ({r.get('status_desc') or 'In Play'})*"
@@ -6558,10 +6698,10 @@ def _action_board_rows_nba(proj_df: pd.DataFrame) -> List[str]:
             ev = float(r.get("pl_ev") or 0.0)
             pl_line = float(r.get("pl_line") or 0.0)
             cover_icon = "🛡️" if pl_line > 0 else "⚔️"
-            tier_icon = "💎" if ev >= 0.08 else ("⭐" if ev >= 0.06 else "🔥")
+            tier_icon = _ev_tier_icon(ev)
             pl_odds_str = project.format_american(espn_client.parse_american_odds(r.get("pl_odds")))
             pl_sign = f"+{pl_line:g}" if pl_line > 0 else f"{pl_line:g}"
-            pl_cell = f"{cover_icon} **{r['pl_team']} {pl_sign}** ({pl_odds_str}) • `{_fmt_ev(ev)}` {tier_icon}"
+            pl_cell = f"{cover_icon} **{r['pl_team']} {pl_sign}** ({pl_odds_str}) • `{_fmt_ev(ev)}` {tier_icon}".strip()
         elif pl_lean:
             pl_cell = f"👀 *{pl_lean}* • `{_fmt_ev(r.get('pl_lean_ev'))}`"
         else:
@@ -6574,10 +6714,10 @@ def _action_board_rows_nba(proj_df: pd.DataFrame) -> List[str]:
             ev = float(r.get("total_ev") or 0.0)
             side_str = str(r.get("total_side") or "").upper()
             dir_icon = "🔺" if side_str == "OVER" else "🔻"
-            tier_icon = "💎" if ev >= 0.06 else "🔥"
+            tier_icon = _ev_tier_icon(ev)
             tot_odds_str = project.format_american(espn_client.parse_american_odds(r.get("total_odds")))
             tot_line_val = espn_client.safe_float(r.get("total_line")) or 6.0
-            tot_cell = f"{dir_icon} **{side_str} {tot_line_val:g}** ({tot_odds_str}) • `{_fmt_ev(ev)}` {tier_icon}"
+            tot_cell = f"{dir_icon} **{side_str} {tot_line_val:g}** ({tot_odds_str}) • `{_fmt_ev(ev)}` {tier_icon}".strip()
         elif tot_lean:
             tot_cell = f"👀 *{tot_lean}* • `{_fmt_ev(r.get('total_lean_ev'))}`"
         else:
@@ -6594,13 +6734,13 @@ def _action_board_rows_nba(proj_df: pd.DataFrame) -> List[str]:
         if ml_pick != "PASS":
             ev = float(r.get("ml_ev") or 0.0)
             odds_val = espn_client.parse_american_odds(r.get("ml_odds")) or 0
-            tier_icon = "💎" if ev >= 0.08 else ("⭐" if ev >= 0.06 else "🔥")
+            tier_icon = _ev_tier_icon(ev)
             ml_icon = "🐶" if odds_val > 0 else "👑"
             odds_str = project.format_american(odds_val)
-            winner_cell = f"{ml_icon} **{r['ml_team']} ({odds_str})** • `{_fmt_ev_short(ev)}` {tier_icon}"
+            winner_cell = f"{ml_icon} **{r['ml_team']} ({odds_str})** • `{_fmt_ev(ev)}` {tier_icon}".strip()
         elif ml_lean:
-            ml_ev_short = _fmt_ev_short(r.get("ml_lean_ev"))
-            winner_cell = f"👀 *{ml_lean}* • `{ml_ev_short}`"
+            ml_ev_str = _fmt_ev(r.get("ml_lean_ev"))
+            winner_cell = f"👀 *{ml_lean}* • `{ml_ev_str}`"
         else:
             if home_win_p >= 0.50:
                 winner = str(r["home_team"])
@@ -6650,7 +6790,7 @@ def _previous_slate_nba_style(log_df: pd.DataFrame, today_et: str) -> List[str]:
     for _, r in slate.iterrows():
         h_s = espn_client.safe_int(r.get("home_score")) or 0
         a_s = espn_client.safe_int(r.get("away_score")) or 0
-        ot_str = " (OT)" if (espn_client.safe_int(r.get("is_ot_so")) or 0) == 1 else ""
+        ot_str = " (OT/SO)" if (espn_client.safe_int(r.get("is_ot_so")) or 0) == 1 else ""
         score_str = f"{r['away_team']} {a_s} – {r['home_team']} {h_s}{ot_str}"
 
         pl_pick = str(r.get("pl_pick") or "PASS")
@@ -6758,7 +6898,7 @@ def _math_drawer_nba(proj_df: pd.DataFrame) -> List[str]:
         return lines
 
     lines.append(
-        "| Matchup | Proj Score | Model Total | Book Total | Total Edge | Model PL | Book PL | Book ML (A/H) | Home Win % | Goalies (Away vs Home) |"
+        "| Matchup | Proj Score (Reg) | Model Total (Final) | Book Total | Total Edge | Model Spread | Book PL | Book ML (A/H) | Home Win % | Goalies (Away vs Home) |"
     )
     lines.append("| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |")
 
@@ -6778,8 +6918,8 @@ def _math_drawer_nba(proj_df: pd.DataFrame) -> List[str]:
         else:
             t_edge_str = "—"
 
-        model_spread = lam_a - lam_h
-        model_pl_str = f"{'Home' if model_spread >= 0 else 'Away'} {abs(model_spread):+.1f}"
+        model_home_spread = lam_a - lam_h
+        model_pl_str = f"{h_team} {model_home_spread:+.1f}"
 
         book_spread = espn_client.safe_float(r.get("home_spread"))
         if book_spread is not None:
@@ -6884,6 +7024,7 @@ def render_dashboard(
     tomorrow_et: Optional[str] = None,
     tomorrow_inj: Optional[Dict[str, Dict[str, Any]]] = None,
 ) -> str:
+    _ = tomorrow_inj
     config.ensure_directories()
     dt_now = datetime.now(CT_ZONE)
     time_str = dt_now.strftime("%b %d, %Y · %I:%M %p CT").replace(" 0", " ")
@@ -6917,9 +7058,9 @@ def render_dashboard(
         "",
         badges_row,
         "",
-        f"**Last Sync:** {time_str} | **Engine:** Calibrated 11×11 Poisson Grid · MoneyPuck xG & GSAx/60 · Live Goalies (DFO + ESPN) · Strict `.shift(1)` + Two-Pass SOS",
+        f"**Last Sync:** {time_str} | **Engine:** Coherent Calibrated 11×11 Poisson Grid · MoneyPuck xG & GSAx/60 · Live Goalies (DFO + ESPN) · Strict `.shift(1)` + Two-Pass SOS",
         "",
-        f"⚡ **Slate Pulse:** {pulse['games']} Games ({pulse['pre']} Pre-Game) · 🎯 **{pulse['plays']} +EV Plays** ({pulse['sweet']} 🔥 Sweet Spot) · 👀 {pulse['leans']} Leans · ⚠️ {pulse['b2b']} B2B",
+        f"⚡ **Slate Pulse:** {pulse['games']} Games ({pulse['pre']} Pre-Game) · 🎯 **{pulse['plays']} +EV Plays** ({pulse['sweet']} ⭐ Sweet Spot) · 👀 {pulse['leans']} Leans · ⚠️ {pulse['b2b']} B2B",
         "",
         "---",
         "",
@@ -6927,7 +7068,7 @@ def render_dashboard(
         "",
         "| Model Segment | Record | Win % | Net Profit | ROI |",
         "| :--- | :---: | :---: | :---: | :---: |",
-        f"| ⭐ **Sweet Spot Plays (EV ≥ 6%)** | {_fmt_record_nba(perf['sweet'])} | {_fmt_pct(perf['sweet']['win_pct'])} | {_fmt_pnl_nba(perf['sweet']['pnl'])} | {_fmt_roi_nba(perf['sweet']['roi'])} |",
+        f"| ⭐ **Sweet Spot Plays (EV ≥ 8%)** | {_fmt_record_nba(perf['sweet'])} | {_fmt_pct(perf['sweet']['win_pct'])} | {_fmt_pnl_nba(perf['sweet']['pnl'])} | {_fmt_roi_nba(perf['sweet']['roi'])} |",
         f"| 🛡️ **Puck Lines ATS (-1.5 / +1.5)** | {_fmt_record_nba(perf['pl'])} | {_fmt_pct(perf['pl']['win_pct'])} | {_fmt_pnl_nba(perf['pl']['pnl'])} | {_fmt_roi_nba(perf['pl']['roi'])} |",
         f"| 🔺 **Dedicated Totals (Over/Under)** | {_fmt_record_nba(perf['total'])} | {_fmt_pct(perf['total']['win_pct'])} | {_fmt_pnl_nba(perf['total']['pnl'])} | {_fmt_roi_nba(perf['total']['roi'])} |",
         f"| 🐶 **+EV Moneylines (Real Odds)** | {_fmt_record_nba(perf['ml'])} | {_fmt_pct(perf['ml']['win_pct'])} | {_fmt_pnl_nba(perf['ml']['pnl'])} | {_fmt_roi_nba(perf['ml']['roi'])} |",
@@ -6954,7 +7095,7 @@ def render_dashboard(
     lines.extend(
         [
             "",
-            "> **Legend:** ⭐ Sweet Spot (EV ≥ 6%) • 💎 Diamond Edge (EV ≥ 8%) • 🔥 Strong (EV ≥ 4%) • 🛡️ Dog Cover • ⚔️ Fav Cover • 🔺 Over • 🔻 Under • 👑 Fav Winner • 🐶 Dog Winner • 🥅 Goalies (✅Conf 🟡Prob 🔄Proj) • `—` Pass",
+            "> **Legend:** 💎 Diamond Edge (EV ≥ 11%) • ⭐ Sweet Spot (EV ≥ 8%) • 🔥 Strong (+EV ≥ 5%) • 🛡️ Dog Cover • ⚔️ Fav Cover • 🔺 Over • 🔻 Under • 👑 Fav Winner • 🐶 Dog Winner • 🥅 Goalies (✅Conf 🟡Prob 🔄Proj) • `—` Pass",
             "",
             "---",
             "",
