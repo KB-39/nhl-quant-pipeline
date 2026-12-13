@@ -9,7 +9,7 @@ Act as an elite Sports Data Scientist, Quantitative Hedge Fund Risk Manager, and
 
 === CURRENT SYSTEM ARCHITECTURE & MATHEMATICAL ENGINE ===
 1. Data Lineage & Normalization:
-   - Covers 2023–2026 NHL regular season & Stanley Cup playoff games (~4,700 total games). Arizona Coyotes (ARI) lineage maps cleanly to Utah (UTA).
+   - Covers 2023–2027 NHL regular season & Stanley Cup playoff games (~4,700+ total games). Arizona Coyotes (ARI) lineage maps cleanly to Utah (UTA).
    - Regulation vs. Shootout Normalization: ESPN awards a "+1 ghost goal" in shootouts (SO). We track true on-ice hockey goals cleanly (stripping the shootout ghost goal) so shootout coin flips never distort offensive or defensive goal rates.
 2. Feature Engineering (features.py):
    - Strictly causal .shift(1) with zero lookahead leakage.
@@ -17,28 +17,21 @@ Act as an elite Sports Data Scientist, Quantitative Hedge Fund Risk Manager, and
    - Composite weighting: 60% Season Baseline + 40% Trailing 10G on Two-Pass Strength-of-Schedule (SOS) Goals and Shots.
    - Dedicated Totals features: 50% Trailing 10G + 50% Trailing 5G pace, combined xG/SOG, combined PDO (SH% + SV%), special teams matchups (PP vs PK), and B2B rest context.
 3. Machine Learning Modeling (model.py - cal_version = 12):
-   - Direct training regression runs on modern 2024–2026 era (3,310 games) with exponential time-decay sample_weight (half-life ~1,600 games) so modern parity dominates over older 2023 play.
-   - Unified Symmetric Team-Goal RidgeCV (trained across 2*N team-games with is_home flag) eliminating alpha asymmetry between home and away.
+   - Direct training regression runs on modern 2024–present era (season >= 2025) with exponential time-decay sample_weight (scale=1,600 games) so modern parity dominates over older play.
+   - Unified Symmetric Team-Goal Time-Series Ridge (trained across 2*N team-games with is_home flag) eliminating alpha asymmetry between home and away.
    - Direct Moneyline LogisticRegression on (Home - Away) feature differentials.
    - Calibration Engine: Optimized blend (w_logit_ml) between Direct Logistic and Poisson grid, Temperature recalibration (temp_a, temp_b) preventing favorite overconfidence, and late-game goalie-pull calibration (tau regulation tie rate, eps empty-net cover rate).
-   - Dedicated Totals RidgeCV with Platt recalibration across 5.5, 6.0 (non-push), and 6.5.
+   - Dedicated Totals Time-Series Ridge with Platt recalibration across 5.5, 6.0 (non-push), and 6.5.
 4. Starting Goalies & Injuries (goalies.py & injuries.py):
    - 3-tier starting goalie resolution: DailyFaceoff (Confirmed/Likely) -> ESPN probables -> player_gamelogs healthy #1 starter or B2B #2 backup.
    - Stationary multi-season Bayesian goalie pooling from MoneyPuck GSAx/60 (K=2,400 min / 40 starts) and SV% (K=1,200 shots), regressed with a 0.70 factor and clamped [-0.22, +0.26] to prevent small-sample rookie distortion.
    - Empirical Skater Injury GAR (injuries.py): Replacement-level offensive/defensive dropoff, 14-day ghost filter (baked in if inactive >14 days), capped at 0.50G.
 5. Betting Mechanics & Closing-Line Logging (forward_log.py):
    - Closing-Line Freeze: Games are updated pre-game, but permanently locked in forward_log.csv the instant puck drops (game_state != 'pre').
-   - Odds guards: abs(val) >= 100 enforced on all American odds to prevent percentage trend splits from masquerading as betting odds.
+   - Odds guards: abs(val) >= 100 enforced on all American odds; Spreads and Totals merged atomically per line.
    - Flat unit sizing: Risk to win 1.00u on negative favorites (|odds|/100 to win 1.0u); Risk 1.00u on positive underdogs to win (odds/100).
 6. Dashboard & Reporting (signals.py & README.md):
-   - NBA-style executive dashboard with Shields.io status/P&L badges, Slate Pulse, Performance & P&L table, Top Edges, 4-column Action Board, Previous Slate Results audit, and collapsible drawers for Injuries, Math, and Validation/P&L curve.
-
-=== CURRENT LIVE PERFORMANCE STATUS ===
-- Cumulative Live Track Record (Dec 10–12 slates): 14W – 8L (63.6%), +7.08u Net Profit, +22.6% ROI.
-- Moneylines (+EV): 6W – 2L (75.0%), +4.50u.
-- Puck Lines ATS: 5W – 3L (62.5%), +2.64u.
-- All-Game Outright Winners: 17W – 11L (60.7%).
-- Model Diagnostics: Unseen holdout Brier = 0.2388 (surpassing the 0.23850 benchmark), Side Live Goal MAE = 1.38.
+   - Executive dashboard with Shields.io status/P&L badges, Slate Pulse, Performance & P&L table, Top Edges, 4-column Action Board, Previous Slate Results audit, and collapsible drawers for Injuries, Math, and Validation/P&L curve.
 
 Below is the complete, full-text source code for every file in the repository.
 Confirm that you understand all domain rules, mathematical frameworks, and the iPhone full-file plain-text requirement. Await my instructions for what we are reviewing or updating next.
@@ -471,6 +464,19 @@ PROVIDER_PRIORITY = {
 }
 BLOCKED_PROVIDERS = {"numberfire", "bpi", "fpi", "espn analytics"}
 
+ODDS_FIELDS = (
+    "odds_provider",
+    "home_ml",
+    "away_ml",
+    "home_spread",
+    "away_spread",
+    "home_spread_odds",
+    "away_spread_odds",
+    "total_line",
+    "over_odds",
+    "under_odds",
+)
+
 
 def get_session() -> requests.Session:
     """Return a thread-local pooled requests.Session without spoofed browser UA."""
@@ -572,14 +578,33 @@ def fetch_scoreboards_parallel(
 # =============================================================================
 # SAFE TYPE PARSING & AMERICAN ODDS GUARDS
 # =============================================================================
+def _is_missing(val: Any) -> bool:
+    if val is None:
+        return True
+    if isinstance(val, bool):
+        return False
+    if isinstance(val, float) and math.isnan(val):
+        return True
+    try:
+        if pd.isna(val):
+            return True
+    except Exception:
+        pass
+    s = str(val).strip().lower()
+    return s in {"", "nan", "<na>", "none", "null", "n/a", "-", "--"}
+
+
+def clean_str(val: Any) -> str:
+    if _is_missing(val):
+        return ""
+    return str(val).strip()
+
+
 def safe_float(val: Any) -> Optional[float]:
-    if val is None or isinstance(val, bool):
+    if _is_missing(val) or isinstance(val, bool):
         return None
     try:
-        s = str(val).strip()
-        if not s or s.lower() in {"nan", "none", "null", "n/a", "-", "--"}:
-            return None
-        num = float(s)
+        num = float(str(val).strip())
         return num if math.isfinite(num) else None
     except Exception:
         return None
@@ -596,11 +621,9 @@ def parse_american_odds(val: Any) -> Optional[int]:
     Prevents ESPN percentage trend splits (e.g., 49.07%) or spreads (-1.5)
     from ever being mistaken for American betting odds.
     """
-    if val is None or isinstance(val, bool):
+    if _is_missing(val) or isinstance(val, bool):
         return None
     raw = str(val).strip().upper()
-    if not raw or raw in {"NAN", "NONE", "NULL", "N/A", "-", "--"}:
-        return None
     if raw in {"EVEN", "EV", "PK", "PICK"}:
         return 100
 
@@ -618,11 +641,9 @@ def parse_american_odds(val: Any) -> Optional[int]:
 
 
 def parse_line_number(val: Any) -> Optional[float]:
-    if val is None or isinstance(val, bool):
+    if _is_missing(val) or isinstance(val, bool):
         return None
     raw = str(val).strip().lower()
-    if not raw or raw in {"nan", "none", "null", "n/a", "-", "--"}:
-        return None
     if raw[0] in {"o", "u"} and len(raw) > 1:
         raw = raw[1:].strip()
     if raw in {"pk", "pick", "even"}:
@@ -631,11 +652,9 @@ def parse_line_number(val: Any) -> Optional[float]:
 
 
 def parse_toi_minutes(val: Any) -> float:
-    if val is None:
+    if _is_missing(val):
         return 0.0
     s = str(val).strip()
-    if not s or s in {"-", "--", "nan", "None"}:
-        return 0.0
     if ":" in s:
         parts = s.split(":")
         try:
@@ -657,7 +676,7 @@ def parse_toi_minutes(val: Any) -> float:
 def extract_probable_goalie(competitor: Optional[Dict[str, Any]]) -> Tuple[str, str, str]:
     """
     Extract (goalie_id, goalie_name, status_label) from ESPN competitor['probables'].
-    Safely handles dict or string subfields; returns ("", "", "") if unavailable.
+    Safely handles dict or string subfields; guards against 'unconfirmed' substring bug.
     """
     if not isinstance(competitor, dict):
         return ("", "", "")
@@ -710,8 +729,14 @@ def extract_probable_goalie(competitor: Optional[Dict[str, Any]]) -> Tuple[str, 
             st_text = st_raw.strip()
 
         st_low = st_text.lower()
-        if "confirm" in st_low or "starter" in st_low:
+        if (
+            ("unconfirm" not in st_low)
+            and ("not confirm" not in st_low)
+            and ("confirm" in st_low or "starter" in st_low)
+        ):
             status_lbl = "Confirmed"
+        elif "likely" in st_low or "expect" in st_low:
+            status_lbl = "Likely"
         else:
             status_lbl = "Probable"
         return (gid, name, status_lbl)
@@ -720,7 +745,7 @@ def extract_probable_goalie(competitor: Optional[Dict[str, Any]]) -> Tuple[str, 
 
 
 # =============================================================================
-# ODDS EXTRACTION & STICKY ODDS CACHE
+# ODDS EXTRACTION & STICKY ODDS CACHE (ATOMIC PER MARKET)
 # =============================================================================
 def _extract_nested_odds_val(node: Any, *keys: str) -> Any:
     cur = node
@@ -766,15 +791,20 @@ def _extract_odds_from_entry(
         _extract_nested_odds_val(odd, "moneyline", "away", "open", "odds"),
         _extract_nested_odds_val(odd, "moneyline", "away", "odds"),
     ]
-    home_ml = next((parse_american_odds(c) for c in home_ml_candidates if parse_american_odds(c) is not None), None)
-    away_ml = next((parse_american_odds(c) for c in away_ml_candidates if parse_american_odds(c) is not None), None)
+    home_ml = next(
+        (parse_american_odds(c) for c in home_ml_candidates if parse_american_odds(c) is not None),
+        None,
+    )
+    away_ml = next(
+        (parse_american_odds(c) for c in away_ml_candidates if parse_american_odds(c) is not None),
+        None,
+    )
 
     home_spread_candidates = [
         _extract_nested_odds_val(home_obj, "current", "pointSpread", "american"),
         _extract_nested_odds_val(home_obj, "current", "pointSpread", "alternateDisplayValue"),
         _extract_nested_odds_val(odd, "pointSpread", "home", "close", "line"),
         _extract_nested_odds_val(odd, "pointSpread", "home", "open", "line"),
-        odd.get("spread"),
     ]
     away_spread_candidates = [
         _extract_nested_odds_val(away_obj, "current", "pointSpread", "american"),
@@ -797,8 +827,21 @@ def _extract_odds_from_entry(
             away_spread = round(val, 2)
             break
 
+    if home_spread is None and away_spread is None:
+        raw_sp = parse_line_number(odd.get("spread"))
+        if raw_sp is not None and 0.5 <= abs(raw_sp) <= 4.5:
+            if home_obj.get("favorite") is True and away_obj.get("favorite") is not True:
+                home_spread = round(-abs(raw_sp), 2)
+                away_spread = round(abs(raw_sp), 2)
+            elif away_obj.get("favorite") is True and home_obj.get("favorite") is not True:
+                home_spread = round(abs(raw_sp), 2)
+                away_spread = round(-abs(raw_sp), 2)
+            else:
+                home_spread = round(raw_sp, 2)
+                away_spread = round(-raw_sp, 2)
+
     details = str(odd.get("details") or "").strip().upper()
-    if details and home_spread is not None:
+    if details:
         m = re.match(r"^([A-Z]{2,4})\s+([+-]?\d+(?:\.\d+)?)$", details)
         if m:
             det_team = config.normalize_team(abbr=m.group(1))
@@ -892,11 +935,23 @@ def _extract_odds_from_entry(
     }
 
 
+def _same_num(a: Any, b: Any) -> bool:
+    fa = safe_float(a)
+    fb = safe_float(b)
+    if fa is None or fb is None:
+        return False
+    return abs(fa - fb) < 1e-6
+
+
 def extract_best_odds(
     odds_list: Optional[List[Dict[str, Any]]],
     home_abbr: str,
     away_abbr: str,
 ) -> Dict[str, Any]:
+    """
+    Select best available provider odds atomically per market so Spread lines/juice
+    and Total lines/juice are never mixed across providers with different numbers.
+    """
     merged: Dict[str, Any] = {
         "odds_provider": "",
         "home_ml": None,
@@ -916,60 +971,184 @@ def extract_best_odds(
         [o for o in odds_list if isinstance(o, dict)],
         key=lambda x: _provider_rank(x)[0],
     )
+    parsed_entries: List[Dict[str, Any]] = []
     for entry in ranked:
         rank, _ = _provider_rank(entry)
         if rank >= 999:
             continue
         parsed = _extract_odds_from_entry(entry, home_abbr, away_abbr)
-        if not parsed:
-            continue
-        if not merged["odds_provider"] and parsed.get("odds_provider"):
-            if any(
-                parsed.get(k) is not None
-                for k in ("home_ml", "away_ml", "home_spread", "total_line")
+        if parsed:
+            parsed_entries.append(parsed)
+
+    if not parsed_entries:
+        return merged
+
+    # 1. Moneyline (prefer highest-priority provider with BOTH sides)
+    ml_complete = [
+        p for p in parsed_entries if p.get("home_ml") is not None and p.get("away_ml") is not None
+    ]
+    if ml_complete:
+        p0 = ml_complete[0]
+        merged["home_ml"] = p0["home_ml"]
+        merged["away_ml"] = p0["away_ml"]
+        if not merged["odds_provider"] and p0.get("odds_provider"):
+            merged["odds_provider"] = p0["odds_provider"]
+    else:
+        for p in parsed_entries:
+            if merged["home_ml"] is None and p.get("home_ml") is not None:
+                merged["home_ml"] = p["home_ml"]
+            if merged["away_ml"] is None and p.get("away_ml") is not None:
+                merged["away_ml"] = p["away_ml"]
+            if not merged["odds_provider"] and p.get("odds_provider") and (
+                p.get("home_ml") is not None or p.get("away_ml") is not None
             ):
-                merged["odds_provider"] = parsed["odds_provider"]
-        for field in (
-            "home_ml",
-            "away_ml",
-            "home_spread",
-            "away_spread",
-            "home_spread_odds",
-            "away_spread_odds",
-            "total_line",
-            "over_odds",
-            "under_odds",
-        ):
-            if merged[field] is None and parsed.get(field) is not None:
-                merged[field] = parsed[field]
+                merged["odds_provider"] = p["odds_provider"]
+
+    # 2. Puck Line Spread (atomic per home_spread line)
+    sp_complete = [
+        p
+        for p in parsed_entries
+        if p.get("home_spread") is not None
+        and p.get("home_spread_odds") is not None
+        and p.get("away_spread_odds") is not None
+    ]
+    sp_base_pool = sp_complete if sp_complete else [
+        p for p in parsed_entries if p.get("home_spread") is not None
+    ]
+    if sp_base_pool:
+        p0 = sp_base_pool[0]
+        merged["home_spread"] = p0["home_spread"]
+        merged["away_spread"] = p0["away_spread"]
+        merged["home_spread_odds"] = p0["home_spread_odds"]
+        merged["away_spread_odds"] = p0["away_spread_odds"]
+        if not merged["odds_provider"] and p0.get("odds_provider"):
+            merged["odds_provider"] = p0["odds_provider"]
+
+        # Only fill missing spread juice from another provider with the exact same line
+        for p in parsed_entries:
+            if not _same_num(p.get("home_spread"), merged["home_spread"]):
+                continue
+            if merged["home_spread_odds"] is None and p.get("home_spread_odds") is not None:
+                merged["home_spread_odds"] = p["home_spread_odds"]
+            if merged["away_spread_odds"] is None and p.get("away_spread_odds") is not None:
+                merged["away_spread_odds"] = p["away_spread_odds"]
+
+    # 3. Game Total (atomic per total_line)
+    tot_complete = [
+        p
+        for p in parsed_entries
+        if p.get("total_line") is not None
+        and p.get("over_odds") is not None
+        and p.get("under_odds") is not None
+    ]
+    tot_base_pool = tot_complete if tot_complete else [
+        p for p in parsed_entries if p.get("total_line") is not None
+    ]
+    if tot_base_pool:
+        p0 = tot_base_pool[0]
+        merged["total_line"] = p0["total_line"]
+        merged["over_odds"] = p0["over_odds"]
+        merged["under_odds"] = p0["under_odds"]
+        if not merged["odds_provider"] and p0.get("odds_provider"):
+            merged["odds_provider"] = p0["odds_provider"]
+
+        # Only fill missing total juice from another provider with the exact same total_line
+        for p in parsed_entries:
+            if not _same_num(p.get("total_line"), merged["total_line"]):
+                continue
+            if merged["over_odds"] is None and p.get("over_odds") is not None:
+                merged["over_odds"] = p["over_odds"]
+            if merged["under_odds"] is None and p.get("under_odds") is not None:
+                merged["under_odds"] = p["under_odds"]
 
     return merged
 
 
+def _sanitize_odds_dict(raw: Optional[Dict[str, Any]]) -> Dict[str, Any]:
+    src = raw or {}
+    h_sp = safe_float(src.get("home_spread"))
+    a_sp = safe_float(src.get("away_spread"))
+    if h_sp is not None and a_sp is None:
+        a_sp = round(-h_sp, 2)
+    elif a_sp is not None and h_sp is None:
+        h_sp = round(-a_sp, 2)
+
+    return {
+        "odds_provider": clean_str(src.get("odds_provider")),
+        "home_ml": parse_american_odds(src.get("home_ml")),
+        "away_ml": parse_american_odds(src.get("away_ml")),
+        "home_spread": h_sp,
+        "away_spread": a_sp,
+        "home_spread_odds": parse_american_odds(src.get("home_spread_odds")),
+        "away_spread_odds": parse_american_odds(src.get("away_spread_odds")),
+        "total_line": safe_float(src.get("total_line")),
+        "over_odds": parse_american_odds(src.get("over_odds")),
+        "under_odds": parse_american_odds(src.get("under_odds")),
+    }
+
+
 def merge_odds_dicts(primary: Dict[str, Any], fallback: Dict[str, Any]) -> Dict[str, Any]:
-    out = dict(primary or {})
-    for field in (
-        "odds_provider",
+    """
+    Merge two odds dictionaries atomically per market so missing juice from
+    `fallback` is only borrowed when `fallback` quotes the identical line.
+    """
+    out = _sanitize_odds_dict(primary)
+    fb = _sanitize_odds_dict(fallback)
+
+    if not out["odds_provider"] and fb["odds_provider"]:
+        out["odds_provider"] = fb["odds_provider"]
+
+    # 1. Moneyline
+    if out["home_ml"] is None and out["away_ml"] is None:
+        out["home_ml"] = fb["home_ml"]
+        out["away_ml"] = fb["away_ml"]
+    else:
+        if out["home_ml"] is None and fb["home_ml"] is not None:
+            out["home_ml"] = fb["home_ml"]
+        if out["away_ml"] is None and fb["away_ml"] is not None:
+            out["away_ml"] = fb["away_ml"]
+
+    # 2. Puck Line (atomic per home_spread)
+    if out["home_spread"] is None:
+        if fb["home_spread"] is not None:
+            out["home_spread"] = fb["home_spread"]
+            out["away_spread"] = fb["away_spread"]
+            out["home_spread_odds"] = fb["home_spread_odds"]
+            out["away_spread_odds"] = fb["away_spread_odds"]
+    elif _same_num(out["home_spread"], fb["home_spread"]):
+        if out["home_spread_odds"] is None and fb["home_spread_odds"] is not None:
+            out["home_spread_odds"] = fb["home_spread_odds"]
+        if out["away_spread_odds"] is None and fb["away_spread_odds"] is not None:
+            out["away_spread_odds"] = fb["away_spread_odds"]
+
+    # 3. Game Total (atomic per total_line)
+    if out["total_line"] is None:
+        if fb["total_line"] is not None:
+            out["total_line"] = fb["total_line"]
+            out["over_odds"] = fb["over_odds"]
+            out["under_odds"] = fb["under_odds"]
+    elif _same_num(out["total_line"], fb["total_line"]):
+        if out["over_odds"] is None and fb["over_odds"] is not None:
+            out["over_odds"] = fb["over_odds"]
+        if out["under_odds"] is None and fb["under_odds"] is not None:
+            out["under_odds"] = fb["under_odds"]
+
+    return out
+
+
+def odds_incomplete(odds: Dict[str, Any]) -> bool:
+    """Check if any core line or juice field is missing (NaN-safe)."""
+    required = (
         "home_ml",
         "away_ml",
         "home_spread",
-        "away_spread",
         "home_spread_odds",
         "away_spread_odds",
         "total_line",
         "over_odds",
         "under_odds",
-    ):
-        cur = out.get(field)
-        fb = (fallback or {}).get(field)
-        if (cur is None or cur == "" or (isinstance(cur, float) and math.isnan(cur))) and fb is not None:
-            out[field] = fb
-    return out
-
-
-def odds_incomplete(odds: Dict[str, Any]) -> bool:
-    required = ("home_ml", "away_ml", "home_spread", "total_line")
-    return any(odds.get(k) is None for k in required)
+    )
+    return any(_is_missing((odds or {}).get(k)) for k in required)
 
 
 def load_odds_cache() -> Dict[str, Dict[str, Any]]:
@@ -983,21 +1162,10 @@ def load_odds_cache() -> Dict[str, Dict[str, Any]]:
         return {}
     cache: Dict[str, Dict[str, Any]] = {}
     for _, row in df.iterrows():
-        gid = str(row.get("game_id") or "").strip()
+        gid = clean_str(row.get("game_id"))
         if not gid:
             continue
-        cache[gid] = {
-            "odds_provider": "" if pd.isna(row.get("odds_provider")) else str(row.get("odds_provider")),
-            "home_ml": parse_american_odds(row.get("home_ml")),
-            "away_ml": parse_american_odds(row.get("away_ml")),
-            "home_spread": safe_float(row.get("home_spread")),
-            "away_spread": safe_float(row.get("away_spread")),
-            "home_spread_odds": parse_american_odds(row.get("home_spread_odds")),
-            "away_spread_odds": parse_american_odds(row.get("away_spread_odds")),
-            "total_line": safe_float(row.get("total_line")),
-            "over_odds": parse_american_odds(row.get("over_odds")),
-            "under_odds": parse_american_odds(row.get("under_odds")),
-        }
+        cache[gid] = _sanitize_odds_dict(row.to_dict())
     return cache
 
 
@@ -1007,13 +1175,30 @@ def update_odds_cache(
     game_state: str,
     fresh_odds: Dict[str, Any],
 ) -> Dict[str, Any]:
+    """
+    Maintain sticky pre-game closing lines:
+      - pre: fresh_odds overrides cached atomically and persists to odds_cache.
+      - in: strictly returns cached pre-game lines (never writes live in-game odds).
+      - post: returns cached if present; only backfills missing historical closing odds.
+    """
     gid = str(game_id)
+    state = str(game_state or "pre").lower()
     cached = cache.get(gid, {})
-    if game_state == "pre":
-        combined = merge_odds_dicts(fresh_odds, cached)
-    else:
-        combined = merge_odds_dicts(cached, fresh_odds)
 
+    if state == "pre":
+        combined = merge_odds_dicts(fresh_odds, cached)
+        if any(
+            combined.get(k) is not None
+            for k in ("home_ml", "away_ml", "home_spread", "total_line")
+        ):
+            cache[gid] = combined
+        return combined
+
+    if state == "in":
+        return _sanitize_odds_dict(cached) if cached else _sanitize_odds_dict({})
+
+    # state == "post"
+    combined = merge_odds_dicts(cached, fresh_odds)
     if any(
         combined.get(k) is not None
         for k in ("home_ml", "away_ml", "home_spread", "total_line")
@@ -1228,10 +1413,20 @@ def parse_summary_boxscore_and_odds(
         )
 
     probables_out: Dict[str, str] = {}
+    header_is_so = False
     header = summary.get("header") or {}
     h_comps = header.get("competitions") or []
     if h_comps and isinstance(h_comps[0], dict):
-        for comp_team in h_comps[0].get("competitors") or []:
+        h_comp0 = h_comps[0]
+        h_st = h_comp0.get("status") or {}
+        h_st_type = h_st.get("type") or {}
+        h_st_text = " ".join(
+            str(h_st_type.get(k) or "") for k in ("description", "shortDetail", "detail")
+        ).upper()
+        if re.search(r"\bSO\b", h_st_text) or "SHOOTOUT" in h_st_text or "/SO" in h_st_text:
+            header_is_so = True
+
+        for comp_team in h_comp0.get("competitors") or []:
             if not isinstance(comp_team, dict):
                 continue
             ha = str(comp_team.get("homeAway") or "").lower()
@@ -1274,11 +1469,12 @@ def parse_summary_boxscore_and_odds(
                 if k:
                     stat_map[k] = val_str
 
-            sog = (
-                safe_float(stat_map.get("shotstotal"))
-                or safe_float(stat_map.get("shotsongoal"))
-                or safe_float(stat_map.get("shots"))
-            )
+            sog = safe_float(stat_map.get("shotstotal"))
+            if sog is None:
+                sog = safe_float(stat_map.get("shotsongoal"))
+            if sog is None:
+                sog = safe_float(stat_map.get("shots"))
+
             ppg = safe_float(stat_map.get("powerplaygoals"))
             ppo = safe_float(stat_map.get("powerplayopportunities"))
             if (ppg is None or ppo is None) and stat_map.get("powerplay"):
@@ -1289,9 +1485,10 @@ def parse_summary_boxscore_and_odds(
                         ppg = ppg if ppg is not None else safe_float(parts[0])
                         ppo = ppo if ppo is not None else safe_float(parts[1])
 
-            shg = safe_float(stat_map.get("shorthandedgoals")) or 0.0
-            so_goals = safe_float(stat_map.get("shootoutgoals")) or 0.0
-            if so_goals > 0:
+            shg = safe_float(stat_map.get("shorthandedgoals"))
+            shg = 0.0 if shg is None else shg
+            so_goals = safe_float(stat_map.get("shootoutgoals"))
+            if so_goals is not None and so_goals > 0:
                 has_shootout_stat = True
             pim = safe_float(stat_map.get("penaltyminutes"))
             penalties = safe_float(stat_map.get("penalties"))
@@ -1326,8 +1523,8 @@ def parse_summary_boxscore_and_odds(
 
     if (
         game_row.get("game_state") == "post"
-        and has_shootout_stat
-        and game_row.get("is_so", 0) == 0
+        and (has_shootout_stat or header_is_so)
+        and (safe_int(game_row.get("is_so")) or 0) == 0
     ):
         h_s = safe_int(game_row.get("home_score"))
         a_s = safe_int(game_row.get("away_score"))
@@ -1530,6 +1727,559 @@ def date_range_yyyymmdd(start_date: str, end_date: str) -> List[str]:
         out.append(cur.strftime("%Y%m%d"))
         cur += timedelta(days=1)
     return out
+```
+
+
+================================================================================
+FILE: ingest.py
+================================================================================
+
+```python
+from __future__ import annotations
+
+from datetime import datetime, timedelta
+from typing import Any, Dict, List, Set, Tuple
+from zoneinfo import ZoneInfo
+
+import pandas as pd
+
+import config
+import espn_client
+
+ET_ZONE = ZoneInfo(config.TZ_ET)
+
+GAME_COLUMNS = [
+    "game_id",
+    "season",
+    "season_type",
+    "game_date_et",
+    "commence_time_utc",
+    "commence_time_ct",
+    "game_state",
+    "status_desc",
+    "home_team",
+    "away_team",
+    "home_team_id",
+    "away_team_id",
+    "home_probable_goalie",
+    "home_probable_goalie_id",
+    "home_probable_status",
+    "away_probable_goalie",
+    "away_probable_goalie_id",
+    "away_probable_status",
+    "home_score",
+    "away_score",
+    "home_reg_goals",
+    "away_reg_goals",
+    "home_real_goals",
+    "away_real_goals",
+    "is_ot",
+    "is_so",
+    "is_ot_so",
+    "home_winner",
+    "odds_provider",
+    "home_ml",
+    "away_ml",
+    "home_spread",
+    "away_spread",
+    "home_spread_odds",
+    "away_spread_odds",
+    "total_line",
+    "over_odds",
+    "under_odds",
+    "boxscore_loaded",
+    "home_sog",
+    "away_sog",
+    "home_pp_goals",
+    "away_pp_goals",
+    "home_pp_opps",
+    "away_pp_opps",
+    "home_sh_goals",
+    "away_sh_goals",
+    "home_pim",
+    "away_pim",
+    "home_penalties",
+    "away_penalties",
+    "home_hits",
+    "away_hits",
+    "home_blocked_shots",
+    "away_blocked_shots",
+    "home_takeaways",
+    "away_takeaways",
+    "home_giveaways",
+    "away_giveaways",
+    "home_fo_won",
+    "away_fo_won",
+    "home_fo_pct",
+    "away_fo_pct",
+]
+
+PLAYER_COLUMNS = [
+    "game_id",
+    "season",
+    "game_date_et",
+    "team",
+    "opponent",
+    "home_away",
+    "athlete_id",
+    "player_name",
+    "position",
+    "stat_group",
+    "is_goalie",
+    "starter",
+    "toi_min",
+    "goals",
+    "assists",
+    "points",
+    "sog",
+    "plus_minus",
+    "blocked_shots",
+    "hits",
+    "pim",
+    "pp_toi_min",
+    "sh_toi_min",
+    "goalie_sa",
+    "goalie_ga",
+    "goalie_saves",
+    "goalie_sv_pct",
+]
+
+GOALIE_COLUMNS = [
+    "game_id",
+    "season",
+    "game_date_et",
+    "team",
+    "opponent",
+    "home_away",
+    "athlete_id",
+    "player_name",
+    "starter",
+    "toi_min",
+    "goalie_sa",
+    "goalie_ga",
+    "goalie_saves",
+    "goalie_sv_pct",
+]
+
+STR_GAME_COLS = (
+    "game_id",
+    "game_date_et",
+    "commence_time_utc",
+    "commence_time_ct",
+    "game_state",
+    "status_desc",
+    "home_team",
+    "away_team",
+    "home_team_id",
+    "away_team_id",
+    "home_probable_goalie",
+    "home_probable_goalie_id",
+    "home_probable_status",
+    "away_probable_goalie",
+    "away_probable_goalie_id",
+    "away_probable_status",
+    "odds_provider",
+)
+
+SHOOTOUT_GOAL_KEYS = (
+    "is_ot",
+    "is_so",
+    "is_ot_so",
+    "home_reg_goals",
+    "away_reg_goals",
+    "home_real_goals",
+    "away_real_goals",
+)
+
+
+def today_et_str() -> str:
+    return datetime.now(ET_ZONE).strftime("%Y-%m-%d")
+
+
+def tomorrow_et_str(base_date_et: str | None = None) -> str:
+    if base_date_et:
+        d0 = datetime.strptime(base_date_et, "%Y-%m-%d").date()
+    else:
+        d0 = datetime.now(ET_ZONE).date()
+    return (d0 + timedelta(days=1)).strftime("%Y-%m-%d")
+
+
+def _load_existing_games() -> pd.DataFrame:
+    if not config.GAMES_CSV.exists():
+        return pd.DataFrame(columns=GAME_COLUMNS)
+    try:
+        df = pd.read_csv(
+            config.GAMES_CSV,
+            dtype={
+                "game_id": str,
+                "home_team_id": str,
+                "away_team_id": str,
+                "home_probable_goalie_id": str,
+                "away_probable_goalie_id": str,
+            },
+        )
+        for col in GAME_COLUMNS:
+            if col not in df.columns:
+                df[col] = pd.NA
+        for col in STR_GAME_COLS:
+            df[col] = df[col].apply(espn_client.clean_str)
+        return df[GAME_COLUMNS].copy()
+    except Exception:
+        return pd.DataFrame(columns=GAME_COLUMNS)
+
+
+def _load_existing_player_logs() -> pd.DataFrame:
+    if not config.PLAYER_LOGS_CSV.exists():
+        return pd.DataFrame(columns=PLAYER_COLUMNS)
+    try:
+        df = pd.read_csv(
+            config.PLAYER_LOGS_CSV, dtype={"game_id": str, "athlete_id": str}
+        )
+        for col in PLAYER_COLUMNS:
+            if col not in df.columns:
+                df[col] = pd.NA
+        return df[PLAYER_COLUMNS].copy()
+    except Exception:
+        return pd.DataFrame(columns=PLAYER_COLUMNS)
+
+
+def _load_existing_goalie_logs(existing_players: pd.DataFrame) -> pd.DataFrame:
+    if config.GOALIE_LOGS_CSV.exists():
+        try:
+            df = pd.read_csv(
+                config.GOALIE_LOGS_CSV, dtype={"game_id": str, "athlete_id": str}
+            )
+            for col in GOALIE_COLUMNS:
+                if col not in df.columns:
+                    df[col] = pd.NA
+            return df[GOALIE_COLUMNS].copy()
+        except Exception:
+            pass
+
+    if existing_players is not None and not existing_players.empty:
+        g = existing_players[
+            pd.to_numeric(existing_players["is_goalie"], errors="coerce").fillna(0) == 1
+        ].copy()
+        if not g.empty:
+            for col in GOALIE_COLUMNS:
+                if col not in g.columns:
+                    g[col] = pd.NA
+            return g[GOALIE_COLUMNS].copy()
+
+    return pd.DataFrame(columns=GOALIE_COLUMNS)
+
+
+def _build_dates_to_fetch(existing_games: pd.DataFrame) -> List[str]:
+    today_et = datetime.now(ET_ZONE).date()
+    tomorrow_str = (today_et + timedelta(days=1)).strftime("%Y-%m-%d")
+
+    all_expected_dates: List[str] = []
+    for _, (start_str, end_str) in sorted(config.SEASON_WINDOWS.items()):
+        bound_end = end_str if end_str is not None else tomorrow_str
+        if bound_end > tomorrow_str:
+            bound_end = tomorrow_str
+        if start_str <= bound_end:
+            all_expected_dates.extend(espn_client.date_range_yyyymmdd(start_str, bound_end))
+
+    if existing_games.empty:
+        return all_expected_dates
+
+    lookback_start = (
+        today_et - timedelta(days=config.INGEST_REFRESH_LOOKBACK_DAYS)
+    ).strftime("%Y-%m-%d")
+    refresh_dates = set(espn_client.date_range_yyyymmdd(lookback_start, tomorrow_str))
+
+    # Refresh recent unfinished games (capped at 14 days back so ancient postponed games don't loop forever)
+    recent_cutoff = (today_et - timedelta(days=14)).strftime("%Y-%m-%d")
+    unfinished_mask = (
+        existing_games["game_state"].isin(["pre", "in"])
+        & (existing_games["game_date_et"].astype(str) >= recent_cutoff)
+    )
+    for d in existing_games.loc[unfinished_mask, "game_date_et"].dropna().astype(str):
+        d_clean = espn_client.clean_str(d)
+        if len(d_clean) == 10:
+            refresh_dates.add(d_clean.replace("-", ""))
+
+    covered_seasons = set(existing_games["season"].dropna().astype(int).tolist())
+    max_existing_date = str(existing_games["game_date_et"].dropna().max() or "")
+    missing_dates: Set[str] = set()
+
+    for season_year, (start_str, end_str) in sorted(config.SEASON_WINDOWS.items()):
+        bound_end = end_str if end_str is not None else tomorrow_str
+        if bound_end > tomorrow_str:
+            bound_end = tomorrow_str
+        if season_year not in covered_seasons:
+            missing_dates.update(espn_client.date_range_yyyymmdd(start_str, bound_end))
+        elif max_existing_date and season_year == config.CURRENT_SEASON:
+            gap_start = max(start_str, max_existing_date)
+            if gap_start <= bound_end:
+                missing_dates.update(espn_client.date_range_yyyymmdd(gap_start, bound_end))
+
+    return sorted(refresh_dates | missing_dates)
+
+
+def run_ingest(force_full: bool = False) -> Tuple[pd.DataFrame, pd.DataFrame]:
+    """
+    Synchronize real historical (2023-2026) and live ESPN NHL data into:
+      - data/nhl_games.csv
+      - data/player_gamelogs_2026.csv (season >= 2026 skaters & goalies)
+      - data/goalie_gamelogs.csv (all seasons 2024-2027 goalie starts for causal training)
+      - data/odds_cache.csv
+    """
+    config.ensure_directories()
+
+    existing_games = (
+        pd.DataFrame(columns=GAME_COLUMNS) if force_full else _load_existing_games()
+    )
+    existing_players = (
+        pd.DataFrame(columns=PLAYER_COLUMNS)
+        if force_full
+        else _load_existing_player_logs()
+    )
+    existing_goalies = (
+        pd.DataFrame(columns=GOALIE_COLUMNS)
+        if force_full
+        else _load_existing_goalie_logs(existing_players)
+    )
+    odds_cache = espn_client.load_odds_cache()
+
+    dates_to_fetch = _build_dates_to_fetch(existing_games)
+    print(f"[ingest] Fetching {len(dates_to_fetch)} scoreboard date(s) from ESPN...")
+    scoreboards = espn_client.fetch_scoreboards_parallel(dates_to_fetch)
+
+    games_map: Dict[str, Dict[str, Any]] = {}
+    if not existing_games.empty:
+        for _, row in existing_games.iterrows():
+            gid = espn_client.clean_str(row["game_id"])
+            if gid:
+                games_map[gid] = row.to_dict()
+
+    for _, payload in sorted(scoreboards.items()):
+        for event in payload.get("events") or []:
+            parsed = espn_client.parse_scoreboard_event(event)
+            if not parsed or not parsed.get("game_id"):
+                continue
+            gid = str(parsed["game_id"])
+
+            prior = games_map.get(gid, {})
+            merged_row = dict(prior)
+            odds_keys = {
+                "odds_provider",
+                "home_ml",
+                "away_ml",
+                "home_spread",
+                "away_spread",
+                "home_spread_odds",
+                "away_spread_odds",
+                "total_line",
+                "over_odds",
+                "under_odds",
+            }
+            probable_keys = {
+                "home_probable_goalie",
+                "home_probable_goalie_id",
+                "home_probable_status",
+                "away_probable_goalie",
+                "away_probable_goalie_id",
+                "away_probable_status",
+            }
+
+            # Preserve summary-verified Shootout (SO) normalization on lookback refreshes
+            preserve_verified_so = (
+                str(prior.get("game_state") or "") == "post"
+                and str(parsed.get("game_state") or "") == "post"
+                and (espn_client.safe_int(prior.get("boxscore_loaded")) or 0) == 1
+                and (espn_client.safe_int(prior.get("is_so")) or 0) == 1
+                and (espn_client.safe_int(parsed.get("is_so")) or 0) == 0
+                and espn_client.safe_int(prior.get("home_score")) == espn_client.safe_int(parsed.get("home_score"))
+                and espn_client.safe_int(prior.get("away_score")) == espn_client.safe_int(parsed.get("away_score"))
+            )
+
+            for k, v in parsed.items():
+                if k in odds_keys:
+                    continue
+                if k in probable_keys:
+                    if v:
+                        merged_row[k] = v
+                    continue
+                if preserve_verified_so and k in SHOOTOUT_GOAL_KEYS:
+                    continue
+                merged_row[k] = v
+
+            fresh_odds = {k: parsed.get(k) for k in odds_keys}
+            sticky = espn_client.update_odds_cache(
+                odds_cache, gid, str(parsed["game_state"]), fresh_odds
+            )
+            merged_row.update(sticky)
+
+            if espn_client.safe_int(merged_row.get("boxscore_loaded")) is None:
+                merged_row["boxscore_loaded"] = 0
+
+            games_map[gid] = merged_row
+
+    logged_player_game_ids: Set[str] = set()
+    if not existing_players.empty:
+        logged_player_game_ids = set(
+            existing_players["game_id"].dropna().astype(str).unique()
+        )
+
+    logged_goalie_game_ids: Set[str] = set()
+    if not existing_goalies.empty:
+        logged_goalie_game_ids = set(
+            existing_goalies["game_id"].dropna().astype(str).unique()
+        )
+
+    today_str = today_et_str()
+    tomorrow_str = tomorrow_et_str(today_str)
+
+    summaries_needed: List[str] = []
+    for gid, row in games_map.items():
+        state = espn_client.clean_str(row.get("game_state") or "pre").lower()
+        status_desc = espn_client.clean_str(row.get("status_desc")).lower()
+        if "postponed" in status_desc or "cancel" in status_desc:
+            continue
+
+        season_val = espn_client.safe_int(row.get("season")) or 0
+        box_loaded = espn_client.safe_int(row.get("boxscore_loaded")) or 0
+        gdate = espn_client.clean_str(row.get("game_date_et"))
+
+        if state == "post":
+            needs_box = box_loaded != 1
+            needs_players = (season_val >= 2026) and (gid not in logged_player_game_ids)
+            needs_goalies = (season_val >= 2024) and (gid not in logged_goalie_game_ids)
+            if needs_box or needs_players or needs_goalies:
+                summaries_needed.append(gid)
+        elif state == "pre" and today_str <= gdate <= tomorrow_str:
+            h_prob = espn_client.clean_str(row.get("home_probable_goalie"))
+            a_prob = espn_client.clean_str(row.get("away_probable_goalie"))
+            missing_prob = not (h_prob and a_prob)
+            # Always refresh today's pre-game summaries for latest pickcenter odds & goalie confirmations
+            if gdate == today_str or espn_client.odds_incomplete(row) or missing_prob:
+                summaries_needed.append(gid)
+
+    print(
+        f"[ingest] Fetching {len(summaries_needed)} ESPN game summaries (boxscores, goalies & pickcenter)..."
+    )
+    summaries = espn_client.fetch_summaries_parallel(summaries_needed)
+
+    new_player_rows: List[Dict[str, Any]] = []
+    updated_player_gids: Set[str] = set()
+    new_goalie_rows: List[Dict[str, Any]] = []
+    updated_goalie_gids: Set[str] = set()
+
+    for gid, summary in summaries.items():
+        row = games_map.get(gid)
+        if not row:
+            continue
+        parsed_sum, p_rows = espn_client.parse_summary_boxscore_and_odds(summary, row)
+
+        pick_odds = parsed_sum.get("odds") or {}
+        if any(
+            pick_odds.get(k) is not None
+            for k in ("home_ml", "away_ml", "home_spread", "total_line")
+        ):
+            merged_odds = espn_client.update_odds_cache(
+                odds_cache, gid, str(row.get("game_state") or "pre"), pick_odds
+            )
+            row.update(merged_odds)
+
+        prob_dict = parsed_sum.get("probables") or {}
+        for k, v in prob_dict.items():
+            if v:
+                row[k] = v
+
+        if str(row.get("game_state")) == "post":
+            stats_dict = parsed_sum.get("stats") or {}
+            row.update(stats_dict)
+
+            season_val = espn_client.safe_int(row.get("season")) or 0
+            if p_rows:
+                g_only = [r for r in p_rows if int(r.get("is_goalie", 0)) == 1]
+                if g_only:
+                    new_goalie_rows.extend(g_only)
+                    updated_goalie_gids.add(gid)
+                if season_val >= 2026:
+                    new_player_rows.extend(p_rows)
+                    updated_player_gids.add(gid)
+
+        games_map[gid] = row
+
+    espn_client.save_odds_cache(odds_cache)
+
+    games_df = pd.DataFrame(list(games_map.values()))
+    for col in GAME_COLUMNS:
+        if col not in games_df.columns:
+            games_df[col] = pd.NA
+    games_df = games_df[GAME_COLUMNS].copy()
+    games_df = games_df.drop_duplicates(subset=["game_id"], keep="last")
+    games_df = games_df.sort_values(
+        by=["game_date_et", "commence_time_utc", "game_id"],
+        ascending=[True, True, True],
+    ).reset_index(drop=True)
+    games_df.to_csv(config.GAMES_CSV, index=False)
+
+    if new_player_rows:
+        new_p_df = pd.DataFrame(new_player_rows)[PLAYER_COLUMNS]
+        if not existing_players.empty:
+            existing_players = existing_players[
+                ~existing_players["game_id"].astype(str).isin(updated_player_gids)
+            ].copy()
+            players_df = pd.concat([existing_players, new_p_df], ignore_index=True)
+        else:
+            players_df = new_p_df
+    else:
+        players_df = existing_players.copy()
+
+    if not players_df.empty:
+        players_df = players_df.drop_duplicates(
+            subset=["game_id", "team", "athlete_id"], keep="last"
+        )
+        players_df = players_df.sort_values(
+            by=["game_date_et", "game_id", "team", "is_goalie", "toi_min"],
+            ascending=[True, True, True, True, False],
+        ).reset_index(drop=True)
+        players_df.to_csv(config.PLAYER_LOGS_CSV, index=False)
+    else:
+        pd.DataFrame(columns=PLAYER_COLUMNS).to_csv(
+            config.PLAYER_LOGS_CSV, index=False
+        )
+
+    if new_goalie_rows:
+        new_g_df = pd.DataFrame(new_goalie_rows)[GOALIE_COLUMNS]
+        if not existing_goalies.empty:
+            existing_goalies = existing_goalies[
+                ~existing_goalies["game_id"].astype(str).isin(updated_goalie_gids)
+            ].copy()
+            goalies_df = pd.concat([existing_goalies, new_g_df], ignore_index=True)
+        else:
+            goalies_df = new_g_df
+    else:
+        goalies_df = existing_goalies.copy()
+
+    if not goalies_df.empty:
+        goalies_df = goalies_df.drop_duplicates(
+            subset=["game_id", "team", "athlete_id"], keep="last"
+        )
+        goalies_df = goalies_df.sort_values(
+            by=["game_date_et", "game_id", "team", "toi_min"],
+            ascending=[True, True, True, False],
+        ).reset_index(drop=True)
+        goalies_df.to_csv(config.GOALIE_LOGS_CSV, index=False)
+    else:
+        pd.DataFrame(columns=GOALIE_COLUMNS).to_csv(
+            config.GOALIE_LOGS_CSV, index=False
+        )
+
+    post_count = int((games_df["game_state"] == "post").sum()) if not games_df.empty else 0
+    print(
+        f"[ingest] Complete: {len(games_df)} total games ({post_count} final), "
+        f"{len(players_df)} player rows, {len(goalies_df)} historical goalie rows."
+    )
+    return games_df, players_df
+
+
+if __name__ == "__main__":
+    run_ingest()
 ```
 
 
@@ -6044,13 +6794,14 @@ import config
 
 EXPORT_PATH = config.REPORTS_DIR / "CODEBASE_EXPORT.md"
 
-# List of all source code files to bundle (data and binary .pkl files are strictly excluded)
+# Complete list of all repo source code & workflow files (data and binary .pkl files excluded)
 SOURCE_FILES: List[Path] = [
     config.BASE_DIR / ".github" / "workflows" / "nhl_pipeline.yml",
     config.BASE_DIR / "requirements.txt",
     config.BASE_DIR / ".gitignore",
     config.BASE_DIR / "config.py",
     config.BASE_DIR / "espn_client.py",
+    config.BASE_DIR / "ingest.py",
     config.BASE_DIR / "moneypuck_client.py",
     config.BASE_DIR / "goalies.py",
     config.BASE_DIR / "injuries.py",
@@ -6074,7 +6825,7 @@ Act as an elite Sports Data Scientist, Quantitative Hedge Fund Risk Manager, and
 
 === CURRENT SYSTEM ARCHITECTURE & MATHEMATICAL ENGINE ===
 1. Data Lineage & Normalization:
-   - Covers 2023–2026 NHL regular season & Stanley Cup playoff games (~4,700 total games). Arizona Coyotes (ARI) lineage maps cleanly to Utah (UTA).
+   - Covers 2023–2027 NHL regular season & Stanley Cup playoff games (~4,700+ total games). Arizona Coyotes (ARI) lineage maps cleanly to Utah (UTA).
    - Regulation vs. Shootout Normalization: ESPN awards a "+1 ghost goal" in shootouts (SO). We track true on-ice hockey goals cleanly (stripping the shootout ghost goal) so shootout coin flips never distort offensive or defensive goal rates.
 2. Feature Engineering (features.py):
    - Strictly causal .shift(1) with zero lookahead leakage.
@@ -6082,28 +6833,21 @@ Act as an elite Sports Data Scientist, Quantitative Hedge Fund Risk Manager, and
    - Composite weighting: 60% Season Baseline + 40% Trailing 10G on Two-Pass Strength-of-Schedule (SOS) Goals and Shots.
    - Dedicated Totals features: 50% Trailing 10G + 50% Trailing 5G pace, combined xG/SOG, combined PDO (SH% + SV%), special teams matchups (PP vs PK), and B2B rest context.
 3. Machine Learning Modeling (model.py - cal_version = 12):
-   - Direct training regression runs on modern 2024–2026 era (3,310 games) with exponential time-decay sample_weight (half-life ~1,600 games) so modern parity dominates over older 2023 play.
-   - Unified Symmetric Team-Goal RidgeCV (trained across 2*N team-games with is_home flag) eliminating alpha asymmetry between home and away.
+   - Direct training regression runs on modern 2024–present era (season >= 2025) with exponential time-decay sample_weight (scale=1,600 games) so modern parity dominates over older play.
+   - Unified Symmetric Team-Goal Time-Series Ridge (trained across 2*N team-games with is_home flag) eliminating alpha asymmetry between home and away.
    - Direct Moneyline LogisticRegression on (Home - Away) feature differentials.
    - Calibration Engine: Optimized blend (w_logit_ml) between Direct Logistic and Poisson grid, Temperature recalibration (temp_a, temp_b) preventing favorite overconfidence, and late-game goalie-pull calibration (tau regulation tie rate, eps empty-net cover rate).
-   - Dedicated Totals RidgeCV with Platt recalibration across 5.5, 6.0 (non-push), and 6.5.
+   - Dedicated Totals Time-Series Ridge with Platt recalibration across 5.5, 6.0 (non-push), and 6.5.
 4. Starting Goalies & Injuries (goalies.py & injuries.py):
    - 3-tier starting goalie resolution: DailyFaceoff (Confirmed/Likely) -> ESPN probables -> player_gamelogs healthy #1 starter or B2B #2 backup.
    - Stationary multi-season Bayesian goalie pooling from MoneyPuck GSAx/60 (K=2,400 min / 40 starts) and SV% (K=1,200 shots), regressed with a 0.70 factor and clamped [-0.22, +0.26] to prevent small-sample rookie distortion.
    - Empirical Skater Injury GAR (injuries.py): Replacement-level offensive/defensive dropoff, 14-day ghost filter (baked in if inactive >14 days), capped at 0.50G.
 5. Betting Mechanics & Closing-Line Logging (forward_log.py):
    - Closing-Line Freeze: Games are updated pre-game, but permanently locked in forward_log.csv the instant puck drops (game_state != 'pre').
-   - Odds guards: abs(val) >= 100 enforced on all American odds to prevent percentage trend splits from masquerading as betting odds.
+   - Odds guards: abs(val) >= 100 enforced on all American odds; Spreads and Totals merged atomically per line.
    - Flat unit sizing: Risk to win 1.00u on negative favorites (|odds|/100 to win 1.0u); Risk 1.00u on positive underdogs to win (odds/100).
 6. Dashboard & Reporting (signals.py & README.md):
-   - NBA-style executive dashboard with Shields.io status/P&L badges, Slate Pulse, Performance & P&L table, Top Edges, 4-column Action Board, Previous Slate Results audit, and collapsible drawers for Injuries, Math, and Validation/P&L curve.
-
-=== CURRENT LIVE PERFORMANCE STATUS ===
-- Cumulative Live Track Record (Dec 10–12 slates): 14W – 8L (63.6%), +7.08u Net Profit, +22.6% ROI.
-- Moneylines (+EV): 6W – 2L (75.0%), +4.50u.
-- Puck Lines ATS: 5W – 3L (62.5%), +2.64u.
-- All-Game Outright Winners: 17W – 11L (60.7%).
-- Model Diagnostics: Unseen holdout Brier = 0.2388 (surpassing the 0.23850 benchmark), Side Live Goal MAE = 1.38.
+   - Executive dashboard with Shields.io status/P&L badges, Slate Pulse, Performance & P&L table, Top Edges, 4-column Action Board, Previous Slate Results audit, and collapsible drawers for Injuries, Math, and Validation/P&L curve.
 
 Below is the complete, full-text source code for every file in the repository.
 Confirm that you understand all domain rules, mathematical frameworks, and the iPhone full-file plain-text requirement. Await my instructions for what we are reviewing or updating next.
