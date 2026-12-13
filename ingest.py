@@ -124,6 +124,36 @@ GOALIE_COLUMNS = [
     "goalie_sv_pct",
 ]
 
+STR_GAME_COLS = (
+    "game_id",
+    "game_date_et",
+    "commence_time_utc",
+    "commence_time_ct",
+    "game_state",
+    "status_desc",
+    "home_team",
+    "away_team",
+    "home_team_id",
+    "away_team_id",
+    "home_probable_goalie",
+    "home_probable_goalie_id",
+    "home_probable_status",
+    "away_probable_goalie",
+    "away_probable_goalie_id",
+    "away_probable_status",
+    "odds_provider",
+)
+
+SHOOTOUT_GOAL_KEYS = (
+    "is_ot",
+    "is_so",
+    "is_ot_so",
+    "home_reg_goals",
+    "away_reg_goals",
+    "home_real_goals",
+    "away_real_goals",
+)
+
 
 def today_et_str() -> str:
     return datetime.now(ET_ZONE).strftime("%Y-%m-%d")
@@ -154,6 +184,8 @@ def _load_existing_games() -> pd.DataFrame:
         for col in GAME_COLUMNS:
             if col not in df.columns:
                 df[col] = pd.NA
+        for col in STR_GAME_COLS:
+            df[col] = df[col].apply(espn_client.clean_str)
         return df[GAME_COLUMNS].copy()
     except Exception:
         return pd.DataFrame(columns=GAME_COLUMNS)
@@ -187,7 +219,6 @@ def _load_existing_goalie_logs(existing_players: pd.DataFrame) -> pd.DataFrame:
         except Exception:
             pass
 
-    # Seed immediately from existing player_gamelogs_2026.csv so 2026-27 games aren't re-fetched
     if existing_players is not None and not existing_players.empty:
         g = existing_players[
             pd.to_numeric(existing_players["is_goalie"], errors="coerce").fillna(0) == 1
@@ -221,12 +252,16 @@ def _build_dates_to_fetch(existing_games: pd.DataFrame) -> List[str]:
     ).strftime("%Y-%m-%d")
     refresh_dates = set(espn_client.date_range_yyyymmdd(lookback_start, tomorrow_str))
 
-    unfinished_mask = existing_games["game_state"].isin(["pre", "in"])
+    # Refresh recent unfinished games (capped at 14 days back so ancient postponed games don't loop forever)
+    recent_cutoff = (today_et - timedelta(days=14)).strftime("%Y-%m-%d")
+    unfinished_mask = (
+        existing_games["game_state"].isin(["pre", "in"])
+        & (existing_games["game_date_et"].astype(str) >= recent_cutoff)
+    )
     for d in existing_games.loc[unfinished_mask, "game_date_et"].dropna().astype(str):
-        try:
-            refresh_dates.add(d.replace("-", ""))
-        except Exception:
-            continue
+        d_clean = espn_client.clean_str(d)
+        if len(d_clean) == 10:
+            refresh_dates.add(d_clean.replace("-", ""))
 
     covered_seasons = set(existing_games["season"].dropna().astype(int).tolist())
     max_existing_date = str(existing_games["game_date_et"].dropna().max() or "")
@@ -278,8 +313,9 @@ def run_ingest(force_full: bool = False) -> Tuple[pd.DataFrame, pd.DataFrame]:
     games_map: Dict[str, Dict[str, Any]] = {}
     if not existing_games.empty:
         for _, row in existing_games.iterrows():
-            gid = str(row["game_id"])
-            games_map[gid] = row.to_dict()
+            gid = espn_client.clean_str(row["game_id"])
+            if gid:
+                games_map[gid] = row.to_dict()
 
     for _, payload in sorted(scoreboards.items()):
         for event in payload.get("events") or []:
@@ -310,12 +346,26 @@ def run_ingest(force_full: bool = False) -> Tuple[pd.DataFrame, pd.DataFrame]:
                 "away_probable_goalie_id",
                 "away_probable_status",
             }
+
+            # Preserve summary-verified Shootout (SO) normalization on lookback refreshes
+            preserve_verified_so = (
+                str(prior.get("game_state") or "") == "post"
+                and str(parsed.get("game_state") or "") == "post"
+                and (espn_client.safe_int(prior.get("boxscore_loaded")) or 0) == 1
+                and (espn_client.safe_int(prior.get("is_so")) or 0) == 1
+                and (espn_client.safe_int(parsed.get("is_so")) or 0) == 0
+                and espn_client.safe_int(prior.get("home_score")) == espn_client.safe_int(parsed.get("home_score"))
+                and espn_client.safe_int(prior.get("away_score")) == espn_client.safe_int(parsed.get("away_score"))
+            )
+
             for k, v in parsed.items():
                 if k in odds_keys:
                     continue
                 if k in probable_keys:
                     if v:
                         merged_row[k] = v
+                    continue
+                if preserve_verified_so and k in SHOOTOUT_GOAL_KEYS:
                     continue
                 merged_row[k] = v
 
@@ -325,7 +375,7 @@ def run_ingest(force_full: bool = False) -> Tuple[pd.DataFrame, pd.DataFrame]:
             )
             merged_row.update(sticky)
 
-            if pd.isna(merged_row.get("boxscore_loaded")):
+            if espn_client.safe_int(merged_row.get("boxscore_loaded")) is None:
                 merged_row["boxscore_loaded"] = 0
 
             games_map[gid] = merged_row
@@ -347,10 +397,14 @@ def run_ingest(force_full: bool = False) -> Tuple[pd.DataFrame, pd.DataFrame]:
 
     summaries_needed: List[str] = []
     for gid, row in games_map.items():
-        state = str(row.get("game_state") or "pre")
+        state = espn_client.clean_str(row.get("game_state") or "pre").lower()
+        status_desc = espn_client.clean_str(row.get("status_desc")).lower()
+        if "postponed" in status_desc or "cancel" in status_desc:
+            continue
+
         season_val = espn_client.safe_int(row.get("season")) or 0
         box_loaded = espn_client.safe_int(row.get("boxscore_loaded")) or 0
-        gdate = str(row.get("game_date_et") or "")
+        gdate = espn_client.clean_str(row.get("game_date_et"))
 
         if state == "post":
             needs_box = box_loaded != 1
@@ -358,12 +412,12 @@ def run_ingest(force_full: bool = False) -> Tuple[pd.DataFrame, pd.DataFrame]:
             needs_goalies = (season_val >= 2024) and (gid not in logged_goalie_game_ids)
             if needs_box or needs_players or needs_goalies:
                 summaries_needed.append(gid)
-        elif state in ("pre", "in") and today_str <= gdate <= tomorrow_str:
-            missing_prob = not (
-                str(row.get("home_probable_goalie") or "").strip()
-                and str(row.get("away_probable_goalie") or "").strip()
-            )
-            if espn_client.odds_incomplete(row) or (gdate == today_str and missing_prob):
+        elif state == "pre" and today_str <= gdate <= tomorrow_str:
+            h_prob = espn_client.clean_str(row.get("home_probable_goalie"))
+            a_prob = espn_client.clean_str(row.get("away_probable_goalie"))
+            missing_prob = not (h_prob and a_prob)
+            # Always refresh today's pre-game summaries for latest pickcenter odds & goalie confirmations
+            if gdate == today_str or espn_client.odds_incomplete(row) or missing_prob:
                 summaries_needed.append(gid)
 
     print(
