@@ -3,7 +3,9 @@ from __future__ import annotations
 import json
 import re
 import unicodedata
-from typing import Any, Dict, List, Tuple
+from datetime import datetime
+from typing import Any, Dict, List, Optional, Tuple
+from zoneinfo import ZoneInfo
 
 import numpy as np
 import pandas as pd
@@ -11,21 +13,36 @@ import requests
 
 import config
 
+ET_ZONE = ZoneInfo(config.TZ_ET)
+UTC_ZONE = ZoneInfo("UTC")
+
 LEAGUE_AVG_SV_PCT = 0.902
 AVG_SHOTS_FACED = 29.5
-AVG_B2B_BACKUP_PENALTY = 0.12
+AVG_B2B_BACKUP_PENALTY = 0.08
 
-# Stationary Multi-Season Bayesian Goalie Shrinkage (aligned 1:1 with features.py)
+# Stationary Multi-Season Bayesian Goalie Shrinkage
 GOALIE_GSAX_PRIOR_SEC = 144000.0   # 2,400 minutes = 40 starts
 GOALIE_SV_PRIOR_SHOTS = 1200.0     # ~40 starts of shots
-SEASON_WEIGHTS = {2026: 1.00, 2025: 0.55, 2024: 0.25}
+
+MP_CURRENT_SEASON = config.CURRENT_SEASON - 1
+SEASON_WEIGHTS = {
+    MP_CURRENT_SEASON: 1.00,
+    MP_CURRENT_SEASON - 1: 0.55,
+    MP_CURRENT_SEASON - 2: 0.25,
+}
+
+DFO_STATUS_RANK = {
+    "Confirmed": 3,
+    "Likely": 2,
+    "Unconfirmed": 1,
+}
 
 
 def _norm_name(name: Any) -> str:
     if name is None:
         return ""
     s = str(name).strip()
-    if not s or s.lower() in {"nan", "none", "null", "tbd"}:
+    if not s or s.lower() in {"nan", "<na>", "none", "null", "tbd"}:
         return ""
     s = unicodedata.normalize("NFKD", s).encode("ascii", "ignore").decode("ascii")
     s = re.sub(r"[^a-zA-Z\s]", " ", s).lower()
@@ -35,6 +52,11 @@ def _norm_name(name: Any) -> str:
 def _last_name(norm_name: str) -> str:
     parts = norm_name.split()
     return parts[-1] if parts else ""
+
+
+def _first_initial(norm_name: str) -> str:
+    parts = norm_name.split()
+    return parts[0][0] if parts and parts[0] else ""
 
 
 def _short_goalie_name(full_name: str) -> str:
@@ -62,6 +84,8 @@ def _norm_dfo_status(raw_status: Any, confirmed_flag: Any = None) -> str:
     if confirmed_flag is True:
         return "Confirmed"
     s = str(raw_status or "").strip().lower()
+    if "unconfirm" in s or "not confirm" in s:
+        return "Unconfirmed"
     if "confirm" in s:
         return "Confirmed"
     if "likely" in s or "expect" in s or "prob" in s:
@@ -69,7 +93,25 @@ def _norm_dfo_status(raw_status: Any, confirmed_flag: Any = None) -> str:
     return "Unconfirmed"
 
 
-def fetch_dailyfaceoff_goalies() -> Dict[str, Dict[str, str]]:
+def _extract_dfo_et_date(m_obj: Dict[str, Any]) -> str:
+    for key in ("dateUtc", "startTime", "gameDate", "date", "dateTime", "commenceTime"):
+        raw = m_obj.get(key)
+        if not raw:
+            continue
+        s = str(raw).strip()
+        if re.match(r"^\d{4}-\d{2}-\d{2}$", s):
+            return s
+        try:
+            dt = datetime.fromisoformat(s.replace("Z", "+00:00"))
+            if dt.tzinfo is None:
+                dt = dt.replace(tzinfo=UTC_ZONE)
+            return dt.astimezone(ET_ZONE).strftime("%Y-%m-%d")
+        except Exception:
+            continue
+    return ""
+
+
+def fetch_dailyfaceoff_goalies(target_date_et: Optional[str] = None) -> Dict[str, Dict[str, str]]:
     result: Dict[str, Dict[str, str]] = {}
     try:
         resp = requests.get(
@@ -99,6 +141,11 @@ def fetch_dailyfaceoff_goalies() -> Dict[str, Dict[str, str]]:
         _walk_json_for_matchups(payload, matchups)
 
         for m_obj in matchups:
+            if target_date_et:
+                m_date = _extract_dfo_et_date(m_obj)
+                if m_date and m_date != str(target_date_et):
+                    continue
+
             h_team = config.normalize_team(
                 abbr=m_obj.get("homeTeamSlug") or m_obj.get("homeTeamAbbreviation"),
                 name=m_obj.get("homeTeamName") or m_obj.get("homeTeamSlug"),
@@ -128,16 +175,18 @@ def fetch_dailyfaceoff_goalies() -> Dict[str, Dict[str, str]]:
                 m_obj.get("awayGoalieConfirmed"),
             )
 
-            if h_team and h_g and str(h_g).strip().lower() not in {"tbd", "none", ""}:
-                result[h_team] = {
-                    "name": str(h_g).strip(),
-                    "status": h_st,
-                    "source": "DailyFaceoff",
-                }
-            if a_team and a_g and str(a_g).strip().lower() not in {"tbd", "none", ""}:
-                result[a_team] = {
-                    "name": str(a_g).strip(),
-                    "status": a_st,
+            for team_k, g_name, g_st in ((h_team, h_g, h_st), (a_team, a_g, a_st)):
+                if not team_k or not g_name:
+                    continue
+                clean_g = str(g_name).strip()
+                if clean_g.lower() in {"tbd", "none", "nan", ""}:
+                    continue
+                prev = result.get(team_k)
+                if prev is not None and DFO_STATUS_RANK.get(g_st, 0) < DFO_STATUS_RANK.get(prev["status"], 0):
+                    continue
+                result[team_k] = {
+                    "name": clean_g,
+                    "status": g_st,
                     "source": "DailyFaceoff",
                 }
 
@@ -168,7 +217,7 @@ def _load_moneypuck_goalie_map() -> Dict[Tuple[str, str], Dict[str, float]]:
     for _, r in df.iterrows():
         n_norm = str(r["n_norm"])
         team = str(r.get("team_norm") or "")
-        szn = int(r.get("mp_season", 2026))
+        szn = int(r.get("mp_season", MP_CURRENT_SEASON))
         w = SEASON_WEIGHTS.get(szn, 0.25)
 
         ice = float(r.get("icetime", 0.0)) * w
@@ -212,17 +261,35 @@ def _load_moneypuck_goalie_map() -> Dict[Tuple[str, str], Dict[str, float]]:
 
 def _lookup_mp_by_name(
     team: str, n_norm: str, mp_map: Dict[Tuple[str, str], Dict[str, float]]
-) -> Dict[str, float] | None:
+) -> Optional[Dict[str, float]]:
     if not n_norm:
         return None
     if (team, n_norm) in mp_map:
         return mp_map[(team, n_norm)]
     if ("*", n_norm) in mp_map:
         return mp_map[("*", n_norm)]
+
     ln = _last_name(n_norm)
-    for (mt, mn), mv in mp_map.items():
-        if mt == team and _last_name(mn) == ln:
-            return mv
+    fi = _first_initial(n_norm)
+
+    # Team-scoped last-name + first-initial fallback (handles Dan vs Daniel)
+    team_matches = [
+        mv
+        for (mt, mn), mv in mp_map.items()
+        if mt == team and _last_name(mn) == ln and (not fi or _first_initial(mn) == fi)
+    ]
+    if len(team_matches) == 1:
+        return team_matches[0]
+
+    # League-wide unique last-name + first-initial fallback (handles freshly traded goalies)
+    global_matches = [
+        mv
+        for (mt, mn), mv in mp_map.items()
+        if mt == "*" and _last_name(mn) == ln and (not fi or _first_initial(mn) == fi)
+    ]
+    if len(global_matches) == 1:
+        return global_matches[0]
+
     return None
 
 
@@ -295,8 +362,13 @@ def _load_team_goalie_history(
         goalies_list.sort(key=lambda x: (x["total_sa"], x["gp"]), reverse=True)
         ranked_by_team[t_str] = goalies_list
 
-        last10_games = sorted(tgrp["game_id"].unique())[-10:]
-        t10 = tgrp[tgrp["game_id"].isin(last10_games)]
+        ordered_gids = (
+            tgrp.sort_values(["dt", "game_id"])["game_id"]
+            .drop_duplicates()
+            .tail(10)
+            .tolist()
+        )
+        t10 = tgrp[tgrp["game_id"].isin(ordered_gids)]
         tot_sa_10 = float(t10["goalie_sa"].sum())
         if tot_sa_10 > 0:
             by_g = {x["athlete_id"]: x for x in goalies_list}
@@ -340,9 +412,15 @@ def _lookup_goalie_profile(
             if g["name_norm"] == n_norm:
                 return g
         ln = _last_name(n_norm)
-        for g in ranked_goalies:
-            if _last_name(g["name_norm"]) == ln:
-                return g
+        fi = _first_initial(n_norm)
+        ln_matches = [
+            g
+            for g in ranked_goalies
+            if _last_name(g["name_norm"]) == ln
+            and (not fi or _first_initial(g["name_norm"]) == fi)
+        ]
+        if len(ln_matches) == 1:
+            return ln_matches[0]
 
         mp_info = _lookup_mp_by_name(team, n_norm, mp_map)
         if mp_info:
@@ -376,7 +454,7 @@ def resolve_slate_goalies(
     slate_dt = pd.to_datetime(slate_date_et)
     ranked_by_team, team_baseline = _load_team_goalie_history(slate_dt)
     mp_map = _load_moneypuck_goalie_map()
-    dfo_map = fetch_dailyfaceoff_goalies() if use_dailyfaceoff else {}
+    dfo_map = fetch_dailyfaceoff_goalies(target_date_et=slate_date_et) if use_dailyfaceoff else {}
 
     out_goalies_by_team: Dict[str, set] = {}
     for team, rep in (inj_report or {}).items():
@@ -401,10 +479,10 @@ def resolve_slate_goalies(
             backup_2 = pool[1] if len(pool) >= 2 else None
 
             espn_name = str(row.get(f"{side}_probable_goalie") or "").strip()
-            if espn_name.lower() in {"nan", "none", "null"}:
+            if espn_name.lower() in {"nan", "<na>", "none", "null"}:
                 espn_name = ""
             espn_id = str(row.get(f"{side}_probable_goalie_id") or "").strip()
-            if espn_id.lower() in {"nan", "none", "null"}:
+            if espn_id.lower() in {"nan", "<na>", "none", "null"}:
                 espn_id = ""
             espn_status = str(row.get(f"{side}_probable_status") or "Probable").strip()
 
@@ -451,14 +529,9 @@ def resolve_slate_goalies(
             sv_diff_goals = AVG_SHOTS_FACED * float(base["base_sv_pct"] - prof["sv_pct"])
             raw_adj = 0.70 * (0.70 * gsax_diff + 0.30 * sv_diff_goals)
 
-            is_primary_starter = bool(
-                ranked and _norm_name(chosen_name) == ranked[0]["name_norm"]
-            )
+            # Remove the implicit backup-goalie share already priced into def_is_b2b symmetrically
             if is_b2b:
-                if is_primary_starter and chosen_status in ("Confirmed", "Likely", "Probable"):
-                    raw_adj -= AVG_B2B_BACKUP_PENALTY
-                else:
-                    raw_adj = max(0.0, raw_adj - AVG_B2B_BACKUP_PENALTY) if raw_adj > 0 else raw_adj
+                raw_adj -= AVG_B2B_BACKUP_PENALTY
 
             goalie_ga_adj = round(
                 float(np.clip(raw_adj, -0.22, config.MAX_GOALIE_MATCHUP_ADJ)), 3
