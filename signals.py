@@ -144,9 +144,6 @@ def _compute_outright_winners(log_df: pd.DataFrame) -> Tuple[int, int, float]:
     return (w, l, round(pct, 1))
 
 
-# =============================================================================
-# TOP EDGES GENERATOR (NBA STYLE)
-# =============================================================================
 def _top_edges_nba_style(
     proj_df: pd.DataFrame,
     tomorrow_df: Optional[pd.DataFrame] = None,
@@ -213,9 +210,6 @@ def _top_edges_nba_style(
     return lines
 
 
-# =============================================================================
-# ACTION BOARD TABLE GENERATOR (NBA 4-COLUMN FORMAT)
-# =============================================================================
 def _action_board_rows_nba(proj_df: pd.DataFrame) -> List[str]:
     if proj_df is None or proj_df.empty:
         return ["| No games scheduled | — | — | — |"]
@@ -317,9 +311,6 @@ def _action_board_rows_nba(proj_df: pd.DataFrame) -> List[str]:
     return rows
 
 
-# =============================================================================
-# PREVIOUS SLATE AUDIT TABLE (NBA FORMAT)
-# =============================================================================
 def _previous_slate_nba_style(log_df: pd.DataFrame, today_et: str) -> List[str]:
     lines = []
     if log_df is None or log_df.empty:
@@ -358,7 +349,7 @@ def _previous_slate_nba_style(log_df: pd.DataFrame, today_et: str) -> List[str]:
         pl_res = str(r.get("pl_result") or "")
         if pl_pick != "PASS" and pl_res:
             icon = "✅" if pl_res == "W" else ("❌" if pl_res == "L" else "➖")
-            pl_str = f"{icon} {pl_pick}"
+            pl_str = f"{icon} **{pl_pick}**"
         else:
             pl_str = "—"
 
@@ -366,7 +357,7 @@ def _previous_slate_nba_style(log_df: pd.DataFrame, today_et: str) -> List[str]:
         tot_res = str(r.get("total_result") or "")
         if tot_pick != "PASS" and tot_res:
             icon = "✅" if tot_res == "W" else ("❌" if tot_res == "L" else "➖")
-            tot_str = f"{icon} {tot_pick}"
+            tot_str = f"{icon} **{tot_pick}**"
         else:
             tot_str = "—"
 
@@ -374,13 +365,16 @@ def _previous_slate_nba_style(log_df: pd.DataFrame, today_et: str) -> List[str]:
         ml_res = str(r.get("ml_result") or "")
         if ml_pick != "PASS" and ml_res:
             icon = "✅" if ml_res == "W" else ("❌" if ml_res == "L" else "➖")
-            ml_str = f"{icon} {ml_pick}"
-        elif h_s > a_s:
-            ml_str = f"✅ {r['home_team']}"
-        elif a_s > h_s:
-            ml_str = f"✅ {r['away_team']}"
+            ml_str = f"{icon} **{ml_pick}**"
         else:
-            ml_str = "—"
+            h_p = espn_client.safe_float(r.get("home_win_prob"))
+            if h_p is not None and h_s != a_s:
+                mod_winner = str(r["home_team"]) if h_p >= 0.50 else str(r["away_team"])
+                act_winner = str(r["home_team"]) if h_s > a_s else str(r["away_team"])
+                icon = "✅" if mod_winner == act_winner else "❌"
+                ml_str = f"{icon} {mod_winner}"
+            else:
+                ml_str = "—"
 
         g_pnl = (
             (espn_client.safe_float(r.get("ml_pnl")) or 0.0)
@@ -393,13 +387,10 @@ def _previous_slate_nba_style(log_df: pd.DataFrame, today_et: str) -> List[str]:
 
     pnl_sign = f"+{slate_pnl:.2f}u" if slate_pnl > 0 else f"{slate_pnl:.2f}u"
     lines.append("")
-    lines.append(f"*(Slate P&L: {pnl_sign})*")
+    lines.append(f"*(Official +EV bets in **bold**; unbet games show outright model pick ✅/❌ • Slate P&L: {pnl_sign})*")
     return lines
 
 
-# =============================================================================
-# INJURY DRAWER (NBA 2-COLUMN FORMAT)
-# =============================================================================
 def _injury_drawer_nba(
     proj_df: pd.DataFrame,
     inj_report: Dict[str, Dict[str, Any]],
@@ -447,9 +438,6 @@ def _injury_drawer_nba(
     return lines
 
 
-# =============================================================================
-# FULL MATH & ODDS DRAWER (NBA 10-COLUMN FORMAT)
-# =============================================================================
 def _math_drawer_nba(proj_df: pd.DataFrame) -> List[str]:
     lines = [
         "<details>",
@@ -509,9 +497,6 @@ def _math_drawer_nba(proj_df: pd.DataFrame) -> List[str]:
     return lines
 
 
-# =============================================================================
-# VALIDATION DRAWER (CALIBRATION & MERMAID CHART)
-# =============================================================================
 def _validation_drawer(meta: Dict[str, Any], log_df: pd.DataFrame) -> List[str]:
     lines = [
         "<details>",
@@ -582,9 +567,6 @@ def _validation_drawer(meta: Dict[str, Any], log_df: pd.DataFrame) -> List[str]:
     return lines
 
 
-# =============================================================================
-# MAIN DASHBOARD RENDERER
-# =============================================================================
 def render_dashboard(
     proj_df: pd.DataFrame,
     log_df: pd.DataFrame,
@@ -606,14 +588,12 @@ def render_dashboard(
     net_u = perf["combined"]["pnl"]
     pnl_color = "brightgreen" if net_u > 0.01 else ("red" if net_u < -0.01 else "475569")
 
-    # Full Outright Winners record across all completed games
     ow_w, ow_l, ow_pct = _compute_outright_winners(log_df)
     total_completed_games = ow_w + ow_l
 
     side_mae_str = f"Live {perf['live_side_mae']:.2f}" if perf["live_side_mae"] is not None else "—"
     tot_mae_str = f"Live {perf['live_total_mae']:.2f}" if perf["live_total_mae"] is not None else "—"
 
-    # Restored visual shields badges
     badges_row = " ".join(
         [
             _badge("Status", "LIVE", "16a34a"),
