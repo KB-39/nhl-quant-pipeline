@@ -1,10 +1,10 @@
 # 🏒 NHL Quantitative Betting Dashboard
 
-![Status](https://img.shields.io/badge/Status-LIVE-16a34a?style=flat-square) ![Slate ET](https://img.shields.io/badge/Slate%20ET-2026--12--13-0284c7?style=flat-square) ![Live P&L](https://img.shields.io/badge/Live%20P%26L-%2B7.08u-brightgreen?style=flat-square) ![OOF ML Acc](https://img.shields.io/badge/OOF%20ML%20Acc-57.0%25-7c3aed?style=flat-square) ![Sample](https://img.shields.io/badge/Sample-3%2C321%20Games-334155?style=flat-square)
+![Status](https://img.shields.io/badge/Status-LIVE-16a34a?style=flat-square) ![Slate ET](https://img.shields.io/badge/Slate%20ET-2026--12--13-0284c7?style=flat-square) ![Live P&L](https://img.shields.io/badge/Live%20P%26L-%2B7.08u-brightgreen?style=flat-square) ![OOF ML Acc](https://img.shields.io/badge/OOF%20ML%20Acc-56.9%25-7c3aed?style=flat-square) ![Sample](https://img.shields.io/badge/Sample-3%2C321%20Games-334155?style=flat-square)
 
-**Last Sync:** Dec 13, 2026 · 12:08 PM CT | **Engine:** Coherent Calibrated 11×11 Poisson Grid · MoneyPuck xG & GSAx/60 · Live Goalies (DFO + ESPN) · Strict `.shift(1)` + Two-Pass SOS
+**Last Sync:** Dec 13, 2026 · 12:21 PM CT | **Engine:** Coherent Calibrated 11×11 Poisson Grid · MoneyPuck xG & GSAx/60 · Live Goalies (DFO + ESPN) · Strict `.shift(1)` + Two-Pass SOS
 
-⚡ **Slate Pulse:** 4 Games (3 Pre-Game) · 🎯 **4 +EV Plays** (3 ⭐ Sweet Spot) · 👀 4 Leans · ⚠️ 6 B2B
+⚡ **Slate Pulse:** 4 Games (3 Pre-Game) · 🎯 **4 +EV Plays** (3 ⭐ Sweet Spot) · 👀 6 Leans · ⚠️ 6 B2B
 
 ---
 
@@ -23,18 +23,18 @@
 ---
 
 ### ⚡ Today's Top Edges
-- ⚔️ **Best Puck Line:** TBL -1.5 (+195) • +20.2% EV 💎
-- 🔻 **Best Total:** ANA/TOR UNDER 6.5 (+120) • +19.3% EV 💎
-- 👑 **Best Moneyline Value:** TBL ML (-125) • +16.9% EV 💎
+- ⚔️ **Best Puck Line:** TBL -1.5 (+195) • +26.5% EV 💎
+- 🔻 **Best Total:** ANA/TOR UNDER 6.5 (+120) • +23.3% EV 💎
+- 👑 **Best Moneyline Value:** TBL ML (-125) • +20.9% EV 💎
 
 ### 🎯 Today's Action Board
 
 | Matchup (CT) | Puck Line Play (Juice) | Total Play (Juice) | Winner & Book ML |
 | :--- | :--- | :--- | :---: |
-| **BOS @ CAR** 🔴 *LIVE (20:00 - 1st)* · ⚠️BOS B2B<br>🥅 ✅DiPietro / ✅Kochetkov | ⚔️ **CAR -1.5** (-166) • `+6.1% EV` 🔥 | 👀 *UNDER 6.5 (-112)* • `+2.5% EV` | 👀 *CAR ML (-440)* • `+4.2% EV` |
-| **CBJ @ NYR** *(5:00 PM CT)* · ⚠️CBJ B2B<br>🥅 🟡Greaves / ✅Garand | — | — | 👑 NYR (-135) • 58% |
-| **ANA @ TOR** *(6:00 PM CT)* · ⚠️ANA ⚠️TOR B2B<br>🥅 🟡Dostal / 🟡Bobrovsky | 👀 *ANA +1.5 (-225)* • `+2.5% EV` | 🔻 **UNDER 6.5** (+120) • `+19.3% EV` 💎 | 👀 *ANA ML (+110)* • `+2.9% EV` |
-| **TBL @ STL** *(7:00 PM CT)* · ⚠️TBL ⚠️STL B2B<br>🥅 🟡Hildeby / 🟡Binnington | ⚔️ **TBL -1.5** (+195) • `+20.2% EV` 💎 | — | 👑 **TBL (-125)** • `+16.9% EV` 💎 |
+| **BOS @ CAR** 🔴 *LIVE (11:26 - 1st)* · ⚠️BOS B2B<br>🥅 ✅DiPietro / ✅Kochetkov | ⚔️ **CAR -1.5** (-166) • `+7.5% EV` 🔥 | — | 👀 *CAR ML (-440)* • `+4.9% EV` |
+| **CBJ @ NYR** *(5:00 PM CT)* · ⚠️CBJ B2B<br>🥅 🟡Greaves / ✅Garand | — | 👀 *OVER 6.5 (+114)* • `+1.5% EV` | 👀 *NYR ML (-135)* • `+3.0% EV` |
+| **ANA @ TOR** *(6:00 PM CT)* · ⚠️ANA ⚠️TOR B2B<br>🥅 🟡Dostal / 🟡Bobrovsky | 👀 *ANA +1.5 (-225)* • `+4.3% EV` | 🔻 **UNDER 6.5** (+120) • `+23.3% EV` 💎 | 👀 *ANA ML (+110)* • `+6.0% EV` |
+| **TBL @ STL** *(7:00 PM CT)* · ⚠️TBL ⚠️STL B2B<br>🥅 🟡Hildeby / 🟡Binnington | ⚔️ **TBL -1.5** (+195) • `+26.5% EV` 💎 | 👀 *UNDER 6.5 (-125)* • `+2.9% EV` | 👑 **TBL (-125)** • `+20.9% EV` 💎 |
 
 > **Legend:** 💎 Diamond Edge (EV ≥ 11%) • ⭐ Sweet Spot (EV ≥ 8%) • 🔥 Strong (+EV ≥ 5%) • 🛡️ Dog Cover • ⚔️ Fav Cover • 🔺 Over • 🔻 Under • 👑 Fav Winner • 🐶 Dog Winner • 🥅 Goalies (✅Conf 🟡Prob 🔄Proj) • `—` Pass
 
@@ -79,11 +79,11 @@
 
 | Matchup (CT) | Puck Line Play (Juice) | Total Play (Juice) | Winner & Book ML |
 | :--- | :--- | :--- | :---: |
-| **BUF @ OTT** *(1:00 PM CT)*<br>🥅 🟡Ellis / 🟡Ullmark | — | 👀 *UNDER 6.5 (-120)* • `+1.2% EV` | 👑 OTT (-175) • 63% |
-| **FLA @ PHI** *(6:00 PM CT)*<br>🥅 🟡Markstrom / 🟡Woll | — | 👀 *OVER 5.5 (-130)* • `+3.4% EV` | 👑 FLA (-135) • 53% |
-| **EDM @ MTL** *(6:30 PM CT)*<br>🥅 🟡Levi / 🟡Fowler | — | 👀 *UNDER 6.5 (-110)* • `+1.9% EV` | 👑 MTL (-118) • 53% |
-| **UTA @ COL** *(8:00 PM CT)*<br>🥅 🟡Vejmelka / 🟡Wedgewood | — | — | 👑 COL (-155) • 61% |
-| **VAN @ SJS** *(9:00 PM CT)*<br>🥅 🟡Merilainen / 🟡Askarov | ⚔️ **SJS -1.5** (+114) • `+6.5% EV` 🔥 | — | 👑 **SJS (-205)** • `+7.3% EV` 🔥 |
+| **BUF @ OTT** *(1:00 PM CT)*<br>🥅 🟡Ellis / 🟡Ullmark | — | 👀 *UNDER 6.5 (-120)* • `+3.0% EV` | 👑 OTT (-175) • 63% |
+| **FLA @ PHI** *(6:00 PM CT)*<br>🥅 🟡Markstrom / 🟡Woll | — | 👀 *OVER 5.5 (-130)* • `+4.5% EV` | 👑 FLA (-135) • 54% |
+| **EDM @ MTL** *(6:30 PM CT)*<br>🥅 🟡Levi / 🟡Fowler | — | 👀 *UNDER 6.5 (-110)* • `+1.1% EV` | 👑 MTL (-118) • 54% |
+| **UTA @ COL** *(8:00 PM CT)*<br>🥅 🟡Vejmelka / 🟡Wedgewood | — | — | 👑 COL (-155) • 60% |
+| **VAN @ SJS** *(9:00 PM CT)*<br>🥅 🟡Merilainen / 🟡Askarov | ⚔️ **SJS -1.5** (+114) • `+8.3% EV` ⭐ | — | 👑 **SJS (-205)** • `+8.4% EV` ⭐ |
 
 </details>
 
@@ -92,10 +92,10 @@
 
 | Matchup | Proj Score (Reg) | Model Total (Final) | Book Total | Total Edge | Model Spread | Book PL | Book ML (A/H) | Home Win % | Goalies (Away vs Home) |
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
-| **BOS @ CAR** | 1.7 - 4.2 | 6.2 | 6.5 | **Under -0.3** | CAR -2.4 | CAR -1.5 | `BOS +340 / CAR -440` | 84.9% | ✅M. DiPietro vs ✅P. Kochetkov |
-| **CBJ @ NYR** | 2.7 - 3.1 | 6.3 | 6.5 | **Under -0.2** | NYR -0.4 | NYR -1.5 | `CBJ +114 / NYR -135` | 57.8% | 🟡J. Greaves vs ✅D. Garand |
-| **ANA @ TOR** | 2.9 - 2.9 | 6.2 | 6.5 | **Under -0.3** | TOR -0.1 | TOR -1.5 | `ANA +110 / TOR -130` | 51.0% | 🟡L. Dostal vs 🟡S. Bobrovsky |
-| **TBL @ STL** | 3.2 - 2.3 | 6.1 | 6.5 | **Under -0.4** | STL +0.9 | STL +1.5 | `TBL -125 / STL +105` | 35.0% | 🟡D. Hildeby vs 🟡J. Binnington |
+| **BOS @ CAR** | 1.7 - 4.2 | 6.4 | 6.5 | **Under -0.1** | CAR -2.5 | CAR -1.5 | `BOS +340 / CAR -440` | 85.5% | ✅M. DiPietro vs ✅P. Kochetkov |
+| **CBJ @ NYR** | 2.6 - 3.2 | 6.4 | 6.5 | **Under -0.1** | NYR -0.5 | NYR -1.5 | `CBJ +114 / NYR -135` | 59.2% | 🟡J. Greaves vs ✅D. Garand |
+| **ANA @ TOR** | 2.9 - 2.9 | 6.1 | 6.5 | **Under -0.4** | TOR +0.0 | TOR -1.5 | `ANA +110 / TOR -130` | 49.5% | 🟡L. Dostal vs 🟡S. Bobrovsky |
+| **TBL @ STL** | 3.2 - 2.2 | 6.0 | 6.5 | **Under -0.5** | STL +1.0 | STL +1.5 | `TBL -125 / STL +105` | 32.9% | 🟡D. Hildeby vs 🟡J. Binnington |
 
 </details>
 
@@ -107,26 +107,26 @@
 | Validation Metric | Result |
 | :--- | :--- |
 | Unseen Holdout Sample | 1,383 Games (2024-10-04 to 2026-12-12) |
-| Moneyline Accuracy / Brier / LogLoss | **57.0%** · Brier 0.2394 · LogLoss 0.6714 |
-| Totals (O/U 5.5) Accuracy | **59.1%** |
-| Goalie-Pull Calibration (τ=0.2129, ε=0.1435) | OT/SO: 24.0% vs 23.0% actual · 2+ Margin: 57.9% vs 58.6% actual |
+| Moneyline Accuracy / Brier / LogLoss | **56.9%** · Brier 0.2394 · LogLoss 0.6715 |
+| Totals (O/U 5.5) Accuracy | **58.9%** |
+| Goalie-Pull Calibration (τ=0.2136, ε=0.1421) | OT/SO: 24.0% vs 23.0% actual · 2+ Margin: 57.8% vs 58.6% actual |
 
 **Home Win Probability Calibration (Unseen OOF):**
 
 | Pred Prob Bucket | Games | Model Avg Win% | Actual Win% |
 | :--- | :--- | :--- | :--- |
-| <42% | 99 | 38.6% | 31.3% |
-| 42–50% | 348 | 46.9% | 45.4% |
-| 50–58% | 561 | 53.9% | 49.9% |
-| 58%+ | 375 | 62.7% | 66.7% |
+| <42% | 98 | 38.6% | 32.7% |
+| 42–50% | 340 | 46.8% | 45.0% |
+| 50–58% | 576 | 53.9% | 49.8% |
+| 58%+ | 369 | 62.7% | 66.9% |
 
 **Totals O/U Calibration (Unseen OOF):**
 
 | Book Line | Model Avg Over% | Actual Over% | O/U Accuracy |
 | :--- | :--- | :--- | :--- |
-| O/U 5.5 | 54.8% | 59.1% | 59.1% |
-| O/U 6.0 | 50.0% | 53.7% | 50.9% |
-| O/U 6.5 | 45.1% | 47.4% | 52.6% |
+| O/U 5.5 | 53.6% | 59.1% | 58.9% |
+| O/U 6.0 | 48.7% | 53.7% | 48.1% |
+| O/U 6.5 | 43.9% | 47.4% | 52.6% |
 
 ### Cumulative Live Unit P&L Curve
 
