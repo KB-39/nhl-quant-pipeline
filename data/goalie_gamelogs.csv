@@ -9994,3 +9994,5 @@ game_id,season,game_date_et,team,opponent,home_away,athlete_id,player_name,start
 401892924,2027,2026-12-13,TOR,ANA,home,5571,Sergei Bobrovsky,0,57.883,33.0,4.0,30.0,0.909
 401892925,2027,2026-12-13,STL,TBL,home,2590874,Jordan Binnington,0,60.0,31.0,7.0,25.0,0.806
 401892925,2027,2026-12-13,TBL,STL,away,5174160,Dennis Hildeby,0,60.0,18.0,2.0,16.0,0.889
+401892926,2027,2026-12-14,BUF,OTT,away,4736758,Colten Ellis,0,61.917,21.0,3.0,18.0,0.857
+401892926,2027,2026-12-14,OTT,BUF,home,4587815,Samuel Ersson,0,62.033,19.0,4.0,15.0,0.789
