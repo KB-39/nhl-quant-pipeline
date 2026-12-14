@@ -2,16 +2,14 @@
 
 ![Status](https://img.shields.io/badge/Status-LIVE-16a34a?style=flat-square) ![Slate ET](https://img.shields.io/badge/Slate%20ET-2026--12--14-0284c7?style=flat-square) ![Live P&L](https://img.shields.io/badge/Live%20P%26L-%2B10.03u-brightgreen?style=flat-square) ![OOF ML Acc](https://img.shields.io/badge/OOF%20ML%20Acc-56.6%25-7c3aed?style=flat-square) ![Sample](https://img.shields.io/badge/Sample-3%2C326%20Games-334155?style=flat-square)
 
-**Last Sync:** Dec 14, 2026 · 3:47 PM CT | **Engine:** Coherent Calibrated 11×11 Poisson Grid · MoneyPuck xG & GSAx/60 · Live Goalies (DFO + ESPN) · Strict `.shift(1)` + Two-Pass SOS
+**Last Sync:** Dec 14, 2026 · 4:13 PM CT | **Engine:** Coherent Calibrated 11×11 Poisson Grid · MoneyPuck xG & GSAx/60 · Live Goalies (DFO + ESPN) · Strict `.shift(1)` + Two-Pass SOS
 
-⚡ **Slate Pulse:** 5 Games (4 Open Pre-Game · 1 Final) · 🎯 **1 Open +EV Plays** (1 ⭐ Sweet Spot) · 👀 6 Leans · ⚠️ 0 B2B
+⚡ **Slate Pulse:** 5 Games (4 Open Pre-Game · 1 Final) · 🎯 **0 Open +EV Plays** (0 ⭐ Sweet Spot) · 👀 5 Leans · ⚠️ 0 B2B
 
 ---
 
 ### 🎯 Active +EV Action Card (Open Pre-Game)
-- 🔻 **VAN/SJS UNDER 6.5 (+124)** · **+14.2% EV** 💎<br>  *VAN @ SJS (9:00 PM CT)* · 🥅 🟡Lankinen/🟡Askarov · `Risk 1.00u → +1.24u`
-
-*Open Ticket Exposure: **1.00u** across **1** qualifying play(s)*
+- No open pre-game bets cleared our dual +EV gates — remaining slate is **PASS**.
 
 ---
 
@@ -36,8 +34,8 @@
 | **BUF @ OTT**<br>*🏁 4–3 OT*<br>🥅 ✅Ellis / ✅Ersson | 👑 **OTT 59%** (-180)<br>Tot **6.3** vs 5.5 | 🔒 *Pass (Locked)* |
 | **FLA @ PHI**<br>*6:00 PM CT*<br>🥅 ✅Schmid / ✅Woll | 🐶 **PHI 50%** (+102)<br>Tot **6.3** vs 5.5 | 👀 *PHI +1.5 (-245)* · `+1.1%`<br>👀 *OVER 5.5 (-122)* · `+5.5%`<br>👀 *PHI ML (+102)* · `+1.4%` |
 | **EDM @ MTL**<br>*6:30 PM CT*<br>🥅 ✅Levi / ✅Dobes | 👑 **MTL 50%** (-115)<br>Tot **6.5** vs 6.5 | — *(Pass)* |
-| **UTA @ COL**<br>*8:00 PM CT*<br>🥅 🟡Vejmelka / ✅Wedgewood | 👑 **COL 61%** (-155)<br>Tot **6.4** vs 6.5 | 👀 *UNDER 6.5 (-102)* · `+1.9%` |
-| **VAN @ SJS**<br>*9:00 PM CT*<br>🥅 🟡Lankinen / 🟡Askarov | 👑 **SJS 71%** (-218)<br>Tot **6.5** vs 6.5 | 👀 *SJS -1.5 (+114)* · `+4.1%`<br>🔻 **UNDER 6.5 (+124)** · `+14.2% EV` 💎<br>👀 *SJS ML (-218)* · `+4.0%` |
+| **UTA @ COL**<br>*8:00 PM CT*<br>🥅 🟡Vejmelka / ✅Wedgewood | 👑 **COL 61%** (-155)<br>Tot **6.4** vs 6.5 | — *(Pass)* |
+| **VAN @ SJS**<br>*9:00 PM CT*<br>🥅 🟡Lankinen / 🟡Askarov | 👑 **SJS 71%** (-218)<br>Tot **6.5** vs 6.5 | 👀 *SJS -1.5 (+114)* · `+4.1%`<br>👀 *SJS ML (-218)* · `+4.0%` |
 
 > **Legend:** 💎 Diamond (≥11% EV) • ⭐ Sweet Spot (≥8% EV) • 🔥 Strong (≥5% EV) • 👀 Watchlist Lean *(unbet)* • 🔒 Locked/Started • 🛡️ Dog Cover • ⚔️ Fav Cover • 🔺 Over • 🔻 Under • 👑 Fav • 🐶 Dog • 🥅 Goalies (✅Conf 🟡Prob 🔄Proj)
 
@@ -79,7 +77,7 @@
 | **NYR @ NJD**<br>*6:00 PM CT*<br>🥅 🟡Korpisalo / 🟡Hellebuyck | 👑 **NJD 68%** (-218)<br>Tot **6.3** vs 6.5 | — *(Pass)* |
 | **TBL @ PIT**<br>*6:00 PM CT*<br>🥅 🟡Vasilevskiy / 🟡Silovs | 👑 **TBL 55%** (-135)<br>Tot **6.2** vs 6.5 | — *(Pass)* |
 | **CAR @ CBJ**<br>*6:00 PM CT*<br>🥅 🟡Kochetkov / 🟡Talbot | 👑 **CAR 84%** (-250)<br>Tot **6.3** vs 6.5 | ⚔️ **CAR -1.5 (+105)** · `+33.5% EV` 💎<br>👑 **CAR ML (-250)** · `+17.8% EV` 💎 |
-| **LAK @ DET**<br>*6:30 PM CT*<br>🥅 🟡Kuemper / 🟡Gibson | 👑 **LAK 53%** (-112)<br>Tot **6.6** vs 5.5 | 🔺 **OVER 5.5 (-135)** · `+6.3% EV` 🔥 |
+| **LAK @ DET**<br>*6:30 PM CT*<br>🥅 🟡Kuemper / 🟡Gibson | 👑 **LAK 53%** (-112)<br>Tot **6.6** vs 5.5 | 👀 *LAK +1.5 (-270)* · `+1.5%`<br>🔺 **OVER 5.5 (-135)** · `+6.3% EV` 🔥 |
 | **WPG @ STL**<br>*7:00 PM CT*<br>🥅 🟡Skinner / 🟡Hofer | 🐶 **WPG 51%** (+110)<br>Tot **6.4** vs 6.5 | 👀 *WPG +1.5 (-238)* · `+2.0%`<br>👀 *WPG ML (+110)* · `+6.1%` |
 | **SEA @ NSH**<br>*7:00 PM CT*<br>🥅 🟡Grubauer / 🟡Saros | 👑 **NSH 72%** (-205)<br>Tot **6.2** vs 6.5 | ⚔️ **NSH -1.5 (+130)** · `+13.2% EV` 💎<br>👑 **NSH ML (-205)** · `+7.7% EV` 🔥 |
 | **TOR @ MIN**<br>*7:00 PM CT*<br>🥅 🟡Stolarz / ✅Wallstedt | 👑 **MIN 65%** (-198)<br>Tot **6.1** vs 6.5 | — *(Pass)* |
