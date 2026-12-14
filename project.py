@@ -26,6 +26,7 @@ PROB_EDGE_PL_MIN = config.PROB_EDGE_PL_MIN
 
 TRUE_EV_TOTAL_MIN = config.TRUE_EV_TOTAL_MIN
 PROB_EDGE_TOTAL_MIN = config.PROB_EDGE_TOTAL_MIN
+MIN_TOTAL_GOAL_EDGE = 0.25       # Requires >= 0.25 expected goal gap vs book line (prevents 6.5 shelf juice traps)
 
 SWEET_SPOT_TRUE_EV_MIN = config.SWEET_SPOT_TRUE_EV_MIN
 DIAMOND_TRUE_EV_MIN = config.DIAMOND_TRUE_EV_MIN
@@ -34,6 +35,7 @@ DIAMOND_TRUE_EV_MIN = config.DIAMOND_TRUE_EV_MIN
 LEAN_TRUE_EV_MIN = 0.010
 LEAN_PROB_EDGE_MIN = 0.005
 LEAN_ML_MIN_WIN_PROB = 0.400
+LEAN_TOTAL_GOAL_EDGE_MIN = 0.15
 
 
 def load_calibration_params() -> Dict[str, float]:
@@ -475,7 +477,7 @@ def _evaluate_matchup_markets(
             pl_lean, pl_lean_ev = "", None
 
     # -------------------------------------------------------------------------
-    # 3. Game Totals Evaluation (Push-Adjusted True Expected ROI)
+    # 3. Game Totals Evaluation (Push-Adjusted True ROI + Goal-Edge Guard)
     # -------------------------------------------------------------------------
     total_line = espn_client.safe_float(row.get("total_line"))
     over_odds = espn_client.parse_american_odds(row.get("over_odds"))
@@ -504,11 +506,20 @@ def _evaluate_matchup_markets(
     ]:
         if ev_val is None or p_edge is None or total_line is None or odds_v is None or imp_p is None:
             continue
+        goal_edge = (lambda_total - total_line) if side_nm == "OVER" else (total_line - lambda_total)
         tot_all_eval.append((ev_val, m_prob, imp_p))
         label = f"{side_nm} {total_line:g} ({format_american(odds_v)})"
-        if ev_val >= TRUE_EV_TOTAL_MIN and p_edge >= PROB_EDGE_TOTAL_MIN:
+        if (
+            ev_val >= TRUE_EV_TOTAL_MIN
+            and p_edge >= PROB_EDGE_TOTAL_MIN
+            and goal_edge >= MIN_TOTAL_GOAL_EDGE
+        ):
             tot_candidates.append((ev_val, p_edge, side_nm, total_line, odds_v, m_prob, imp_p))
-        elif ev_val >= LEAN_TRUE_EV_MIN and p_edge >= LEAN_PROB_EDGE_MIN:
+        elif (
+            ev_val >= LEAN_TRUE_EV_MIN
+            and p_edge >= LEAN_PROB_EDGE_MIN
+            and goal_edge >= LEAN_TOTAL_GOAL_EDGE_MIN
+        ):
             tot_lean_candidates.append((ev_val, label))
 
     if tot_candidates:
