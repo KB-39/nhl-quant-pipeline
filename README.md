@@ -2,17 +2,17 @@
 
 ![Status](https://img.shields.io/badge/Status-LIVE-16a34a?style=flat-square) ![Slate ET](https://img.shields.io/badge/Slate%20ET-2026--12--13-0284c7?style=flat-square) ![Live P&L](https://img.shields.io/badge/Live%20P%26L-%2B8.08u-brightgreen?style=flat-square) ![OOF ML Acc](https://img.shields.io/badge/OOF%20ML%20Acc-56.9%25-7c3aed?style=flat-square) ![Sample](https://img.shields.io/badge/Sample-3%2C322%20Games-334155?style=flat-square)
 
-**Last Sync:** Dec 13, 2026 · 6:24 PM CT | **Engine:** Coherent Calibrated 11×11 Poisson Grid · MoneyPuck xG & GSAx/60 · Live Goalies (DFO + ESPN) · Strict `.shift(1)` + Two-Pass SOS
+**Last Sync:** Dec 13, 2026 · 6:52 PM CT | **Engine:** Coherent Calibrated 11×11 Poisson Grid · MoneyPuck xG & GSAx/60 · Live Goalies (DFO + ESPN) · Strict `.shift(1)` + Two-Pass SOS
 
 ⚡ **Slate Pulse:** 4 Games (1 Open Pre-Game · 2 Live · 1 Final) · 🎯 **2 Open +EV Plays** (2 ⭐ Sweet Spot) · 👀 0 Leans · ⚠️ 6 B2B
 
 ---
 
 ### 🎯 Active +EV Action Card (Open Pre-Game)
-- ⚔️ **TBL -1.5 (+205)** · **+19.2% EV** 💎<br>  *TBL @ STL (7:00 PM CT)* · 🥅 🟡Hildeby/✅Binnington · `Risk 1.00u → +2.05u` · ⚠️ *Correlated ML+PL*
-- 👑 **TBL ML (-120)** · **+16.5% EV** 💎<br>  *TBL @ STL (7:00 PM CT)* · 🥅 🟡Hildeby/✅Binnington · `Risk 1.20u → +1.00u` · ⚠️ *Correlated ML+PL*
+- ⚔️ **TBL -1.5 (+195)** · **+15.3% EV** 💎<br>  *TBL @ STL (7:00 PM CT)* · 🥅 ✅Hildeby/✅Binnington · `Risk 1.00u → +1.95u` · ⚠️ *Correlated ML+PL*
+- 👑 **TBL ML (-130)** · **+12.4% EV** 💎<br>  *TBL @ STL (7:00 PM CT)* · 🥅 ✅Hildeby/✅Binnington · `Risk 1.30u → +1.00u` · ⚠️ *Correlated ML+PL*
 
-*Open Ticket Exposure: **2.20u** across **2** qualifying play(s)*
+*Open Ticket Exposure: **2.30u** across **2** qualifying play(s)*
 
 ---
 
@@ -35,9 +35,9 @@
 | Matchup (CT) | Model vs Book | Plays & Leans |
 | :--- | :---: | :--- |
 | **BOS @ CAR**<br>*🏁 1–4* · ⚠️BOS B2B<br>🥅 ✅DiPietro / ✅Kochetkov | 👑 **CAR 85%** (-440)<br>Tot **6.3** vs 6.5 | ✅ **CAR -1.5 (-166)** `+6.1% EV` |
-| **CBJ @ NYR**<br>*🔴 13:20 - 2nd* · ⚠️CBJ B2B<br>🥅 ✅Greaves / ✅Garand | 👑 **NYR 57%** (-130)<br>Tot **6.3** vs 6.5 | 🔒 *Pass (Locked)* |
-| **ANA @ TOR**<br>*🔴 9:39 - 1st* · ⚠️ANA ⚠️TOR B2B<br>🥅 ✅Husso / ✅Bobrovsky | 🐶 **ANA 51%** (+114)<br>Tot **6.0** vs 6.5 | 🔒 **UNDER 6.5 (+120)** `+20.7% EV` |
-| **TBL @ STL**<br>*7:00 PM CT* · ⚠️TBL ⚠️STL B2B<br>🥅 🟡Hildeby / ✅Binnington | 👑 **TBL 64%** (-120)<br>Tot **6.0** vs 5.5 | ⚔️ **TBL -1.5 (+205)** · `+19.2% EV` 💎<br>👑 **TBL ML (-120)** · `+16.5% EV` 💎 |
+| **CBJ @ NYR**<br>*🔴 End of 2nd* · ⚠️CBJ B2B<br>🥅 ✅Greaves / ✅Garand | 👑 **NYR 58%** (-130)<br>Tot **6.3** vs 6.5 | 🔒 *Pass (Locked)* |
+| **ANA @ TOR**<br>*🔴 End of 1st* · ⚠️ANA ⚠️TOR B2B<br>🥅 ✅Husso / ✅Bobrovsky | 🐶 **ANA 51%** (+114)<br>Tot **6.0** vs 6.5 | 🔒 **UNDER 6.5 (+120)** `+20.7% EV` |
+| **TBL @ STL**<br>*7:00 PM CT* · ⚠️TBL ⚠️STL B2B<br>🥅 ✅Hildeby / ✅Binnington | 👑 **TBL 64%** (-130)<br>Tot **6.0** vs 5.5 | ⚔️ **TBL -1.5 (+195)** · `+15.3% EV` 💎<br>👑 **TBL ML (-130)** · `+12.4% EV` 💎 |
 
 > **Legend:** 💎 Diamond (≥11% EV) • ⭐ Sweet Spot (≥8% EV) • 🔥 Strong (≥5% EV) • 👀 Watchlist Lean *(unbet)* • 🔒 Locked/Started • 🛡️ Dog Cover • ⚔️ Fav Cover • 🔺 Over • 🔻 Under • 👑 Fav • 🐶 Dog • 🥅 Goalies (✅Conf 🟡Prob 🔄Proj)
 
@@ -71,7 +71,7 @@
 | Matchup | Active Sidelined Impact |
 | :--- | :--- |
 | **BOS @ CAR** | **BOS** **[-0.20 Off, -0.03 Def]**: David Pastrnak (-0.10) (2GP), Elias Lindholm (-0.10) (5GP) |
-| **CBJ @ NYR** | **NYR** **[-0.12 Off]**: Pavel Dorofeyev (-0.08) (5GP) |
+| **CBJ @ NYR** | **NYR** **[-0.10 Off]**: Pavel Dorofeyev (-0.08) (5GP) |
 | **ANA @ TOR** | **TOR** **[-0.03 Def]** |
 | **TBL @ STL** | **TBL** **[-0.48 Off]**: Nikita Kucherov (-0.17) (5GP), Brandon Hagel (-0.15) (6GP), Anthony Cirelli (-0.07) (5GP), Sam O'Reilly (-0.04) (4GP) |
 
@@ -96,9 +96,9 @@
 | Matchup | Proj Score (Reg) | Model Total (Final) | Book Total | Total Edge | Model Spread | Book PL | Book ML (A/H) | Home Win % | Goalies (Away vs Home) |
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
 | **BOS @ CAR** | 1.7 - 4.2 | 6.3 | 6.5 | **Under -0.2** | CAR -2.5 | CAR -1.5 | `BOS +340 / CAR -440` | 85.5% | ✅M. DiPietro vs ✅P. Kochetkov |
-| **CBJ @ NYR** | 2.7 - 3.1 | 6.3 | 6.5 | **Under -0.2** | NYR -0.4 | NYR -1.5 | `CBJ +110 / NYR -130` | 57.3% | ✅J. Greaves vs ✅D. Garand |
+| **CBJ @ NYR** | 2.7 - 3.1 | 6.3 | 6.5 | **Under -0.2** | NYR -0.4 | NYR -1.5 | `CBJ +110 / NYR -130` | 57.7% | ✅J. Greaves vs ✅D. Garand |
 | **ANA @ TOR** | 2.8 - 2.8 | 6.0 | 6.5 | **Under -0.5** | TOR +0.0 | TOR -1.5 | `ANA +114 / TOR -135` | 49.4% | ✅V. Husso vs ✅S. Bobrovsky |
-| **TBL @ STL** | 3.0 - 2.3 | 6.0 | 5.5 | **Over +0.5** | STL +0.8 | STL +1.5 | `TBL -120 / STL +100` | 36.5% | 🟡D. Hildeby vs ✅J. Binnington |
+| **TBL @ STL** | 3.0 - 2.3 | 6.0 | 5.5 | **Over +0.5** | STL +0.8 | STL +1.5 | `TBL -130 / STL +110` | 36.5% | ✅D. Hildeby vs ✅J. Binnington |
 
 </details>
 
@@ -164,8 +164,8 @@ xychart-beta
 | Matchup | Book | 5v5 xG% (A/H) | Goalie SV% / GSAx / Adj (A vs H) | Inj Off/Def (A vs H) | Raw λ → Final λ |
 | :--- | :---: | :---: | :--- | :---: | :---: |
 | **BOS @ CAR** | DraftKings | 49.2% / 58.9% | DiPietro (0.905, +0.16, -0.17) vs Kochetkov (0.905, +0.19, -0.04) | `-0.20/-0.03` vs `-0.00/-0.00` | `2.3-4.0` (6.5) → `1.7-4.2` (6.3) |
-| **CBJ @ NYR** | Draft Kings | 47.8% / 48.9% | Greaves (0.900, +0.02, -0.04) vs Garand (0.901, +0.03, -0.02) | `-0.00/-0.00` vs `-0.12/-0.00` | `2.7-3.2` (6.3) → `2.7-3.1` (6.3) |
+| **CBJ @ NYR** | Draft Kings | 47.8% / 48.9% | Greaves (0.900, +0.02, -0.04) vs Garand (0.901, +0.03, -0.02) | `-0.00/-0.00` vs `-0.10/-0.00` | `2.7-3.2` (6.3) → `2.7-3.1` (6.3) |
 | **ANA @ TOR** | Draft Kings | 47.3% / 47.9% | Husso (0.895, -0.07, -0.13) vs Bobrovsky (0.896, -0.08, -0.00) | `-0.00/-0.00` vs `-0.00/-0.03` | `2.8-2.9` (6.0) → `2.8-2.8` (6.0) |
-| **TBL @ STL** | DraftKings | 54.9% / 47.6% | Hildeby (0.897, -0.10, +0.01) vs Binnington (0.892, -0.22, +0.15) | `-0.48/-0.00` vs `-0.00/-0.00` | `3.2-2.5` (6.0) → `3.0-2.3` (6.0) |
+| **TBL @ STL** | Draft Kings | 54.9% / 47.6% | Hildeby (0.897, -0.10, +0.01) vs Binnington (0.892, -0.22, +0.15) | `-0.48/-0.00` vs `-0.00/-0.00` | `3.2-2.5` (6.0) → `3.0-2.3` (6.0) |
 
 </details>
