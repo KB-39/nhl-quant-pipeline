@@ -2,9 +2,9 @@
 
 ![Status](https://img.shields.io/badge/Status-LIVE-16a34a?style=flat-square) ![Slate ET](https://img.shields.io/badge/Slate%20ET-2026--12--14-0284c7?style=flat-square) ![Live P&L](https://img.shields.io/badge/Live%20P%26L-%2B10.03u-brightgreen?style=flat-square) ![OOF ML Acc](https://img.shields.io/badge/OOF%20ML%20Acc-56.6%25-7c3aed?style=flat-square) ![Sample](https://img.shields.io/badge/Sample-3%2C326%20Games-334155?style=flat-square)
 
-**Last Sync:** Dec 14, 2026 · 4:13 PM CT | **Engine:** Coherent Calibrated 11×11 Poisson Grid · MoneyPuck xG & GSAx/60 · Live Goalies (DFO + ESPN) · Strict `.shift(1)` + Two-Pass SOS
+**Last Sync:** Dec 14, 2026 · 7:01 PM CT | **Engine:** Coherent Calibrated 11×11 Poisson Grid · MoneyPuck xG & GSAx/60 · Live Goalies (DFO + ESPN) · Strict `.shift(1)` + Two-Pass SOS
 
-⚡ **Slate Pulse:** 5 Games (4 Open Pre-Game · 1 Final) · 🎯 **0 Open +EV Plays** (0 ⭐ Sweet Spot) · 👀 5 Leans · ⚠️ 0 B2B
+⚡ **Slate Pulse:** 5 Games (2 Open Pre-Game · 2 Live · 1 Final) · 🎯 **0 Open +EV Plays** (0 ⭐ Sweet Spot) · 👀 2 Leans · ⚠️ 0 B2B
 
 ---
 
@@ -32,9 +32,9 @@
 | Matchup (CT) | Model vs Book | Plays & Leans |
 | :--- | :---: | :--- |
 | **BUF @ OTT**<br>*🏁 4–3 OT*<br>🥅 ✅Ellis / ✅Ersson | 👑 **OTT 59%** (-180)<br>Tot **6.3** vs 5.5 | 🔒 *Pass (Locked)* |
-| **FLA @ PHI**<br>*6:00 PM CT*<br>🥅 ✅Schmid / ✅Woll | 🐶 **PHI 50%** (+102)<br>Tot **6.3** vs 5.5 | 👀 *PHI +1.5 (-245)* · `+1.1%`<br>👀 *OVER 5.5 (-122)* · `+5.5%`<br>👀 *PHI ML (+102)* · `+1.4%` |
-| **EDM @ MTL**<br>*6:30 PM CT*<br>🥅 ✅Levi / ✅Dobes | 👑 **MTL 50%** (-115)<br>Tot **6.5** vs 6.5 | — *(Pass)* |
-| **UTA @ COL**<br>*8:00 PM CT*<br>🥅 🟡Vejmelka / ✅Wedgewood | 👑 **COL 61%** (-155)<br>Tot **6.4** vs 6.5 | — *(Pass)* |
+| **FLA @ PHI**<br>*🔴 End of 1st*<br>🥅 ✅Schmid / ✅Woll | 🐶 **PHI 50%** (+102)<br>Tot **6.3** vs 5.5 | 🔒 *Pass (Locked)* |
+| **EDM @ MTL**<br>*🔴 8:06 - 1st*<br>🥅 ✅Levi / ✅Dobes | 👑 **EDM 51%** (-105)<br>Tot **6.5** vs 6.5 | 🔒 *Pass (Locked)* |
+| **UTA @ COL**<br>*8:00 PM CT*<br>🥅 🟡Vejmelka / ✅Wedgewood | 👑 **COL 61%** (-162)<br>Tot **6.4** vs 6.5 | — *(Pass)* |
 | **VAN @ SJS**<br>*9:00 PM CT*<br>🥅 🟡Lankinen / 🟡Askarov | 👑 **SJS 71%** (-218)<br>Tot **6.5** vs 6.5 | 👀 *SJS -1.5 (+114)* · `+4.1%`<br>👀 *SJS ML (-218)* · `+4.0%` |
 
 > **Legend:** 💎 Diamond (≥11% EV) • ⭐ Sweet Spot (≥8% EV) • 🔥 Strong (≥5% EV) • 👀 Watchlist Lean *(unbet)* • 🔒 Locked/Started • 🛡️ Dog Cover • ⚔️ Fav Cover • 🔺 Over • 🔻 Under • 👑 Fav • 🐶 Dog • 🥅 Goalies (✅Conf 🟡Prob 🔄Proj)
@@ -61,7 +61,7 @@
 | :--- | :--- |
 | **BUF @ OTT** | **BUF** **[-0.02 Off, -0.06 Def]**: Mattias Samuelsson (-0.06) (4GP)<br>**OTT** **[-0.00 Off]** |
 | **FLA @ PHI** | **FLA** **[-0.14 Off]**: Matthew Tkachuk (-0.14) (0GP) |
-| **EDM @ MTL** | **EDM** **[-0.01 Off]**<br>**MTL** **[-0.04 Def]** |
+| **EDM @ MTL** | **EDM** **[-0.01 Off]**<br>**MTL** **[-0.05 Off, -0.04 Def]**: Ivan Demidov (-0.05) (4GP) |
 | **UTA @ COL** | **UTA** **[-0.04 Off, -0.07 Def]**: Mikhail Sergachev (-0.11) (6GP)<br>**COL** **[-0.05 Off]**: Mackenzie Blackwood (-0.23 G) (5GP), Nathan MacKinnon (-0.05) (12GP) |
 | **VAN @ SJS** | **VAN** **[-0.10 Off, -0.06 Def]**: Jake DeBrusk (-0.08) (4GP), Zeev Buium (-0.06) (6GP)<br>**SJS** **[-0.10 Off]**: Tyler Toffoli (-0.10) (0GP) |
 
@@ -72,17 +72,17 @@
 
 | Matchup (CT) | Model vs Book | Plays & Leans |
 | :--- | :---: | :--- |
-| **FLA @ BOS**<br>*6:00 PM CT* · ⚠️FLA B2B<br>🥅 ✅Markstrom / 🟡Swayman | 🐶 **FLA 53%** (+102)<br>Tot **6.1** vs 6.5 | 👀 *FLA +1.5 (-245)* · `+4.3%`<br>👀 *UNDER 6.5 (-112)* · `+4.8%`<br>👀 *FLA ML (+102)* · `+6.5%` |
-| **CGY @ BUF**<br>*6:00 PM CT* · ⚠️BUF B2B<br>🥅 🟡Wolf / 🟡Luukkonen | 👑 **BUF 55%** (-155)<br>Tot **6.4** vs 6.5 | 👀 *CGY +1.5 (-185)* · `+3.2%`<br>👀 *CGY ML (+130)* · `+2.5%` |
+| **FLA @ BOS**<br>*6:00 PM CT* · ⚠️FLA B2B<br>🥅 ✅Markstrom / 🟡Swayman | 🐶 **FLA 53%** (+102)<br>Tot **6.1** vs 6.5 | 👀 *FLA +1.5 (-245)* · `+4.3%`<br>👀 *UNDER 6.5 (-118)* · `+2.3%`<br>👀 *FLA ML (+102)* · `+6.5%` |
+| **CGY @ BUF**<br>*6:00 PM CT* · ⚠️BUF B2B<br>🥅 🟡Wolf / 🟡Luukkonen | 👑 **BUF 55%** (-162)<br>Tot **6.4** vs 6.5 | 👀 *CGY +1.5 (-192)* · `+1.9%`<br>👀 *CGY ML (+136)* · `+5.2%` |
 | **NYR @ NJD**<br>*6:00 PM CT*<br>🥅 🟡Korpisalo / 🟡Hellebuyck | 👑 **NJD 68%** (-218)<br>Tot **6.3** vs 6.5 | — *(Pass)* |
-| **TBL @ PIT**<br>*6:00 PM CT*<br>🥅 🟡Vasilevskiy / 🟡Silovs | 👑 **TBL 55%** (-135)<br>Tot **6.2** vs 6.5 | — *(Pass)* |
+| **TBL @ PIT**<br>*6:00 PM CT*<br>🥅 🟡Vasilevskiy / 🟡Silovs | 👑 **TBL 55%** (-130)<br>Tot **6.2** vs 6.5 | — *(Pass)* |
 | **CAR @ CBJ**<br>*6:00 PM CT*<br>🥅 🟡Kochetkov / 🟡Talbot | 👑 **CAR 84%** (-250)<br>Tot **6.3** vs 6.5 | ⚔️ **CAR -1.5 (+105)** · `+33.5% EV` 💎<br>👑 **CAR ML (-250)** · `+17.8% EV` 💎 |
-| **LAK @ DET**<br>*6:30 PM CT*<br>🥅 🟡Kuemper / 🟡Gibson | 👑 **LAK 53%** (-112)<br>Tot **6.6** vs 5.5 | 👀 *LAK +1.5 (-270)* · `+1.5%`<br>🔺 **OVER 5.5 (-135)** · `+6.3% EV` 🔥 |
-| **WPG @ STL**<br>*7:00 PM CT*<br>🥅 🟡Skinner / 🟡Hofer | 🐶 **WPG 51%** (+110)<br>Tot **6.4** vs 6.5 | 👀 *WPG +1.5 (-238)* · `+2.0%`<br>👀 *WPG ML (+110)* · `+6.1%` |
+| **LAK @ DET**<br>*6:30 PM CT*<br>🥅 🟡Kuemper / 🟡Gibson | 👑 **LAK 53%** (-108)<br>Tot **6.6** vs 5.5 | 🔺 **OVER 5.5 (-135)** · `+6.3% EV` 🔥<br>👀 *LAK ML (-108)* · `+2.3%` |
+| **WPG @ STL**<br>*7:00 PM CT*<br>🥅 🟡Skinner / 🟡Hofer | 🐶 **WPG 51%** (+110)<br>Tot **6.4** vs 6.5 | 👀 *WPG +1.5 (-230)* · `+3.0%`<br>👀 *WPG ML (+110)* · `+6.1%` |
 | **SEA @ NSH**<br>*7:00 PM CT*<br>🥅 🟡Grubauer / 🟡Saros | 👑 **NSH 72%** (-205)<br>Tot **6.2** vs 6.5 | ⚔️ **NSH -1.5 (+130)** · `+13.2% EV` 💎<br>👑 **NSH ML (-205)** · `+7.7% EV` 🔥 |
-| **TOR @ MIN**<br>*7:00 PM CT*<br>🥅 🟡Stolarz / ✅Wallstedt | 👑 **MIN 65%** (-198)<br>Tot **6.1** vs 6.5 | — *(Pass)* |
+| **TOR @ MIN**<br>*7:00 PM CT*<br>🥅 🟡Stolarz / ✅Wallstedt | 👑 **MIN 65%** (-192)<br>Tot **6.1** vs 6.5 | — *(Pass)* |
 | **NYI @ UTA**<br>*8:00 PM CT* · ⚠️UTA B2B<br>🥅 🟡Sorokin / 🟡Cossa | 👑 **UTA 56%** (-130)<br>Tot **6.2** vs 6.5 | — *(Pass)* |
-| **WSH @ DAL**<br>*8:30 PM CT*<br>🥅 🟡Thompson / 🟡Oettinger | 🐶 **WSH 60%** (+114)<br>Tot **6.4** vs 6.5 | 🛡️ **WSH +1.5 (-225)** · `+13.7% EV` 💎<br>🐶 **WSH ML (+114)** · `+27.5% EV` 💎 |
+| **WSH @ DAL**<br>*8:30 PM CT*<br>🥅 🟡Thompson / 🟡Oettinger | 🐶 **WSH 60%** (+105)<br>Tot **6.4** vs 6.5 | 🛡️ **WSH +1.5 (-230)** · `+13.0% EV` 💎<br>🐶 **WSH ML (+105)** · `+22.1% EV` 💎 |
 
 </details>
 
@@ -93,8 +93,8 @@
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
 | **BUF @ OTT** | 2.7 - 3.3 | 6.3 | 5.5 | **Over +0.8** | OTT -0.6 | OTT -1.5 | `BUF +150 / OTT -180` | 59.5% | ✅C. Ellis vs ✅S. Ersson |
 | **FLA @ PHI** | 2.9 - 3.0 | 6.3 | 5.5 | **Over +0.8** | PHI -0.0 | PHI +1.5 | `FLA -122 / PHI +102` | 50.2% | ✅A. Schmid vs ✅J. Woll |
-| **EDM @ MTL** | 3.0 - 3.0 | 6.5 | 6.5 | **Under -0.0** | MTL -0.0 | MTL -1.5 | `EDM -105 / MTL -115` | 50.1% | ✅D. Levi vs ✅J. Dobes |
-| **UTA @ COL** | 2.7 - 3.3 | 6.4 | 6.5 | **Under -0.1** | COL -0.6 | COL -1.5 | `UTA +130 / COL -155` | 60.7% | 🟡K. Vejmelka vs ✅S. Wedgewood |
+| **EDM @ MTL** | 3.0 - 3.0 | 6.5 | 6.5 | **Under -0.0** | MTL +0.0 | MTL -1.5 | `EDM -105 / MTL -115` | 49.3% | ✅D. Levi vs ✅J. Dobes |
+| **UTA @ COL** | 2.7 - 3.3 | 6.4 | 6.5 | **Under -0.1** | COL -0.6 | COL -1.5 | `UTA +136 / COL -162` | 60.7% | 🟡K. Vejmelka vs ✅S. Wedgewood |
 | **VAN @ SJS** | 2.4 - 3.8 | 6.5 | 6.5 | **Under -0.0** | SJS -1.3 | SJS -1.5 | `VAN +180 / SJS -218` | 71.3% | 🟡K. Lankinen vs 🟡Y. Askarov |
 
 </details>
@@ -154,7 +154,7 @@ xychart-beta
 | ML Blend & Temp | `w_logit=0.1324` · `temp=(-0.0264, 1.05)` · `margin=(-0.08, 1.45)` |
 | Totals Platt & Shift | `shift=0.1306` · `platt=(0.0434, 0.7122)` |
 
-**Forward Log Integrity:** `37` pre-tip rows (`4` pending · `0` live · `33` graded · `0` stale past ungraded)
+**Forward Log Integrity:** `37` pre-tip rows (`2` pending · `2` live · `33` graded · `0` stale past ungraded)
 
 ### 2. Per-Game Feature, Goalie & Injury Attribution
 
@@ -162,7 +162,7 @@ xychart-beta
 | :--- | :---: | :---: | :--- | :---: | :---: |
 | **BUF @ OTT** | Draft Kings | 51.4% / 53.9% | Ellis (0.897, +0.01, -0.00) vs Ersson (0.899, -0.04, +0.15) | `-0.02/-0.06` vs `-0.00/-0.00` | `2.6-3.1` (6.0) → `2.7-3.3` (6.3) |
 | **FLA @ PHI** | DraftKings | 48.1% / 48.2% | Schmid (0.899, +0.05, +0.05) vs Woll (0.899, +0.01, -0.02) | `-0.14/-0.00` vs `-0.00/-0.00` | `3.0-3.0` (6.2) → `2.9-3.0` (6.3) |
-| **EDM @ MTL** | DraftKings | 48.3% / 52.8% | Levi (0.903, +0.08, -0.00) vs Dobes (0.894, -0.10, +0.12) | `-0.01/-0.00` vs `-0.00/-0.04` | `2.9-3.0` (6.2) → `3.0-3.0` (6.5) |
+| **EDM @ MTL** | DraftKings | 48.3% / 52.8% | Levi (0.903, +0.08, -0.00) vs Dobes (0.894, -0.10, +0.12) | `-0.01/-0.00` vs `-0.05/-0.04` | `2.9-3.0` (6.2) → `3.0-3.0` (6.5) |
 | **UTA @ COL** | DraftKings | 53.2% / 55.7% | Vejmelka (0.895, -0.07, -0.02) vs Wedgewood (0.901, -0.06, +0.03) | `-0.04/-0.07` vs `-0.05/-0.00` | `2.8-3.3` (6.3) → `2.7-3.3` (6.4) |
 | **VAN @ SJS** | DraftKings | 41.8% / 50.0% | Lankinen (0.888, -0.27, +0.01) vs Askarov (0.895, -0.07, +0.00) | `-0.10/-0.06` vs `-0.10/-0.00` | `2.7-3.6` (6.4) → `2.4-3.8` (6.5) |
 
