@@ -2,22 +2,21 @@
 
 ![Status](https://img.shields.io/badge/Status-LIVE-16a34a?style=flat-square) ![Slate ET](https://img.shields.io/badge/Slate%20ET-2026--12--15-0284c7?style=flat-square) ![Live P&L](https://img.shields.io/badge/Live%20P%26L-%2B10.03u-brightgreen?style=flat-square) ![OOF ML Acc](https://img.shields.io/badge/OOF%20ML%20Acc-56.6%25-7c3aed?style=flat-square) ![Sample](https://img.shields.io/badge/Sample-3%2C326%20Games-334155?style=flat-square)
 
-**Last Sync:** Dec 15, 2026 · 6:58 AM CT | **Engine:** Coherent Calibrated 11×11 Poisson Grid · MoneyPuck xG & GSAx/60 · Live Goalies (DFO + ESPN) · Strict `.shift(1)` + Two-Pass SOS
+**Last Sync:** Dec 15, 2026 · 8:33 AM CT | **Engine:** Coherent Calibrated 11×11 Poisson Grid · MoneyPuck xG & GSAx/60 · Live Goalies (DFO + ESPN) · Strict `.shift(1)` + Two-Pass SOS
 
-⚡ **Slate Pulse:** 11 Games (11 Open Pre-Game) · 🎯 **7 Open +EV Plays** (6 ⭐ Sweet Spot) · 👀 9 Leans · ⚠️ 3 B2B
+⚡ **Slate Pulse:** 11 Games (11 Open Pre-Game) · 🎯 **6 Open +EV Plays** (5 ⭐ Sweet Spot) · 👀 9 Leans · ⚠️ 3 B2B
 
 ---
 
 ### 🎯 Active +EV Action Card (Open Pre-Game)
 - ⚔️ **CAR -1.5 (+102)** · **+31.6% EV** 💎<br>  *CAR @ CBJ (6:00 PM CT)* · 🥅 🟡Kochetkov/🟡Talbot · `Risk 1.00u → +1.02u` · ⚠️ *Correlated ML+PL*
-- 🐶 **WSH ML (+102)** · **+20.3% EV** 💎<br>  *WSH @ DAL (8:30 PM CT)* · 🥅 🟡Thompson/🟡Oettinger · `Risk 1.00u → +1.02u` · ⚠️ *Correlated ML+PL*
+- 🐶 **WSH ML (+100)** · **+19.1% EV** 💎<br>  *WSH @ DAL (8:30 PM CT)* · 🥅 🟡Thompson/🟡Oettinger · `Risk 1.00u → +1.00u` · ⚠️ *Correlated ML+PL*
 - 👑 **CAR ML (-265)** · **+15.9% EV** 💎<br>  *CAR @ CBJ (6:00 PM CT)* · 🥅 🟡Kochetkov/🟡Talbot · `Risk 2.65u → +1.00u` · ⚠️ *Correlated ML+PL*
 - 🛡️ **WSH +1.5 (-245)** · **+10.9% EV** ⭐<br>  *WSH @ DAL (8:30 PM CT)* · 🥅 🟡Thompson/🟡Oettinger · `Risk 2.45u → +1.00u` · ⚠️ *Correlated ML+PL*
-- ⚔️ **NSH -1.5 (+120)** · **+8.2% EV** ⭐<br>  *SEA @ NSH (7:00 PM CT)* · 🥅 🟡Grubauer/🟡Saros · `Risk 1.00u → +1.20u` · ⚠️ *Correlated ML+PL*
 - 🔺 **LAK/DET OVER 5.5 (-130)** · **+8.0% EV** ⭐<br>  *LAK @ DET (6:30 PM CT)* · 🥅 🟡Kuemper/🟡Gibson · `Risk 1.30u → +1.00u`
-- 👑 **NSH ML (-218)** · **+5.6% EV** 🔥<br>  *SEA @ NSH (7:00 PM CT)* · 🥅 🟡Grubauer/🟡Saros · `Risk 2.18u → +1.00u` · ⚠️ *Correlated ML+PL*
+- 👑 **NSH ML (-218)** · **+5.6% EV** 🔥<br>  *SEA @ NSH (7:00 PM CT)* · 🥅 🟡Grubauer/🟡Saros · `Risk 2.18u → +1.00u`
 
-*Open Ticket Exposure: **11.58u** across **7** qualifying play(s)*
+*Open Ticket Exposure: **10.58u** across **6** qualifying play(s)*
 
 ---
 
@@ -39,17 +38,17 @@
 
 | Matchup (CT) | Model vs Book | Plays & Leans |
 | :--- | :---: | :--- |
-| **FLA @ BOS**<br>*6:00 PM CT* · ⚠️FLA B2B<br>🥅 ✅Markstrom / 🟡Swayman | 👑 **FLA 55%** (-105)<br>Tot **6.1** vs 6.5 | 👀 *FLA +1.5 (-285)* · `+2.1%`<br>👀 *FLA ML (-105)* · `+6.5%` |
+| **FLA @ BOS**<br>*6:00 PM CT* · ⚠️FLA B2B<br>🥅 ✅Markstrom / 🟡Swayman | 👑 **FLA 55%** (-110)<br>Tot **6.1** vs 6.5 | 👀 *FLA ML (-110)* · `+4.1%` |
 | **CGY @ BUF**<br>*6:00 PM CT* · ⚠️BUF B2B<br>🥅 🟡Wolf / 🟡Luukkonen | 👑 **BUF 55%** (-162)<br>Tot **6.4** vs 6.5 | 👀 *CGY +1.5 (-192)* · `+1.9%`<br>👀 *CGY ML (+136)* · `+5.2%` |
-| **NYR @ NJD**<br>*6:00 PM CT*<br>🥅 🟡Korpisalo / 🟡Hellebuyck | 👑 **NJD 68%** (-225)<br>Tot **6.3** vs 6.5 | 👀 *UNDER 6.5 (-110)* · `+1.0%` |
+| **NYR @ NJD**<br>*6:00 PM CT*<br>🥅 🟡Korpisalo / 🟡Hellebuyck | 👑 **NJD 68%** (-238)<br>Tot **6.3** vs 6.5 | 👀 *UNDER 6.5 (-110)* · `+1.0%` |
 | **TBL @ PIT**<br>*6:00 PM CT*<br>🥅 🟡Vasilevskiy / 🟡Silovs | 👑 **TBL 55%** (-130)<br>Tot **6.2** vs 6.5 | — *(Pass)* |
 | **CAR @ CBJ**<br>*6:00 PM CT*<br>🥅 🟡Kochetkov / 🟡Talbot | 👑 **CAR 84%** (-265)<br>Tot **6.3** vs 6.5 | ⚔️ **CAR -1.5 (+102)** · `+31.6% EV` 💎<br>👑 **CAR ML (-265)** · `+15.9% EV` 💎 |
 | **LAK @ DET**<br>*6:30 PM CT*<br>🥅 🟡Kuemper / 🟡Gibson | 👑 **LAK 53%** (-108)<br>Tot **6.6** vs 5.5 | 🔺 **OVER 5.5 (-130)** · `+8.0% EV` ⭐<br>👀 *LAK ML (-108)* · `+2.3%` |
 | **WPG @ STL**<br>*7:00 PM CT*<br>🥅 🟡Skinner / 🟡Hofer | 🐶 **WPG 51%** (+110)<br>Tot **6.4** vs 6.5 | 👀 *WPG +1.5 (-238)* · `+2.0%`<br>👀 *WPG ML (+110)* · `+6.1%` |
-| **SEA @ NSH**<br>*7:00 PM CT*<br>🥅 🟡Grubauer / 🟡Saros | 👑 **NSH 72%** (-218)<br>Tot **6.2** vs 6.5 | ⚔️ **NSH -1.5 (+120)** · `+8.2% EV` ⭐<br>👑 **NSH ML (-218)** · `+5.6% EV` 🔥 |
+| **SEA @ NSH**<br>*7:00 PM CT*<br>🥅 🟡Grubauer / 🟡Saros | 👑 **NSH 72%** (-218)<br>Tot **6.2** vs 6.5 | 👀 *NSH -1.5 (+114)* · `+5.3%`<br>👑 **NSH ML (-218)** · `+5.6% EV` 🔥 |
 | **TOR @ MIN**<br>*7:00 PM CT*<br>🥅 🟡Stolarz / ✅Wallstedt | 👑 **MIN 65%** (-192)<br>Tot **6.1** vs 5.5 | — *(Pass)* |
 | **NYI @ UTA**<br>*8:00 PM CT* · ⚠️UTA B2B<br>🥅 🟡Sorokin / 🟡Cossa | 👑 **UTA 57%** (-125)<br>Tot **6.1** vs 6.5 | 👀 *UTA ML (-125)* · `+1.9%` |
-| **WSH @ DAL**<br>*8:30 PM CT*<br>🥅 🟡Thompson / 🟡Oettinger | 🐶 **WSH 60%** (+102)<br>Tot **6.4** vs 6.5 | 🛡️ **WSH +1.5 (-245)** · `+10.9% EV` ⭐<br>🐶 **WSH ML (+102)** · `+20.3% EV` 💎 |
+| **WSH @ DAL**<br>*8:30 PM CT*<br>🥅 🟡Thompson / 🟡Oettinger | 🐶 **WSH 60%** (+100)<br>Tot **6.4** vs 6.5 | 🛡️ **WSH +1.5 (-245)** · `+10.9% EV` ⭐<br>🐶 **WSH ML (+100)** · `+19.1% EV` 💎 |
 
 > **Legend:** 💎 Diamond (≥11% EV) • ⭐ Sweet Spot (≥8% EV) • 🔥 Strong (≥5% EV) • 👀 Watchlist Lean *(unbet)* • 🔒 Locked/Started • 🛡️ Dog Cover • ⚔️ Fav Cover • 🔺 Over • 🔻 Under • 👑 Fav • 🐶 Dog • 🥅 Goalies (✅Conf 🟡Prob 🔄Proj)
 
@@ -105,9 +104,9 @@
 
 | Matchup | Proj Score (Reg) | Model Total (Final) | Book Total | Total Edge | Model Spread | Book PL | Book ML (A/H) | Home Win % | Goalies (Away vs Home) |
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
-| **FLA @ BOS** | 3.0 - 2.7 | 6.1 | 6.5 | **Under -0.4** | BOS +0.3 | BOS -1.5 | `FLA -105 / BOS -115` | 45.5% | ✅J. Markstrom vs 🟡J. Swayman |
+| **FLA @ BOS** | 3.0 - 2.7 | 6.1 | 6.5 | **Under -0.4** | BOS +0.3 | BOS +1.5 | `FLA -110 / BOS -110` | 45.5% | ✅J. Markstrom vs 🟡J. Swayman |
 | **CGY @ BUF** | 2.8 - 3.2 | 6.4 | 6.5 | **Under -0.1** | BUF -0.3 | BUF -1.5 | `CGY +136 / BUF -162` | 55.4% | 🟡D. Wolf vs 🟡U. Luukkonen |
-| **NYR @ NJD** | 2.4 - 3.5 | 6.3 | 6.5 | **Under -0.2** | NJD -1.1 | NJD -1.5 | `NYR +185 / NJD -225` | 68.0% | 🟡J. Korpisalo vs 🟡C. Hellebuyck |
+| **NYR @ NJD** | 2.4 - 3.5 | 6.3 | 6.5 | **Under -0.2** | NJD -1.1 | NJD -1.5 | `NYR +195 / NJD -238` | 68.0% | 🟡J. Korpisalo vs 🟡C. Hellebuyck |
 | **TBL @ PIT** | 3.0 - 2.7 | 6.2 | 6.5 | **Under -0.3** | PIT +0.3 | PIT +1.5 | `TBL -130 / PIT +110` | 44.9% | 🟡A. Vasilevskiy vs 🟡A. Silovs |
 | **CAR @ CBJ** | 4.2 - 1.8 | 6.3 | 6.5 | **Under -0.2** | CBJ +2.4 | CBJ +1.5 | `CAR -265 / CBJ +215` | 15.9% | 🟡P. Kochetkov vs 🟡C. Talbot |
 | **LAK @ DET** | 3.0 - 2.9 | 6.6 | 5.5 | **Over +1.1** | DET +0.2 | DET -1.5 | `LAK -108 / DET -112` | 46.9% | 🟡D. Kuemper vs 🟡J. Gibson |
@@ -115,7 +114,7 @@
 | **SEA @ NSH** | 2.2 - 3.6 | 6.2 | 6.5 | **Under -0.3** | NSH -1.4 | NSH -1.5 | `SEA +180 / NSH -218` | 72.4% | 🟡P. Grubauer vs 🟡J. Saros |
 | **TOR @ MIN** | 2.3 - 3.2 | 6.1 | 5.5 | **Over +0.6** | MIN -0.8 | MIN -1.5 | `TOR +160 / MIN -192` | 64.7% | 🟡A. Stolarz vs ✅J. Wallstedt |
 | **NYI @ UTA** | 2.7 - 3.1 | 6.1 | 6.5 | **Under -0.4** | UTA -0.4 | UTA -1.5 | `NYI +105 / UTA -125` | 56.6% | 🟡I. Sorokin vs 🟡S. Cossa |
-| **WSH @ DAL** | 3.3 - 2.7 | 6.4 | 6.5 | **Under -0.1** | DAL +0.6 | DAL -1.5 | `WSH +102 / DAL -122` | 40.4% | 🟡L. Thompson vs 🟡J. Oettinger |
+| **WSH @ DAL** | 3.3 - 2.7 | 6.4 | 6.5 | **Under -0.1** | DAL +0.6 | DAL -1.5 | `WSH +100 / DAL -120` | 40.4% | 🟡L. Thompson vs 🟡J. Oettinger |
 
 </details>
 
