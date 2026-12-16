@@ -400,6 +400,7 @@ def _compute_pass1_team_stats(logs: pd.DataFrame) -> pd.DataFrame:
             (pseudo_ppo * (1.0 - df["pk_pct_szn"]) + oppg_sum) / (pseudo_ppo + ppoa_sum)
         )
 
+    # Side keeps 60/40 (Season/10G); Totals anchors 50% Season + 35% 10G + 15% 5G to prevent α=5000 over-shrinkage
     for metric in (
         "gf",
         "ga",
@@ -417,10 +418,12 @@ def _compute_pass1_team_stats(logs: pd.DataFrame) -> pd.DataFrame:
         "pim",
     ):
         df[f"{metric}_side_raw"] = 0.60 * df[f"{metric}_szn"] + 0.40 * df[f"{metric}_10g"]
-        df[f"{metric}_tot_raw"] = 0.50 * df[f"{metric}_10g"] + 0.50 * df[f"{metric}_5g"]
+        df[f"{metric}_tot_raw"] = (
+            0.50 * df[f"{metric}_szn"] + 0.35 * df[f"{metric}_10g"] + 0.15 * df[f"{metric}_5g"]
+        )
 
-    df["sh_pct_tot_raw"] = 0.50 * df["sh_pct_10g"] + 0.50 * df["sh_pct_5g"]
-    df["sv_pct_tot_raw"] = 0.50 * df["sv_pct_10g"] + 0.50 * df["sv_pct_5g"]
+    df["sh_pct_tot_raw"] = 0.50 * df["sh_pct_szn"] + 0.35 * df["sh_pct_10g"] + 0.15 * df["sh_pct_5g"]
+    df["sv_pct_tot_raw"] = 0.50 * df["sv_pct_szn"] + 0.35 * df["sv_pct_10g"] + 0.15 * df["sv_pct_5g"]
 
     return df
 
@@ -523,7 +526,9 @@ def _compute_pass2_sos(pass1_df: pd.DataFrame) -> pd.DataFrame:
             df[f"{col}_{win}g"] = w * rolled.fillna(df[f"{col}_szn"]) + (1.0 - w) * df[f"{col}_szn"]
 
         df[f"{col}_side"] = 0.60 * df[f"{col}_szn"] + 0.40 * df[f"{col}_10g"]
-        df[f"{col}_tot"] = 0.50 * df[f"{col}_10g"] + 0.50 * df[f"{col}_5g"]
+        df[f"{col}_tot"] = (
+            0.50 * df[f"{col}_szn"] + 0.35 * df[f"{col}_10g"] + 0.15 * df[f"{col}_5g"]
+        )
 
     return df
 
