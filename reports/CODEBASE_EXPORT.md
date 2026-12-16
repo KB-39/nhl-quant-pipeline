@@ -5225,7 +5225,7 @@ from typing import Any, Dict, List, Optional, Tuple
 import numpy as np
 import pandas as pd
 from scipy.special import expit, logit
-from scipy.stats import poisson
+from scipy.stats import nbinom, poisson
 
 import config
 import espn_client
@@ -5234,7 +5234,7 @@ import goalies
 import injuries
 import model
 
-# True EV (Expected ROI %) & Probability Edge Selection Thresholds (sourced from config.py)
+# True EV (Expected ROI %) & Probability Edge Selection Thresholds
 TRUE_EV_ML_MIN = config.TRUE_EV_ML_MIN
 PROB_EDGE_ML_MIN = config.PROB_EDGE_ML_MIN
 ML_MIN_WIN_PROB = config.ML_MIN_WIN_PROB
@@ -5242,9 +5242,10 @@ ML_MIN_WIN_PROB = config.ML_MIN_WIN_PROB
 TRUE_EV_PL_MIN = config.TRUE_EV_PL_MIN
 PROB_EDGE_PL_MIN = config.PROB_EDGE_PL_MIN
 
-TRUE_EV_TOTAL_MIN = config.TRUE_EV_TOTAL_MIN
-PROB_EDGE_TOTAL_MIN = config.PROB_EDGE_TOTAL_MIN
-MIN_TOTAL_GOAL_EDGE = 0.25       # Requires >= 0.25 expected goal gap vs book line (prevents 6.5 shelf juice traps)
+# Stricter Totals discipline until Negative Binomial calibration proves out live
+TRUE_EV_TOTAL_MIN = 0.065        # >= +6.5% Expected ROI on Totals
+PROB_EDGE_TOTAL_MIN = 0.035      # >= +3.5% conditional probability edge
+MIN_TOTAL_GOAL_EDGE = 0.35       # >= 0.35 expected goal edge vs book line
 
 SWEET_SPOT_TRUE_EV_MIN = config.SWEET_SPOT_TRUE_EV_MIN
 DIAMOND_TRUE_EV_MIN = config.DIAMOND_TRUE_EV_MIN
@@ -5267,6 +5268,7 @@ def load_calibration_params() -> Dict[str, float]:
         "temp_a": 0.0,
         "temp_b": 1.0,
         "tot_mean_shift": 0.0,
+        "tot_disp": 1.0,
         "tot_platt_a": 0.0,
         "tot_platt_b": 1.0,
     }
@@ -5285,6 +5287,7 @@ def load_calibration_params() -> Dict[str, float]:
             "temp_a": float(cal.get("temp_a", 0.0)),
             "temp_b": float(cal.get("temp_b", 1.0)),
             "tot_mean_shift": float(cal.get("tot_mean_shift", 0.0)),
+            "tot_disp": float(cal.get("tot_disp", 1.0)),
             "tot_platt_a": float(cal.get("tot_platt_a", 0.0)),
             "tot_platt_b": float(cal.get("tot_platt_b", 1.0)),
         }
@@ -5521,20 +5524,28 @@ def discrete_total_probs(
     book_total: float,
     platt_a: Optional[float] = None,
     platt_b: Optional[float] = None,
+    disp: Optional[float] = None,
     max_total: int = 25,
 ) -> Dict[str, float]:
-    if platt_a is None or platt_b is None:
+    if platt_a is None or platt_b is None or disp is None:
         cal = load_calibration_params()
         pa = cal["tot_platt_a"] if platt_a is None else float(platt_a)
         pb = cal["tot_platt_b"] if platt_b is None else float(platt_b)
+        dp = cal["tot_disp"] if disp is None else float(disp)
     else:
         pa = float(platt_a)
         pb = float(platt_b)
+        dp = float(disp)
 
     t = np.arange(0, max_total + 1)
     mu_c = float(max(lambda_total, 1.0))
-    pmf = poisson.pmf(t, mu_c)
-    pmf = pmf / pmf.sum()
+    if dp <= 1.005:
+        pmf = poisson.pmf(t, mu_c)
+    else:
+        p = 1.0 / dp
+        r = mu_c / (dp - 1.0)
+        pmf = nbinom.pmf(t, r, p)
+    pmf = pmf / max(float(pmf.sum()), 1e-12)
 
     p_over_raw = float(pmf[t > book_total + 1e-9].sum())
     p_under_raw = float(pmf[t < book_total - 1e-9].sum())
@@ -5567,6 +5578,7 @@ def _evaluate_matchup_markets(
     grid_info: Dict[str, Any],
     platt_a: float,
     platt_b: float,
+    tot_disp: float = 1.0,
 ) -> Dict[str, Any]:
     home = str(row["home_team"])
     away = str(row["away_team"])
@@ -5695,14 +5707,16 @@ def _evaluate_matchup_markets(
             pl_lean, pl_lean_ev = "", None
 
     # -------------------------------------------------------------------------
-    # 3. Game Totals Evaluation (Push-Adjusted True ROI + Goal-Edge Guard)
+    # 3. Game Totals Evaluation (Negative Binomial + Strict Goal-Edge Guard)
     # -------------------------------------------------------------------------
     total_line = espn_client.safe_float(row.get("total_line"))
     over_odds = espn_client.parse_american_odds(row.get("over_odds"))
     under_odds = espn_client.parse_american_odds(row.get("under_odds"))
 
     eval_line = total_line if total_line is not None else 6.0
-    tot_probs = discrete_total_probs(lambda_total, eval_line, platt_a=platt_a, platt_b=platt_b)
+    tot_probs = discrete_total_probs(
+        lambda_total, eval_line, platt_a=platt_a, platt_b=platt_b, disp=tot_disp
+    )
     over_prob = tot_probs["over_prob"]
     under_prob = tot_probs["under_prob"]
     push_prob = tot_probs["p_push"]
@@ -5869,6 +5883,7 @@ def project_slate(
     t_b = cal["temp_b"]
     tau = cal["tau_tie_pull"]
     eps = cal["eps_empty_net"]
+    tot_disp = cal.get("tot_disp", 1.0)
     proj_rows: List[Dict[str, Any]] = []
 
     for idx, row in slate.iterrows():
@@ -5946,6 +5961,7 @@ def project_slate(
             coherent_grid,
             cal["tot_platt_a"],
             cal["tot_platt_b"],
+            tot_disp=tot_disp,
         )
 
         proj_rows.append(
