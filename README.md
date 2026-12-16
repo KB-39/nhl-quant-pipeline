@@ -2,7 +2,7 @@
 
 ![Status](https://img.shields.io/badge/Status-LIVE-16a34a?style=flat-square) ![Slate ET](https://img.shields.io/badge/Slate%20ET-2026--12--16-0284c7?style=flat-square) ![Live P&L](https://img.shields.io/badge/Live%20P%26L-%2B10.75u-brightgreen?style=flat-square) ![OOF ML Acc](https://img.shields.io/badge/OOF%20ML%20Acc-56.8%25-7c3aed?style=flat-square) ![Sample](https://img.shields.io/badge/Sample-3%2C335%20Games-334155?style=flat-square)
 
-**Last Sync:** Dec 16, 2026 · 4:14 PM CT | **Engine:** Coherent Calibrated 11×11 Poisson Grid · MoneyPuck xG & GSAx/60 · Live Goalies (DFO + ESPN) · Strict `.shift(1)` + Two-Pass SOS
+**Last Sync:** Dec 16, 2026 · 4:39 PM CT | **Engine:** Coherent Calibrated 11×11 Poisson Grid · MoneyPuck xG & GSAx/60 · Live Goalies (DFO + ESPN) · Strict `.shift(1)` + Two-Pass SOS
 
 ⚡ **Slate Pulse:** 4 Games (4 Open Pre-Game) · 🎯 **3 Open +EV Plays** (3 ⭐ Sweet Spot) · 👀 2 Leans · ⚠️ 2 B2B
 
@@ -35,7 +35,7 @@
 
 | Matchup (CT) | Model vs Book | Plays & Leans |
 | :--- | :---: | :--- |
-| **NYR @ PHI**<br>*6:30 PM CT* · ⚠️NYR B2B<br>🥅 🟡Garand / ✅Woll | 👑 **PHI 56%** (-155)<br>Tot **6.1** vs 5.5 | 👀 *NYR ML (+130)* · `+2.0%` |
+| **NYR @ PHI**<br>*6:30 PM CT* · ⚠️NYR B2B<br>🥅 ✅Garand / ✅Woll | 👑 **PHI 56%** (-155)<br>Tot **6.1** vs 5.5 | 👀 *NYR ML (+130)* · `+2.0%` |
 | **NYI @ COL**<br>*8:00 PM CT* · ⚠️NYI B2B<br>🥅 🟡Varlamov / ✅Nabokov | 👑 **COL 79%** (-265)<br>Tot **6.2** vs 6.5 | ⚔️ **COL -1.5 (-108)** · `+10.5% EV` ⭐<br>👑 **COL ML (-265)** · `+9.3% EV` ⭐ |
 | **VAN @ ANA**<br>*8:00 PM CT*<br>🥅 ✅Merilainen / ✅Husso | 👑 **ANA 70%** (-278)<br>Tot **6.4** vs 6.5 | 👀 *VAN +1.5 (-108)* · `+2.2%` |
 | **SJS @ VGK**<br>*9:00 PM CT*<br>🥅 ✅Askarov / 🟡Hill | 👑 **VGK 60%** (-238)<br>Tot **6.5** vs 6.5 | 🛡️ **SJS +1.5 (-122)** · `+13.4% EV` 💎 |
@@ -97,7 +97,7 @@
 
 | Matchup | Proj Score (Reg) | Model Total (Final) | Book Total | Total Edge | Model Spread | Book PL | Book ML (A/H) | Home Win % | Goalies (Away vs Home) |
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
-| **NYR @ PHI** | 2.6 - 3.0 | 6.1 | 5.5 | **Over +0.6** | PHI -0.3 | PHI -1.5 | `NYR +130 / PHI -155` | 55.6% | 🟡D. Garand vs ✅J. Woll |
+| **NYR @ PHI** | 2.6 - 3.0 | 6.1 | 5.5 | **Over +0.6** | PHI -0.3 | PHI -1.5 | `NYR +130 / PHI -155` | 55.6% | ✅D. Garand vs ✅J. Woll |
 | **NYI @ COL** | 1.9 - 3.8 | 6.2 | 6.5 | **Under -0.3** | COL -1.9 | COL -1.5 | `NYI +215 / COL -265` | 79.3% | 🟡S. Varlamov vs ✅I. Nabokov |
 | **VAN @ ANA** | 2.5 - 3.7 | 6.4 | 6.5 | **Under -0.1** | ANA -1.2 | ANA -1.5 | `VAN +225 / ANA -278` | 69.8% | ✅L. Merilainen vs ✅V. Husso |
 | **SJS @ VGK** | 2.8 - 3.5 | 6.5 | 6.5 | **Over +0.0** | VGK -0.6 | VGK -1.5 | `SJS +195 / VGK -238` | 60.2% | ✅Y. Askarov vs 🟡A. Hill |
