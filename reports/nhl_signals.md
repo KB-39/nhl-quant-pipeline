@@ -2,19 +2,18 @@
 
 ![Status](https://img.shields.io/badge/Status-LIVE-16a34a?style=flat-square) ![Slate ET](https://img.shields.io/badge/Slate%20ET-2026--12--16-0284c7?style=flat-square) ![Live P&L](https://img.shields.io/badge/Live%20P%26L-%2B10.75u-brightgreen?style=flat-square) ![OOF ML Acc](https://img.shields.io/badge/OOF%20ML%20Acc-56.8%25-7c3aed?style=flat-square) ![Sample](https://img.shields.io/badge/Sample-3%2C335%20Games-334155?style=flat-square)
 
-**Last Sync:** Dec 16, 2026 · 10:19 AM CT | **Engine:** Coherent Calibrated 11×11 Poisson Grid · MoneyPuck xG & GSAx/60 · Live Goalies (DFO + ESPN) · Strict `.shift(1)` + Two-Pass SOS
+**Last Sync:** Dec 16, 2026 · 4:14 PM CT | **Engine:** Coherent Calibrated 11×11 Poisson Grid · MoneyPuck xG & GSAx/60 · Live Goalies (DFO + ESPN) · Strict `.shift(1)` + Two-Pass SOS
 
-⚡ **Slate Pulse:** 4 Games (4 Open Pre-Game) · 🎯 **4 Open +EV Plays** (3 ⭐ Sweet Spot) · 👀 1 Leans · ⚠️ 2 B2B
+⚡ **Slate Pulse:** 4 Games (4 Open Pre-Game) · 🎯 **3 Open +EV Plays** (3 ⭐ Sweet Spot) · 👀 2 Leans · ⚠️ 2 B2B
 
 ---
 
 ### 🎯 Active +EV Action Card (Open Pre-Game)
-- 🛡️ **SJS +1.5 (-122)** · **+15.8% EV** 💎<br>  *SJS @ VGK (9:00 PM CT)* · 🥅 🟡Askarov/🟡Hart · `Risk 1.22u → +1.00u`
-- ⚔️ **COL -1.5 (-102)** · **+11.8% EV** 💎<br>  *NYI @ COL (8:00 PM CT)* · 🥅 🟡Varlamov/🟡Wedgewood · `Risk 1.02u → +1.00u` · ⚠️ *Correlated ML+PL*
-- 👑 **COL ML (-265)** · **+8.2% EV** ⭐<br>  *NYI @ COL (8:00 PM CT)* · 🥅 🟡Varlamov/🟡Wedgewood · `Risk 2.65u → +1.00u` · ⚠️ *Correlated ML+PL*
-- 🛡️ **VAN +1.5 (-108)** · **+5.9% EV** 🔥<br>  *VAN @ ANA (8:00 PM CT)* · 🥅 🟡Merilainen/🟡Dostal · `Risk 1.08u → +1.00u`
+- 🛡️ **SJS +1.5 (-122)** · **+13.4% EV** 💎<br>  *SJS @ VGK (9:00 PM CT)* · 🥅 ✅Askarov/🟡Hill · `Risk 1.22u → +1.00u`
+- ⚔️ **COL -1.5 (-108)** · **+10.5% EV** ⭐<br>  *NYI @ COL (8:00 PM CT)* · 🥅 🟡Varlamov/✅Nabokov · `Risk 1.08u → +1.00u` · ⚠️ *Correlated ML+PL*
+- 👑 **COL ML (-265)** · **+9.3% EV** ⭐<br>  *NYI @ COL (8:00 PM CT)* · 🥅 🟡Varlamov/✅Nabokov · `Risk 2.65u → +1.00u` · ⚠️ *Correlated ML+PL*
 
-*Open Ticket Exposure: **5.97u** across **4** qualifying play(s)*
+*Open Ticket Exposure: **4.95u** across **3** qualifying play(s)*
 
 ---
 
@@ -36,10 +35,10 @@
 
 | Matchup (CT) | Model vs Book | Plays & Leans |
 | :--- | :---: | :--- |
-| **NYR @ PHI**<br>*6:30 PM CT* · ⚠️NYR B2B<br>🥅 🟡Garand / 🟡Woll | 👑 **PHI 56%** (-148)<br>Tot **6.1** vs 5.5 | — *(Pass)* |
-| **NYI @ COL**<br>*8:00 PM CT* · ⚠️NYI B2B<br>🥅 🟡Varlamov / 🟡Wedgewood | 👑 **COL 79%** (-265)<br>Tot **6.3** vs 6.5 | ⚔️ **COL -1.5 (-102)** · `+11.8% EV` 💎<br>👑 **COL ML (-265)** · `+8.2% EV` ⭐ |
-| **VAN @ ANA**<br>*8:00 PM CT*<br>🥅 🟡Merilainen / 🟡Dostal | 👑 **ANA 68%** (-265)<br>Tot **6.5** vs 6.5 | 🛡️ **VAN +1.5 (-108)** · `+5.9% EV` 🔥 |
-| **SJS @ VGK**<br>*9:00 PM CT*<br>🥅 🟡Askarov / 🟡Hart | 👑 **VGK 59%** (-238)<br>Tot **6.6** vs 6.5 | 🛡️ **SJS +1.5 (-122)** · `+15.8% EV` 💎<br>👀 *SJS ML (+195)* · `+22.3%` |
+| **NYR @ PHI**<br>*6:30 PM CT* · ⚠️NYR B2B<br>🥅 🟡Garand / ✅Woll | 👑 **PHI 56%** (-155)<br>Tot **6.1** vs 5.5 | 👀 *NYR ML (+130)* · `+2.0%` |
+| **NYI @ COL**<br>*8:00 PM CT* · ⚠️NYI B2B<br>🥅 🟡Varlamov / ✅Nabokov | 👑 **COL 79%** (-265)<br>Tot **6.2** vs 6.5 | ⚔️ **COL -1.5 (-108)** · `+10.5% EV` ⭐<br>👑 **COL ML (-265)** · `+9.3% EV` ⭐ |
+| **VAN @ ANA**<br>*8:00 PM CT*<br>🥅 ✅Merilainen / ✅Husso | 👑 **ANA 70%** (-278)<br>Tot **6.4** vs 6.5 | 👀 *VAN +1.5 (-108)* · `+2.2%` |
+| **SJS @ VGK**<br>*9:00 PM CT*<br>🥅 ✅Askarov / 🟡Hill | 👑 **VGK 60%** (-238)<br>Tot **6.5** vs 6.5 | 🛡️ **SJS +1.5 (-122)** · `+13.4% EV` 💎 |
 
 > **Legend:** 💎 Diamond (≥11% EV) • ⭐ Sweet Spot (≥8% EV) • 🔥 Strong (≥5% EV) • 👀 Watchlist Lean *(unbet)* • 🔒 Locked/Started • 🛡️ Dog Cover • ⚔️ Fav Cover • 🔺 Over • 🔻 Under • 👑 Fav • 🐶 Dog • 🥅 Goalies (✅Conf 🟡Prob 🔄Proj)
 
@@ -71,7 +70,7 @@
 | Matchup | Active Sidelined Impact |
 | :--- | :--- |
 | **NYR @ PHI** | **NYR** **[-0.08 Off]**: Pavel Dorofeyev (-0.05) (7GP) |
-| **NYI @ COL** | **NYI** **[-0.04 Off]**<br>**COL**: Mackenzie Blackwood (-0.30 G) (6GP) |
+| **NYI @ COL** | **NYI** **[-0.04 Off]**<br>**COL** **[-0.01 Off]**: Mackenzie Blackwood (-0.30 G) (6GP) |
 | **VAN @ ANA** | **VAN** **[-0.10 Off, -0.04 Def]**: Jake DeBrusk (-0.08) (5GP) |
 | **SJS @ VGK** | **VGK** **[-0.02 Off]** |
 
@@ -82,14 +81,14 @@
 
 | Matchup (CT) | Model vs Book | Plays & Leans |
 | :--- | :---: | :--- |
-| **STL @ BOS**<br>*6:00 PM CT*<br>🥅 🟡Hofer / 🟡Swayman | 🐶 **STL 51%** (N/A)<br>Tot **6.4** | — *(Pass)* |
-| **CGY @ TBL**<br>*6:00 PM CT*<br>🥅 🟡Wolf / 🟡Vasilevskiy | 🐶 **TBL 74%** (N/A)<br>Tot **6.5** | — *(Pass)* |
-| **LAK @ PIT**<br>*6:00 PM CT*<br>🥅 🟡Kuemper / 🟡Murashov | 👑 **PIT 56%** (-115)<br>Tot **6.3** vs 6.5 | 👀 *PIT ML (-115)* · `+4.3%` |
-| **DET @ WSH**<br>*6:00 PM CT*<br>🥅 🟡Gibson / 🟡Thompson | 🐶 **WSH 69%** (N/A)<br>Tot **6.5** | — *(Pass)* |
-| **SEA @ CBJ**<br>*6:00 PM CT*<br>🥅 🟡Grubauer / 🟡Talbot | 🐶 **CBJ 65%** (N/A)<br>Tot **6.1** | — *(Pass)* |
-| **TOR @ NJD**<br>*6:30 PM CT*<br>🥅 🟡Stolarz / 🟡Hellebuyck | 🐶 **NJD 67%** (N/A)<br>Tot **6.2** | — *(Pass)* |
-| **DAL @ EDM**<br>*7:00 PM CT*<br>🥅 🟡Oettinger / 🟡Levi | 🐶 **EDM 50%** (N/A)<br>Tot **6.2** | — *(Pass)* |
-| **CAR @ UTA**<br>*8:00 PM CT*<br>🥅 🟡Kochetkov / 🟡Vejmelka | 🐶 **CAR 75%** (N/A)<br>Tot **6.3** | — *(Pass)* |
+| **STL @ BOS**<br>*6:00 PM CT*<br>🥅 🟡Hofer / 🟡Swayman | 🐶 **STL 51%** (+110)<br>Tot **6.4** vs 6.5 | 👀 *STL +1.5 (-238)* · `+3.0%`<br>🐶 **STL ML (+110)** · `+7.7% EV` 🔥 |
+| **CGY @ TBL**<br>*6:00 PM CT*<br>🥅 🟡Wolf / 🟡Vasilevskiy | 👑 **TBL 74%** (-225)<br>Tot **6.5** vs 6.5 | ⚔️ **TBL -1.5 (+114)** · `+10.2% EV` ⭐<br>👑 **TBL ML (-225)** · `+7.5% EV` 🔥 |
+| **LAK @ PIT**<br>*6:00 PM CT*<br>🥅 🟡Kuemper / 🟡Murashov | 👑 **PIT 56%** (-122)<br>Tot **6.3** vs 6.5 | 👀 *PIT ML (-122)* · `+1.5%` |
+| **DET @ WSH**<br>*6:00 PM CT*<br>🥅 ✅Postava / 🟡Thompson | 👑 **WSH 66%** (-198)<br>Tot **6.3** vs 6.5 | — *(Pass)* |
+| **SEA @ CBJ**<br>*6:00 PM CT*<br>🥅 🟡Grubauer / 🟡Talbot | 👑 **CBJ 65%** (-170)<br>Tot **6.1** vs 6.5 | 👀 *CBJ ML (-170)* · `+3.0%` |
+| **TOR @ NJD**<br>*6:30 PM CT*<br>🥅 🟡Stolarz / 🟡Hellebuyck | 👑 **NJD 67%** (-230)<br>Tot **6.2** vs 6.5 | — *(Pass)* |
+| **DAL @ EDM**<br>*7:00 PM CT*<br>🥅 🟡Oettinger / 🟡Levi | 👑 **EDM 50%** (-115)<br>Tot **6.2** vs 5.5 | 🔺 **OVER 5.5 (-108)** · `+10.3% EV` ⭐ |
+| **CAR @ UTA**<br>*8:00 PM CT*<br>🥅 🟡Kochetkov / 🟡Vejmelka | 👑 **CAR 75%** (-192)<br>Tot **6.3** vs 6.5 | ⚔️ **CAR -1.5 (+130)** · `+20.6% EV` 💎<br>👀 *UNDER 6.5 (-108)* · `+1.2%`<br>👑 **CAR ML (-192)** · `+13.7% EV` 💎 |
 
 </details>
 
@@ -98,10 +97,10 @@
 
 | Matchup | Proj Score (Reg) | Model Total (Final) | Book Total | Total Edge | Model Spread | Book PL | Book ML (A/H) | Home Win % | Goalies (Away vs Home) |
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
-| **NYR @ PHI** | 2.6 - 3.0 | 6.1 | 5.5 | **Over +0.6** | PHI -0.3 | PHI -1.5 | `NYR +124 / PHI -148` | 55.6% | 🟡D. Garand vs 🟡J. Woll |
-| **NYI @ COL** | 2.0 - 3.8 | 6.3 | 6.5 | **Under -0.2** | COL -1.8 | COL -1.5 | `NYI +215 / COL -265` | 78.5% | 🟡S. Varlamov vs 🟡S. Wedgewood |
-| **VAN @ ANA** | 2.6 - 3.7 | 6.5 | 6.5 | **Over +0.0** | ANA -1.1 | ANA -1.5 | `VAN +215 / ANA -265` | 67.8% | 🟡L. Merilainen vs 🟡L. Dostal |
-| **SJS @ VGK** | 2.9 - 3.5 | 6.6 | 6.5 | **Over +0.1** | VGK -0.5 | VGK -1.5 | `SJS +195 / VGK -238` | 58.5% | 🟡Y. Askarov vs 🟡C. Hart |
+| **NYR @ PHI** | 2.6 - 3.0 | 6.1 | 5.5 | **Over +0.6** | PHI -0.3 | PHI -1.5 | `NYR +130 / PHI -155` | 55.6% | 🟡D. Garand vs ✅J. Woll |
+| **NYI @ COL** | 1.9 - 3.8 | 6.2 | 6.5 | **Under -0.3** | COL -1.9 | COL -1.5 | `NYI +215 / COL -265` | 79.3% | 🟡S. Varlamov vs ✅I. Nabokov |
+| **VAN @ ANA** | 2.5 - 3.7 | 6.4 | 6.5 | **Under -0.1** | ANA -1.2 | ANA -1.5 | `VAN +225 / ANA -278` | 69.8% | ✅L. Merilainen vs ✅V. Husso |
+| **SJS @ VGK** | 2.8 - 3.5 | 6.5 | 6.5 | **Over +0.0** | VGK -0.6 | VGK -1.5 | `SJS +195 / VGK -238` | 60.2% | ✅Y. Askarov vs 🟡A. Hill |
 
 </details>
 
@@ -167,8 +166,8 @@ xychart-beta
 | Matchup | Book | 5v5 xG% (A/H) | Goalie SV% / GSAx / Adj (A vs H) | Inj Off/Def (A vs H) | Raw λ → Final λ |
 | :--- | :---: | :---: | :--- | :---: | :---: |
 | **NYR @ PHI** | DraftKings | 50.8% / 48.5% | Garand (0.902, +0.06, -0.11) vs Woll (0.899, +0.01, -0.02) | `-0.08/-0.00` vs `-0.00/-0.00` | `2.8-3.0` (6.2) → `2.6-3.0` (6.1) |
-| **NYI @ COL** | DraftKings | 47.7% / 55.9% | Varlamov (0.901, +0.15, -0.02) vs Wedgewood (0.900, -0.07, +0.04) | `-0.04/-0.00` vs `-0.00/-0.00` | `2.2-3.6` (6.2) → `2.0-3.8` (6.3) |
-| **VAN @ ANA** | DraftKings | 42.4% / 46.6% | Merilainen (0.891, -0.32, -0.01) vs Dostal (0.888, -0.23, +0.09) | `-0.10/-0.04` vs `-0.00/-0.00` | `2.7-3.5` (6.3) → `2.6-3.7` (6.5) |
-| **SJS @ VGK** | DraftKings | 49.8% / 50.3% | Askarov (0.896, -0.05, -0.00) vs Hart (0.897, -0.03, +0.04) | `-0.00/-0.00` vs `-0.02/-0.00` | `3.0-3.4` (6.5) → `2.9-3.5` (6.6) |
+| **NYI @ COL** | DraftKings | 47.7% / 55.9% | Varlamov (0.901, +0.15, -0.02) vs Nabokov (0.902, +0.02, -0.02) | `-0.04/-0.00` vs `-0.01/-0.00` | `2.2-3.6` (6.2) → `1.9-3.8` (6.2) |
+| **VAN @ ANA** | DraftKings | 42.4% / 46.6% | Merilainen (0.891, -0.32, -0.01) vs Husso (0.895, -0.07, -0.03) | `-0.10/-0.04` vs `-0.00/-0.00` | `2.7-3.5` (6.3) → `2.5-3.7` (6.4) |
+| **SJS @ VGK** | DraftKings | 49.8% / 50.3% | Askarov (0.896, -0.05, -0.00) vs Hill (0.902, +0.10, -0.06) | `-0.00/-0.00` vs `-0.02/-0.00` | `3.0-3.4` (6.5) → `2.8-3.5` (6.5) |
 
 </details>
