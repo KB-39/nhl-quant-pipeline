@@ -2,18 +2,18 @@
 
 ![Status](https://img.shields.io/badge/Status-LIVE-16a34a?style=flat-square) ![Slate ET](https://img.shields.io/badge/Slate%20ET-2026--12--16-0284c7?style=flat-square) ![Live P&L](https://img.shields.io/badge/Live%20P%26L-%2B10.75u-brightgreen?style=flat-square) ![OOF ML Acc](https://img.shields.io/badge/OOF%20ML%20Acc-56.5%25-7c3aed?style=flat-square) ![Sample](https://img.shields.io/badge/Sample-3%2C341%20Games-334155?style=flat-square)
 
-**Last Sync:** Dec 16, 2026 · 5:25 PM CT | **Engine:** Coherent Calibrated 11×11 Poisson Grid · MoneyPuck xG & GSAx/60 · Live Goalies (DFO + ESPN) · Strict `.shift(1)` + Two-Pass SOS
+**Last Sync:** Dec 16, 2026 · 7:32 PM CT | **Engine:** Coherent Calibrated 11×11 Poisson Grid · MoneyPuck xG & GSAx/60 · Live Goalies (DFO + ESPN) · Strict `.shift(1)` + Two-Pass SOS
 
-⚡ **Slate Pulse:** 4 Games (4 Open Pre-Game) · 🎯 **3 Open +EV Plays** (3 ⭐ Sweet Spot) · 👀 3 Leans · ⚠️ 2 B2B
+⚡ **Slate Pulse:** 4 Games (3 Open Pre-Game · 1 Live) · 🎯 **3 Open +EV Plays** (3 ⭐ Sweet Spot) · 👀 2 Leans · ⚠️ 2 B2B
 
 ---
 
 ### 🎯 Active +EV Action Card (Open Pre-Game)
 - 🛡️ **SJS +1.5 (-122)** · **+14.1% EV** 💎<br>  *SJS @ VGK (9:00 PM CT)* · 🥅 ✅Askarov/🟡Hill · `Risk 1.22u → +1.00u`
 - ⚔️ **COL -1.5 (-108)** · **+12.4% EV** 💎<br>  *NYI @ COL (8:00 PM CT)* · 🥅 🟡Varlamov/✅Nabokov · `Risk 1.08u → +1.00u` · ⚠️ *Correlated ML+PL*
-- 👑 **COL ML (-265)** · **+10.2% EV** ⭐<br>  *NYI @ COL (8:00 PM CT)* · 🥅 🟡Varlamov/✅Nabokov · `Risk 2.65u → +1.00u` · ⚠️ *Correlated ML+PL*
+- 👑 **COL ML (-278)** · **+8.8% EV** ⭐<br>  *NYI @ COL (8:00 PM CT)* · 🥅 🟡Varlamov/✅Nabokov · `Risk 2.78u → +1.00u` · ⚠️ *Correlated ML+PL*
 
-*Open Ticket Exposure: **4.95u** across **3** qualifying play(s)*
+*Open Ticket Exposure: **5.08u** across **3** qualifying play(s)*
 
 ---
 
@@ -35,10 +35,10 @@
 
 | Matchup (CT) | Model vs Book | Plays & Leans |
 | :--- | :---: | :--- |
-| **NYR @ PHI**<br>*6:30 PM CT* · ⚠️NYR B2B<br>🥅 ✅Garand / ✅Woll | 👑 **PHI 55%** (-155)<br>Tot **6.1** vs 5.5 | 👀 *NYR ML (+130)* · `+2.5%` |
-| **NYI @ COL**<br>*8:00 PM CT* · ⚠️NYI B2B<br>🥅 🟡Varlamov / ✅Nabokov | 👑 **COL 80%** (-265)<br>Tot **6.2** vs 6.5 | ⚔️ **COL -1.5 (-108)** · `+12.4% EV` 💎<br>👑 **COL ML (-265)** · `+10.2% EV` ⭐ |
-| **VAN @ ANA**<br>*8:00 PM CT*<br>🥅 ✅Merilainen / ✅Husso | 👑 **ANA 70%** (-265)<br>Tot **6.5** vs 6.5 | 👀 *VAN +1.5 (-108)* · `+3.0%` |
-| **SJS @ VGK**<br>*9:00 PM CT*<br>🥅 ✅Askarov / 🟡Hill | 👑 **VGK 60%** (-238)<br>Tot **6.5** vs 6.5 | 🛡️ **SJS +1.5 (-122)** · `+14.1% EV` 💎<br>👀 *SJS ML (+195)* · `+18.8%` |
+| **NYR @ PHI**<br>*🔴 End of 1st* · ⚠️NYR B2B<br>🥅 ✅Garand / ✅Woll | 👑 **PHI 55%** (-155)<br>Tot **6.1** vs 5.5 | 🔒 *Pass (Locked)* |
+| **NYI @ COL**<br>*8:00 PM CT* · ⚠️NYI B2B<br>🥅 🟡Varlamov / ✅Nabokov | 👑 **COL 80%** (-278)<br>Tot **6.2** vs 6.5 | ⚔️ **COL -1.5 (-108)** · `+12.4% EV` 💎<br>👑 **COL ML (-278)** · `+8.8% EV` ⭐ |
+| **VAN @ ANA**<br>*8:00 PM CT*<br>🥅 ✅Merilainen / ✅Husso | 👑 **ANA 70%** (-265)<br>Tot **6.5** vs 6.5 | 👀 *VAN +1.5 (-112)* · `+1.2%` |
+| **SJS @ VGK**<br>*9:00 PM CT*<br>🥅 ✅Askarov / 🟡Hill | 👑 **VGK 60%** (-250)<br>Tot **6.5** vs 6.5 | 🛡️ **SJS +1.5 (-122)** · `+14.1% EV` 💎<br>👀 *SJS ML (+205)* · `+22.9%` |
 
 > **Legend:** 💎 Diamond (≥11% EV) • ⭐ Sweet Spot (≥8% EV) • 🔥 Strong (≥5% EV) • 👀 Watchlist Lean *(unbet)* • 🔒 Locked/Started • 🛡️ Dog Cover • ⚔️ Fav Cover • 🔺 Over • 🔻 Under • 👑 Fav • 🐶 Dog • 🥅 Goalies (✅Conf 🟡Prob 🔄Proj)
 
@@ -98,9 +98,9 @@
 | Matchup | Proj Score (Reg) | Model Total (Final) | Book Total | Total Edge | Model Spread | Book PL | Book ML (A/H) | Home Win % | Goalies (Away vs Home) |
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
 | **NYR @ PHI** | 2.6 - 3.0 | 6.1 | 5.5 | **Over +0.6** | PHI -0.3 | PHI -1.5 | `NYR +130 / PHI -155` | 55.4% | ✅D. Garand vs ✅J. Woll |
-| **NYI @ COL** | 1.9 - 3.8 | 6.2 | 6.5 | **Under -0.3** | COL -1.9 | COL -1.5 | `NYI +215 / COL -265` | 80.0% | 🟡S. Varlamov vs ✅I. Nabokov |
+| **NYI @ COL** | 1.9 - 3.8 | 6.2 | 6.5 | **Under -0.3** | COL -1.9 | COL -1.5 | `NYI +225 / COL -278` | 80.0% | 🟡S. Varlamov vs ✅I. Nabokov |
 | **VAN @ ANA** | 2.5 - 3.7 | 6.5 | 6.5 | **Under -0.0** | ANA -1.2 | ANA -1.5 | `VAN +215 / ANA -265` | 69.5% | ✅L. Merilainen vs ✅V. Husso |
-| **SJS @ VGK** | 2.9 - 3.4 | 6.5 | 6.5 | **Over +0.0** | VGK -0.6 | VGK -1.5 | `SJS +195 / VGK -238` | 59.7% | ✅Y. Askarov vs 🟡A. Hill |
+| **SJS @ VGK** | 2.9 - 3.4 | 6.5 | 6.5 | **Over +0.0** | VGK -0.6 | VGK -1.5 | `SJS +205 / VGK -250` | 59.7% | ✅Y. Askarov vs 🟡A. Hill |
 
 </details>
 
@@ -159,7 +159,7 @@ xychart-beta
 | ML Blend & Temp | `w_logit=0.0988` · `temp=(-0.0148, 1.05)` · `margin=(-0.08, 1.45)` |
 | Totals Platt & Shift | `shift=0.1154` · `platt=(0.087, 0.8221)` |
 
-**Forward Log Integrity:** `52` pre-tip rows (`4` pending · `0` live · `48` graded · `0` stale past ungraded)
+**Forward Log Integrity:** `52` pre-tip rows (`3` pending · `1` live · `48` graded · `0` stale past ungraded)
 
 ### 2. Per-Game Feature, Goalie & Injury Attribution
 
