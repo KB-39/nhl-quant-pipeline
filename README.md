@@ -2,7 +2,7 @@
 
 ![Status](https://img.shields.io/badge/Status-LIVE-16a34a?style=flat-square) ![Slate ET](https://img.shields.io/badge/Slate%20ET-2026--12--17-0284c7?style=flat-square) ![Live P&L](https://img.shields.io/badge/Live%20P%26L-%2B13.75u-brightgreen?style=flat-square) ![OOF ML Acc](https://img.shields.io/badge/OOF%20ML%20Acc-56.8%25-7c3aed?style=flat-square) ![Sample](https://img.shields.io/badge/Sample-3%2C342%20Games-334155?style=flat-square)
 
-**Last Sync:** Dec 17, 2026 · 12:11 AM CT | **Engine:** Coherent Calibrated 11×11 Poisson Grid · MoneyPuck xG & GSAx/60 · Live Goalies (DFO + ESPN) · Strict `.shift(1)` + Two-Pass SOS
+**Last Sync:** Dec 17, 2026 · 4:26 AM CT | **Engine:** Coherent Calibrated 11×11 Poisson Grid · MoneyPuck xG & GSAx/60 · Live Goalies (DFO + ESPN) · Strict `.shift(1)` + Two-Pass SOS
 
 ⚡ **Slate Pulse:** 8 Games (8 Open Pre-Game) · 🎯 **7 Open +EV Plays** (3 ⭐ Sweet Spot) · 👀 3 Leans · ⚠️ 0 B2B
 
