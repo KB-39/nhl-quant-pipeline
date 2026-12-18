@@ -2,18 +2,17 @@
 
 ![Status](https://img.shields.io/badge/Status-LIVE-16a34a?style=flat-square) ![Slate ET](https://img.shields.io/badge/Slate%20ET-2026--12--17-0284c7?style=flat-square) ![Live P&L](https://img.shields.io/badge/Live%20P%26L-%2B13.75u-brightgreen?style=flat-square) ![OOF ML Acc](https://img.shields.io/badge/OOF%20ML%20Acc-56.8%25-7c3aed?style=flat-square) ![Sample](https://img.shields.io/badge/Sample-3%2C342%20Games-334155?style=flat-square)
 
-**Last Sync:** Dec 17, 2026 · 6:07 PM CT | **Engine:** Coherent Calibrated 11×11 Poisson Grid · MoneyPuck xG & GSAx/60 · Live Goalies (DFO + ESPN) · Strict `.shift(1)` + Two-Pass SOS
+**Last Sync:** Dec 17, 2026 · 7:42 PM CT | **Engine:** Coherent Calibrated 11×11 Poisson Grid · MoneyPuck xG & GSAx/60 · Live Goalies (DFO + ESPN) · Strict `.shift(1)` + Two-Pass SOS
 
-⚡ **Slate Pulse:** 8 Games (6 Open Pre-Game · 2 Live) · 🎯 **3 Open +EV Plays** (2 ⭐ Sweet Spot) · 👀 6 Leans · ⚠️ 0 B2B
+⚡ **Slate Pulse:** 8 Games (1 Open Pre-Game · 7 Live) · 🎯 **2 Open +EV Plays** (2 ⭐ Sweet Spot) · 👀 0 Leans · ⚠️ 0 B2B
 
 ---
 
 ### 🎯 Active +EV Action Card (Open Pre-Game)
-- ⚔️ **CAR -1.5 (+130)** · **+19.5% EV** 💎<br>  *CAR @ UTA (8:00 PM CT)* · 🥅 🟡Bussi/🟡Vejmelka · `Risk 1.00u → +1.30u` · ⚠️ *Correlated ML+PL*
-- 👑 **CAR ML (-192)** · **+12.9% EV** 💎<br>  *CAR @ UTA (8:00 PM CT)* · 🥅 🟡Bussi/🟡Vejmelka · `Risk 1.92u → +1.00u` · ⚠️ *Correlated ML+PL*
-- 🔺 **DAL/EDM OVER 5.5 (-122)** · **+7.6% EV** 🔥<br>  *DAL @ EDM (7:00 PM CT)* · 🥅 ✅DeSmith/✅Levi · `Risk 1.22u → +1.00u`
+- ⚔️ **CAR -1.5 (+130)** · **+17.0% EV** 💎<br>  *CAR @ UTA (8:00 PM CT)* · 🥅 ✅Bussi/✅Vejmelka · `Risk 1.00u → +1.30u` · ⚠️ *Correlated ML+PL*
+- 👑 **CAR ML (-192)** · **+11.5% EV** 💎<br>  *CAR @ UTA (8:00 PM CT)* · 🥅 ✅Bussi/✅Vejmelka · `Risk 1.92u → +1.00u` · ⚠️ *Correlated ML+PL*
 
-*Open Ticket Exposure: **4.14u** across **3** qualifying play(s)*
+*Open Ticket Exposure: **2.92u** across **2** qualifying play(s)*
 
 ---
 
@@ -35,14 +34,14 @@
 
 | Matchup (CT) | Model vs Book | Plays & Leans |
 | :--- | :---: | :--- |
-| **STL @ BOS**<br>*🔴 20:00 - 1st*<br>🥅 ✅Hofer / ✅Swayman | 👑 **BOS 50%** (-155)<br>Tot **6.4** vs 6.5 | 🔒 **STL +1.5 (-198)** `+7.2% EV`<br>🔒 **STL ML (+130)** `+14.5% EV` |
-| **CGY @ TBL**<br>*🔴 20:00 - 1st*<br>🥅 ✅Wolf / ✅Hildeby | 👑 **TBL 74%** (-238)<br>Tot **6.5** vs 6.5 | 🔒 *Pass (Locked)* |
-| **LAK @ PIT**<br>*6:00 PM CT*<br>🥅 ✅Kuemper / ✅Murashov | 👑 **PIT 56%** (-118)<br>Tot **6.3** vs 6.5 | 👀 *PIT ML (-118)* · `+2.8%` |
-| **DET @ WSH**<br>*6:00 PM CT*<br>🥅 ✅Postava / ✅Thompson | 👑 **WSH 64%** (-175)<br>Tot **6.3** vs 5.5 | 👀 *OVER 5.5 (-125)* · `+4.5%`<br>👀 *WSH ML (-175)* · `+1.3%` |
-| **SEA @ CBJ**<br>*6:00 PM CT*<br>🥅 ✅Grubauer / ✅Talbot | 👑 **CBJ 65%** (-192)<br>Tot **6.1** vs 6.5 | 👀 *UNDER 6.5 (-120)* · `+1.5%` |
-| **TOR @ NJD**<br>*6:30 PM CT*<br>🥅 ✅Stolarz / ✅Hellebuyck | 👑 **NJD 67%** (-218)<br>Tot **6.2** vs 6.5 | — *(Pass)* |
-| **DAL @ EDM**<br>*7:00 PM CT*<br>🥅 ✅DeSmith / ✅Levi | 👑 **EDM 54%** (-105)<br>Tot **6.4** vs 5.5 | 👀 *EDM -1.5 (+230)* · `+4.0%`<br>🔺 **OVER 5.5 (-122)** · `+7.6% EV` 🔥<br>👀 *EDM ML (-105)* · `+5.3%` |
-| **CAR @ UTA**<br>*8:00 PM CT*<br>🥅 🟡Bussi / 🟡Vejmelka | 👑 **CAR 74%** (-192)<br>Tot **6.5** vs 6.5 | ⚔️ **CAR -1.5 (+130)** · `+19.5% EV` 💎<br>👑 **CAR ML (-192)** · `+12.9% EV` 💎 |
+| **STL @ BOS**<br>*🔴 End of 2nd*<br>🥅 ✅Hofer / ✅Swayman | 👑 **BOS 50%** (-155)<br>Tot **6.4** vs 6.5 | 🔒 **STL +1.5 (-198)** `+7.2% EV`<br>🔒 **STL ML (+130)** `+14.5% EV` |
+| **CGY @ TBL**<br>*🔴 0:15 - 2nd*<br>🥅 ✅Wolf / ✅Hildeby | 👑 **TBL 74%** (-238)<br>Tot **6.5** vs 6.5 | 🔒 *Pass (Locked)* |
+| **LAK @ PIT**<br>*🔴 4:16 - 2nd*<br>🥅 ✅Kuemper / ✅Murashov | 👑 **PIT 56%** (-118)<br>Tot **6.3** vs 6.5 | 🔒 *Pass (Locked)* |
+| **DET @ WSH**<br>*🔴 End of 2nd*<br>🥅 ✅Postava / ✅Thompson | 👑 **WSH 64%** (-175)<br>Tot **6.3** vs 5.5 | 🔒 *Pass (Locked)* |
+| **SEA @ CBJ**<br>*🔴 End of 2nd*<br>🥅 ✅Grubauer / ✅Talbot | 👑 **CBJ 65%** (-192)<br>Tot **6.1** vs 6.5 | 🔒 *Pass (Locked)* |
+| **TOR @ NJD**<br>*🔴 12:56 - 2nd*<br>🥅 ✅Stolarz / ✅Hellebuyck | 👑 **NJD 67%** (-218)<br>Tot **6.2** vs 6.5 | 🔒 *Pass (Locked)* |
+| **DAL @ EDM**<br>*🔴 3:41 - 1st*<br>🥅 ✅DeSmith / ✅Levi | 👑 **EDM 54%** (-105)<br>Tot **6.4** vs 5.5 | 🔒 **OVER 5.5 (-122)** `+7.6% EV` |
+| **CAR @ UTA**<br>*8:00 PM CT*<br>🥅 ✅Bussi / ✅Vejmelka | 👑 **CAR 73%** (-192)<br>Tot **6.4** vs 6.5 | ⚔️ **CAR -1.5 (+130)** · `+17.0% EV` 💎<br>👑 **CAR ML (-192)** · `+11.5% EV` 💎 |
 
 > **Legend:** 💎 Diamond (≥11% EV) • ⭐ Sweet Spot (≥8% EV) • 🔥 Strong (≥5% EV) • 👀 Watchlist Lean *(unbet)* • 🔒 Locked/Started • 🛡️ Dog Cover • ⚔️ Fav Cover • 🔺 Over • 🔻 Under • 👑 Fav • 🐶 Dog • 🥅 Goalies (✅Conf 🟡Prob 🔄Proj)
 
@@ -73,7 +72,7 @@
 | **SEA @ CBJ** | **SEA** **[-0.10 Off]**: Berkly Catton (-0.07) (8GP) |
 | **TOR @ NJD** | **NJD** **[-0.03 Off, -0.04 Def]** |
 | **DAL @ EDM** | **EDM** **[-0.01 Off]** |
-| **CAR @ UTA** | **UTA** **[-0.03 Off, -0.04 Def]**: Mikhail Sergachev (-0.07) (8GP) |
+| **CAR @ UTA** | No Fresh Lineup Impacts |
 
 </details>
 
@@ -105,7 +104,7 @@
 | **SEA @ CBJ** | 2.4 - 3.3 | 6.1 | 6.5 | **Under -0.4** | CBJ -0.9 | CBJ -1.5 | `SEA +160 / CBJ -192` | 65.1% | ✅P. Grubauer vs ✅C. Talbot |
 | **TOR @ NJD** | 2.4 - 3.4 | 6.2 | 6.5 | **Under -0.3** | NJD -1.0 | NJD -1.5 | `TOR +180 / NJD -218` | 67.3% | ✅A. Stolarz vs ✅C. Hellebuyck |
 | **DAL @ EDM** | 2.8 - 3.1 | 6.4 | 5.5 | **Over +0.9** | EDM -0.2 | EDM -1.5 | `DAL -115 / EDM -105` | 53.9% | ✅C. DeSmith vs ✅D. Levi |
-| **CAR @ UTA** | 3.9 - 2.3 | 6.5 | 6.5 | **Under -0.0** | UTA +1.5 | UTA +1.5 | `CAR -192 / UTA +160` | 25.8% | 🟡B. Bussi vs 🟡K. Vejmelka |
+| **CAR @ UTA** | 3.8 - 2.4 | 6.4 | 6.5 | **Under -0.1** | UTA +1.5 | UTA +1.5 | `CAR -192 / UTA +160` | 26.7% | ✅B. Bussi vs ✅K. Vejmelka |
 
 </details>
 
@@ -164,7 +163,7 @@ xychart-beta
 | ML Blend & Temp | `w_logit=0.0952` · `temp=(-0.012, 1.05)` · `margin=(-0.0777, 1.45)` |
 | Totals Platt & Shift | `shift=0.1176` · `platt=(0.0868, 0.8294)` |
 
-**Forward Log Integrity:** `60` pre-tip rows (`6` pending · `2` live · `52` graded · `0` stale past ungraded)
+**Forward Log Integrity:** `60` pre-tip rows (`1` pending · `7` live · `52` graded · `0` stale past ungraded)
 
 ### 2. Per-Game Feature, Goalie & Injury Attribution
 
@@ -177,6 +176,6 @@ xychart-beta
 | **SEA @ CBJ** | DraftKings | 43.9% / 46.9% | Grubauer (0.901, +0.01, -0.05) vs Talbot (0.901, +0.10, -0.05) | `-0.10/-0.00` vs `-0.00/-0.00` | `2.6-3.2` (6.2) → `2.4-3.3` (6.1) |
 | **TOR @ NJD** | DraftKings | 48.3% / 52.7% | Stolarz (0.904, +0.07, -0.05) vs Hellebuyck (0.904, +0.11, -0.05) | `-0.00/-0.00` vs `-0.03/-0.04` | `2.5-3.3` (6.2) → `2.4-3.4` (6.2) |
 | **DAL @ EDM** | DraftKings | 51.1% / 48.4% | DeSmith (0.899, -0.09, +0.17) vs Levi (0.902, +0.06, +0.00) | `-0.00/-0.00` vs `-0.01/-0.00` | `2.8-2.9` (6.1) → `2.8-3.1` (6.4) |
-| **CAR @ UTA** | DraftKings | 59.2% / 52.9% | Bussi (0.903, +0.06, +0.03) vs Vejmelka (0.895, -0.07, -0.02) | `-0.00/-0.00` vs `-0.03/-0.04` | `3.6-2.6` (6.3) → `3.9-2.3` (6.5) |
+| **CAR @ UTA** | DraftKings | 59.2% / 52.9% | Bussi (0.903, +0.06, +0.03) vs Vejmelka (0.895, -0.07, -0.02) | `-0.00/-0.00` vs `-0.00/-0.00` | `3.6-2.6` (6.3) → `3.8-2.4` (6.4) |
 
 </details>
