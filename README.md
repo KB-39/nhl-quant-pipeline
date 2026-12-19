@@ -2,9 +2,9 @@
 
 ![Status](https://img.shields.io/badge/Status-LIVE-16a34a?style=flat-square) ![Slate ET](https://img.shields.io/badge/Slate%20ET-2026--12--18-0284c7?style=flat-square) ![Live P&L](https://img.shields.io/badge/Live%20P%26L-%2B14.13u-brightgreen?style=flat-square) ![OOF ML Acc](https://img.shields.io/badge/OOF%20ML%20Acc-56.7%25-7c3aed?style=flat-square) ![Sample](https://img.shields.io/badge/Sample-3%2C354%20Games-334155?style=flat-square)
 
-**Last Sync:** Dec 18, 2026 · 6:50 PM CT | **Engine:** Coherent Calibrated 11×11 Poisson Grid · MoneyPuck xG & GSAx/60 · Live Goalies (DFO + ESPN) · Strict `.shift(1)` + Two-Pass SOS
+**Last Sync:** Dec 18, 2026 · 7:36 PM CT | **Engine:** Coherent Calibrated 11×11 Poisson Grid · MoneyPuck xG & GSAx/60 · Live Goalies (DFO + ESPN) · Strict `.shift(1)` + Two-Pass SOS
 
-⚡ **Slate Pulse:** 8 Games (3 Open Pre-Game · 4 Live · 1 Final) · 🎯 **0 Open +EV Plays** (0 ⭐ Sweet Spot) · 👀 6 Leans · ⚠️ 4 B2B
+⚡ **Slate Pulse:** 8 Games (2 Open Pre-Game · 5 Live · 1 Final) · 🎯 **0 Open +EV Plays** (0 ⭐ Sweet Spot) · 👀 3 Leans · ⚠️ 4 B2B
 
 ---
 
@@ -32,12 +32,12 @@
 | Matchup (CT) | Model vs Book | Plays & Leans |
 | :--- | :---: | :--- |
 | **CHI @ OTT**<br>*🏁 5–1*<br>🥅 ✅Commesso / ✅Ullmark | 👑 **OTT 75%** (-375)<br>Tot **6.0** vs 5.5 | 🔒 *Pass (Locked)* |
-| **NSH @ NYR**<br>*🔴 End of 1st*<br>🥅 ✅Saros / ✅Korpisalo | 👑 **NSH 56%** (-118)<br>Tot **6.3** vs 6.5 | 🔒 *Pass (Locked)* |
-| **DET @ PHI**<br>*🔴 End of 1st* · ⚠️DET B2B<br>🥅 ✅Gibson / ✅Woll | 👑 **PHI 63%** (-166)<br>Tot **6.2** vs 5.5 | 🔒 *Pass (Locked)* |
-| **SEA @ PIT**<br>*🔴 End of 1st* · ⚠️SEA ⚠️PIT B2B<br>🥅 ✅Daccord / ✅Silovs | 👑 **PIT 71%** (-192)<br>Tot **5.9** vs 6.5 | 🔒 **PIT -1.5 (+124)** `+12.8% EV`<br>🔒 **UNDER 6.5 (+105)** `+17.3% EV`<br>🔒 **PIT ML (-192)** `+12.8% EV` |
-| **MTL @ BUF**<br>*🔴 12:00 - 1st*<br>🥅 ✅Dobes / ✅Ellis | 👑 **MTL 55%** (-122)<br>Tot **6.6** vs 6.5 | 🔒 *Pass (Locked)* |
-| **ANA @ MIN**<br>*7:00 PM CT*<br>🥅 🟡Husso / ✅Gustavsson | 👑 **MIN 59%** (-180)<br>Tot **6.3** vs 6.5 | 👀 *ANA +1.5 (-162)* · `+4.5%`<br>👀 *UNDER 6.5 (-105)* · `+4.1%`<br>👀 *ANA ML (+150)* · `+3.6%` |
-| **CAR @ COL**<br>*8:00 PM CT* · ⚠️CAR B2B<br>🥅 🟡Kochetkov / ✅Wedgewood | 👑 **CAR 55%** (-125)<br>Tot **6.2** vs 6.5 | 👀 *UNDER 6.5 (-115)* · `+1.7%` |
+| **NSH @ NYR**<br>*🔴 2:22 - 2nd*<br>🥅 ✅Saros / ✅Korpisalo | 👑 **NSH 56%** (-118)<br>Tot **6.3** vs 6.5 | 🔒 *Pass (Locked)* |
+| **DET @ PHI**<br>*🔴 2:09 - 2nd* · ⚠️DET B2B<br>🥅 ✅Gibson / ✅Woll | 👑 **PHI 63%** (-166)<br>Tot **6.2** vs 5.5 | 🔒 *Pass (Locked)* |
+| **SEA @ PIT**<br>*🔴 3:49 - 2nd* · ⚠️SEA ⚠️PIT B2B<br>🥅 ✅Daccord / ✅Silovs | 👑 **PIT 71%** (-192)<br>Tot **5.9** vs 6.5 | 🔒 **PIT -1.5 (+124)** `+12.8% EV`<br>🔒 **UNDER 6.5 (+105)** `+17.3% EV`<br>🔒 **PIT ML (-192)** `+12.8% EV` |
+| **MTL @ BUF**<br>*🔴 17:29 - 2nd*<br>🥅 ✅Dobes / ✅Ellis | 👑 **MTL 55%** (-122)<br>Tot **6.6** vs 6.5 | 🔒 *Pass (Locked)* |
+| **ANA @ MIN**<br>*🔴 4:09 - 1st*<br>🥅 ✅Husso / ✅Gustavsson | 👑 **MIN 59%** (-180)<br>Tot **6.3** vs 6.5 | 🔒 *Pass (Locked)* |
+| **CAR @ COL**<br>*8:00 PM CT* · ⚠️CAR B2B<br>🥅 ✅Kochetkov / ✅Wedgewood | 👑 **CAR 55%** (-125)<br>Tot **6.2** vs 6.5 | 👀 *UNDER 6.5 (-115)* · `+1.7%` |
 | **NYI @ VGK**<br>*9:00 PM CT*<br>🥅 ✅Sorokin / 🟡Hart | 👑 **VGK 65%** (-175)<br>Tot **6.4** vs 6.5 | 👀 *VGK -1.5 (+145)* · `+3.3%`<br>👀 *VGK ML (-175)* · `+2.7%` |
 
 > **Legend:** 💎 Diamond (≥11% EV) • ⭐ Sweet Spot (≥8% EV) • 🔥 Strong (≥5% EV) • 👀 Watchlist Lean *(unbet)* • 🔒 Locked/Started • 🛡️ Dog Cover • ⚔️ Fav Cover • 🔺 Over • 🔻 Under • 👑 Fav • 🐶 Dog • 🥅 Goalies (✅Conf 🟡Prob 🔄Proj)
@@ -104,8 +104,8 @@
 | **DET @ PHI** | 2.5 - 3.3 | 6.2 | 5.5 | **Over +0.7** | PHI -0.7 | PHI -1.5 | `DET +140 / PHI -166` | 62.8% | ✅J. Gibson vs ✅J. Woll |
 | **SEA @ PIT** | 2.1 - 3.3 | 5.9 | 6.5 | **Under -0.6** | PIT -1.2 | PIT -1.5 | `SEA +160 / PIT -192` | 70.9% | ✅J. Daccord vs ✅A. Silovs |
 | **MTL @ BUF** | 3.2 - 3.0 | 6.6 | 6.5 | **Over +0.1** | BUF +0.3 | BUF +1.5 | `MTL -122 / BUF +102` | 45.1% | ✅J. Dobes vs ✅C. Ellis |
-| **ANA @ MIN** | 2.7 - 3.2 | 6.3 | 6.5 | **Under -0.2** | MIN -0.5 | MIN -1.5 | `ANA +150 / MIN -180` | 58.6% | 🟡V. Husso vs ✅F. Gustavsson |
-| **CAR @ COL** | 3.1 - 2.8 | 6.2 | 6.5 | **Under -0.3** | COL +0.3 | COL +1.5 | `CAR -125 / COL +105` | 45.4% | 🟡P. Kochetkov vs ✅S. Wedgewood |
+| **ANA @ MIN** | 2.7 - 3.2 | 6.3 | 6.5 | **Under -0.2** | MIN -0.5 | MIN -1.5 | `ANA +150 / MIN -180` | 58.6% | ✅V. Husso vs ✅F. Gustavsson |
+| **CAR @ COL** | 3.1 - 2.8 | 6.2 | 6.5 | **Under -0.3** | COL +0.3 | COL +1.5 | `CAR -125 / COL +105` | 45.4% | ✅P. Kochetkov vs ✅S. Wedgewood |
 | **NYI @ VGK** | 2.6 - 3.5 | 6.4 | 6.5 | **Under -0.1** | VGK -0.9 | VGK -1.5 | `NYI +145 / VGK -175` | 65.3% | ✅I. Sorokin vs 🟡C. Hart |
 
 </details>
@@ -165,7 +165,7 @@ xychart-beta
 | ML Blend & Temp | `w_logit=0.1613` · `temp=(-0.0184, 1.05)` · `margin=(-0.0788, 1.45)` |
 | Totals Platt & Shift | `shift=0.1051` · `platt=(0.0906, 0.8525)` |
 
-**Forward Log Integrity:** `68` pre-tip rows (`3` pending · `4` live · `61` graded · `0` stale past ungraded)
+**Forward Log Integrity:** `68` pre-tip rows (`2` pending · `5` live · `61` graded · `0` stale past ungraded)
 
 ### 2. Per-Game Feature, Goalie & Injury Attribution
 
@@ -177,7 +177,7 @@ xychart-beta
 | **SEA @ PIT** | DraftKings | 42.8% / 52.1% | Daccord (0.895, -0.10, -0.03) vs Silovs (0.895, -0.08, -0.04) | `-0.10/-0.00` vs `-0.21/-0.00` | `2.4-3.4` (6.0) → `2.1-3.3` (5.9) |
 | **MTL @ BUF** | DraftKings | 51.7% / 51.3% | Dobes (0.895, -0.07, +0.11) vs Ellis (0.897, +0.01, +0.00) | `-0.05/-0.04` vs `-0.02/-0.06` | `3.1-2.9` (6.3) → `3.2-3.0` (6.6) |
 | **ANA @ MIN** | Draft Kings | 47.7% / 54.4% | Husso (0.895, -0.09, -0.03) vs Gustavsson (0.900, -0.08, +0.13) | `-0.00/-0.00` vs `-0.20/-0.00` | `2.7-3.3` (6.2) → `2.7-3.2` (6.3) |
-| **CAR @ COL** | Draft Kings | 59.1% / 55.5% | Kochetkov (0.905, +0.18, -0.11) vs Wedgewood (0.900, -0.07, +0.04) | `-0.00/-0.00` vs `-0.01/-0.00` | `3.0-3.0` (6.2) → `3.1-2.8` (6.2) |
-| **NYI @ VGK** | Draft Kings | 47.3% / 50.9% | Sorokin (0.907, +0.26, -0.04) vs Hart (0.897, -0.03, +0.04) | `-0.04/-0.00` vs `-0.04/-0.00` | `2.7-3.5` (6.3) → `2.6-3.5` (6.4) |
+| **CAR @ COL** | DraftKings | 59.1% / 55.5% | Kochetkov (0.905, +0.18, -0.11) vs Wedgewood (0.900, -0.07, +0.04) | `-0.00/-0.00` vs `-0.01/-0.00` | `3.0-3.0` (6.2) → `3.1-2.8` (6.2) |
+| **NYI @ VGK** | DraftKings | 47.3% / 50.9% | Sorokin (0.907, +0.26, -0.04) vs Hart (0.897, -0.03, +0.04) | `-0.04/-0.00` vs `-0.04/-0.00` | `2.7-3.5` (6.3) → `2.6-3.5` (6.4) |
 
 </details>

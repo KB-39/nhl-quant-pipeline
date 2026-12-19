@@ -10056,3 +10056,5 @@ game_id,season,game_date_et,team,opponent,home_away,athlete_id,player_name,start
 401892952,2027,2026-12-17,EDM,DAL,home,4894487,Devon Levi,0,60.0,22.0,1.0,21.0,0.955
 401892953,2027,2026-12-17,CAR,UTA,away,4996097,Brandon Bussi,0,57.483,28.0,1.0,27.0,0.964
 401892953,2027,2026-12-17,UTA,CAR,home,3942065,Karel Vejmelka,0,60.0,29.0,0.0,29.0,1.0
+401891810,2027,2026-12-18,CHI,OTT,away,4697450,Drew Commesso,0,59.683,23.0,1.0,22.0,0.957
+401891810,2027,2026-12-18,OTT,CHI,home,3069285,Linus Ullmark,0,59.667,29.0,4.0,25.0,0.862
