@@ -16,6 +16,8 @@ PRIOR_GF = 3.00
 PRIOR_GA = 3.00
 PRIOR_XGF = 3.00
 PRIOR_XGA = 3.00
+PRIOR_HD_XGF = 1.02
+PRIOR_HD_XGA = 1.02
 PRIOR_SOG = 29.50
 PRIOR_XG_PCT = 0.500
 PRIOR_CORSI = 0.500
@@ -57,9 +59,11 @@ SIDE_FEATURE_COLS = [
 TOTAL_FEATURE_COLS = [
     "tot_sos_xgf_combined",
     "tot_sos_xga_combined",
+    "tot_hd_xg_combined",
     "tot_sos_gf_combined",
     "tot_sos_ga_combined",
     "tot_sos_sog_f_combined",
+    "tot_sos_sog_a_combined",
     "tot_sh_pct_combined",
     "tot_sv_pct_combined",
     "tot_goalie_sv_combined",
@@ -222,9 +226,11 @@ def _build_team_gamelogs(
 
     mp = mp_df if mp_df is not None else _load_moneypuck_games()
     if mp is not None and not mp.empty:
-        mp_sub = mp[
-            ["game_date_et", "team", "mp_xgf_adj", "mp_xga_adj", "mp_xg_pct_5v5", "mp_corsi_5v5"]
-        ].copy()
+        mp_cols = ["game_date_et", "team", "mp_xgf_adj", "mp_xga_adj", "mp_xg_pct_5v5", "mp_corsi_5v5"]
+        for opt_c in ("mp_hd_xgf", "mp_hd_xga"):
+            if opt_c in mp.columns:
+                mp_cols.append(opt_c)
+        mp_sub = mp[mp_cols].copy()
         mp_sub["team"] = mp_sub["team"].astype(str).apply(_canon_hist_team)
         mp_sub = mp_sub.drop_duplicates(subset=["game_date_et", "team"], keep="last")
         logs = logs.merge(mp_sub, on=["game_date_et", "team"], how="left")
@@ -234,6 +240,11 @@ def _build_team_gamelogs(
         logs["mp_xg_pct_5v5"] = np.nan
         logs["mp_corsi_5v5"] = np.nan
 
+    if "mp_hd_xgf" not in logs.columns:
+        logs["mp_hd_xgf"] = np.nan
+    if "mp_hd_xga" not in logs.columns:
+        logs["mp_hd_xga"] = np.nan
+
     shot_share_game = logs["sog_f"] / (logs["sog_f"] + logs["sog_a"]).clip(lower=1.0)
     logs["xgf"] = pd.to_numeric(logs["mp_xgf_adj"], errors="coerce").fillna(
         0.088 * logs["sog_f"] + 0.15 * logs["gf"]
@@ -241,6 +252,12 @@ def _build_team_gamelogs(
     logs["xga"] = pd.to_numeric(logs["mp_xga_adj"], errors="coerce").fillna(
         0.088 * logs["sog_a"] + 0.15 * logs["ga"]
     ).clip(0.5, 8.5)
+    logs["hd_xgf"] = pd.to_numeric(logs["mp_hd_xgf"], errors="coerce").fillna(
+        0.34 * logs["xgf"]
+    ).clip(0.1, 4.5)
+    logs["hd_xga"] = pd.to_numeric(logs["mp_hd_xga"], errors="coerce").fillna(
+        0.34 * logs["xga"]
+    ).clip(0.1, 4.5)
     logs["xg_pct_5v5"] = pd.to_numeric(logs["mp_xg_pct_5v5"], errors="coerce").fillna(
         shot_share_game
     ).clip(0.15, 0.85)
@@ -269,6 +286,8 @@ def _compute_pass1_team_stats(logs: pd.DataFrame) -> pd.DataFrame:
             "ga": float((SEASON_SHRINK_GAMES * PRIOR_GA + grp["ga"].sum()) / (SEASON_SHRINK_GAMES + n)),
             "xgf": float((SEASON_SHRINK_GAMES * PRIOR_XGF + grp["xgf"].sum()) / (SEASON_SHRINK_GAMES + n)),
             "xga": float((SEASON_SHRINK_GAMES * PRIOR_XGA + grp["xga"].sum()) / (SEASON_SHRINK_GAMES + n)),
+            "hd_xgf": float((SEASON_SHRINK_GAMES * PRIOR_HD_XGF + grp["hd_xgf"].sum()) / (SEASON_SHRINK_GAMES + n)),
+            "hd_xga": float((SEASON_SHRINK_GAMES * PRIOR_HD_XGA + grp["hd_xga"].sum()) / (SEASON_SHRINK_GAMES + n)),
             "sog_f": float((SEASON_SHRINK_GAMES * PRIOR_SOG + grp["sog_f"].sum()) / (SEASON_SHRINK_GAMES + n)),
             "sog_a": float((SEASON_SHRINK_GAMES * PRIOR_SOG + grp["sog_a"].sum()) / (SEASON_SHRINK_GAMES + n)),
             "xg_pct_5v5": float((SEASON_SHRINK_GAMES * PRIOR_XG_PCT + grp["xg_pct_5v5"].sum()) / (SEASON_SHRINK_GAMES + n)),
@@ -311,6 +330,8 @@ def _compute_pass1_team_stats(logs: pd.DataFrame) -> pd.DataFrame:
         ("ga", "ga", PRIOR_GA),
         ("xgf", "xgf", PRIOR_XGF),
         ("xga", "xga", PRIOR_XGA),
+        ("hd_xgf", "hd_xgf", PRIOR_HD_XGF),
+        ("hd_xga", "hd_xga", PRIOR_HD_XGA),
         ("sog_f", "sog_f", PRIOR_SOG),
         ("sog_a", "sog_a", PRIOR_SOG),
         ("xg_pct_5v5", "xg_pct_5v5", PRIOR_XG_PCT),
@@ -361,6 +382,8 @@ def _compute_pass1_team_stats(logs: pd.DataFrame) -> pd.DataFrame:
             ("ga", "ga_szn"),
             ("xgf", "xgf_szn"),
             ("xga", "xga_szn"),
+            ("hd_xgf", "hd_xgf_szn"),
+            ("hd_xga", "hd_xga_szn"),
             ("sog_f", "sog_f_szn"),
             ("sog_a", "sog_a_szn"),
             ("xg_pct_5v5", "xg_pct_5v5_szn"),
@@ -400,12 +423,13 @@ def _compute_pass1_team_stats(logs: pd.DataFrame) -> pd.DataFrame:
             (pseudo_ppo * (1.0 - df["pk_pct_szn"]) + oppg_sum) / (pseudo_ppo + ppoa_sum)
         )
 
-    # Side keeps 60/40 (Season/10G); Totals anchors 50% Season + 35% 10G + 15% 5G to prevent α=5000 over-shrinkage
     for metric in (
         "gf",
         "ga",
         "xgf",
         "xga",
+        "hd_xgf",
+        "hd_xga",
         "sog_f",
         "sog_a",
         "xg_pct_5v5",
@@ -536,6 +560,7 @@ def _compute_pass2_sos(pass1_df: pd.DataFrame) -> pd.DataFrame:
 def _latest_team_snapshots(
     games_df: pd.DataFrame, logs: pd.DataFrame
 ) -> Dict[str, Dict[str, Any]]:
+    _ = games_df
     if logs.empty:
         return {}
 
@@ -564,6 +589,8 @@ def _latest_team_snapshots(
                 "reg_ga": PRIOR_GA,
                 "xgf": PRIOR_XGF,
                 "xga": PRIOR_XGA,
+                "hd_xgf": PRIOR_HD_XGF,
+                "hd_xga": PRIOR_HD_XGA,
                 "xg_pct_5v5": PRIOR_XG_PCT,
                 "corsi_5v5": PRIOR_CORSI,
                 "sog_f": PRIOR_SOG,
@@ -715,9 +742,13 @@ def _assemble_matchup_features(
     total_feats = {
         "tot_sos_xgf_combined": float(h["sos_xgf_tot"] + a["sos_xgf_tot"]),
         "tot_sos_xga_combined": float(h["sos_xga_tot"] + a["sos_xga_tot"]),
+        "tot_hd_xg_combined": float(
+            0.5 * (h["hd_xgf_tot_raw"] + a["hd_xga_tot_raw"] + a["hd_xgf_tot_raw"] + h["hd_xga_tot_raw"])
+        ),
         "tot_sos_gf_combined": float(h["sos_gf_tot"] + a["sos_gf_tot"]),
         "tot_sos_ga_combined": float(h["sos_ga_tot"] + a["sos_ga_tot"]),
         "tot_sos_sog_f_combined": float(h["sos_sog_f_tot"] + a["sos_sog_f_tot"]),
+        "tot_sos_sog_a_combined": float(h["sos_sog_a_tot"] + a["sos_sog_a_tot"]),
         "tot_sh_pct_combined": float(h["sh_pct_tot_raw"] + a["sh_pct_tot_raw"]),
         "tot_sv_pct_combined": float(h["sv_pct_tot_raw"] + a["sv_pct_tot_raw"]),
         "tot_goalie_sv_combined": float(h_goalie_sv + a_goalie_sv),
