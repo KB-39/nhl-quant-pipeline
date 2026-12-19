@@ -192,7 +192,7 @@ def _active_plays_summary(
     proj_df: pd.DataFrame,
     tomorrow_df: Optional[pd.DataFrame] = None,
 ) -> List[str]:
-    """Render an iPhone-scannable Action Card with exact Risk->Win units & correlation alerts."""
+    """Render an iPhone-scannable Action Card with exact Risk->Win units."""
     has_today_pre = (
         proj_df is not None
         and not proj_df.empty
@@ -221,12 +221,6 @@ def _active_plays_summary(
         ml_pick = _clean_opt_str(r.get("ml_pick")) or "PASS"
         pl_pick = _clean_opt_str(r.get("pl_pick")) or "PASS"
         tot_pick = _clean_opt_str(r.get("total_pick")) or "PASS"
-        same_side_corr = (
-            ml_pick != "PASS"
-            and pl_pick != "PASS"
-            and _clean_opt_str(r.get("ml_team")) == _clean_opt_str(r.get("pl_team"))
-        )
-        corr_tag = " · ⚠️ *Correlated ML+PL*" if same_side_corr else ""
 
         if pl_pick != "PASS":
             ev = float(r.get("pl_ev") or 0.0)
@@ -239,7 +233,7 @@ def _active_plays_summary(
                     ev,
                     risk_u,
                     f"- {cov_icon} **{pl_pick}** · **{_fmt_ev(ev)}** {tier_icon}<br>"
-                    f"  *{matchup} ({tip})* · 🥅 {goalie_ctx} · `Risk {risk_u:.2f}u → +{win_u:.2f}u`{corr_tag}",
+                    f"  *{matchup} ({tip})* · 🥅 {goalie_ctx} · `Risk {risk_u:.2f}u → +{win_u:.2f}u`",
                 )
             )
 
@@ -268,7 +262,7 @@ def _active_plays_summary(
                     ev,
                     risk_u,
                     f"- {dog_icon} **{ml_pick}** · **{_fmt_ev(ev)}** {tier_icon}<br>"
-                    f"  *{matchup} ({tip})* · 🥅 {goalie_ctx} · `Risk {risk_u:.2f}u → +{win_u:.2f}u`{corr_tag}",
+                    f"  *{matchup} ({tip})* · 🥅 {goalie_ctx} · `Risk {risk_u:.2f}u → +{win_u:.2f}u`",
                 )
             )
 
@@ -363,7 +357,6 @@ def _mobile_slate_rows(
             f"🥅 {ag_icon}{ag_nm} / {hg_icon}{hg_nm}"
         )
 
-        # Col 2: Model vs Book (Always displays outright winner% AND Model Total vs Book Total)
         home_win_p = float(r.get("home_win_prob") or 0.50)
         away_win_p = float(r.get("away_win_prob") or 0.50)
         h_ml = espn_client.parse_american_odds(r.get("home_ml"))
@@ -379,7 +372,12 @@ def _mobile_slate_rows(
             proj_odds = a_ml
 
         proj_odds_str = project.format_american(proj_odds) if proj_odds is not None else "N/A"
-        proj_icon = "👑" if (proj_odds is not None and proj_odds < 0) else "🐶"
+        if proj_odds is None:
+            proj_icon = "🏒"
+        elif proj_odds < 0:
+            proj_icon = "👑"
+        else:
+            proj_icon = "🐶"
 
         lam_t = float(r.get("lambda_total") or 6.0)
         book_tot = espn_client.safe_float(r.get("total_line"))
@@ -390,7 +388,6 @@ def _mobile_slate_rows(
 
         model_cell = f"{proj_icon} **{proj_team} {proj_pct}%** ({proj_odds_str})<br>{tot_line_str}"
 
-        # Col 3: Plays & Leans (or Locked/Graded tickets if in/post)
         if is_locked:
             action_cell = _format_locked_picks_cell(logged, state)
         else:
@@ -524,9 +521,10 @@ def _format_team_injuries(
         for x in (rep or {}).get("display_items", [])
         if float(x.get("total_impact", 0.0)) >= INJURY_DISPLAY_MIN
     ]
+    dtd_items = (rep or {}).get("dtd_items", [])
     off_l = float((rep or {}).get("off_loss", 0.0))
     def_l = float((rep or {}).get("def_loss", 0.0))
-    if not items and off_l <= 0.0 and def_l <= 0.0:
+    if not items and not dtd_items and off_l <= 0.0 and def_l <= 0.0:
         return None
 
     parts: List[str] = []
@@ -536,6 +534,12 @@ def _format_team_injuries(
         gp_tag = f" ({gp_val}GP)" if isinstance(gp_val, int) and gp_val < 100 else ""
         parts.append(f"{x['player_name']} (-{x['total_impact']:.2f}{g_tag}){gp_tag}")
 
+    dtd_parts: List[str] = []
+    for d in dtd_items:
+        gp_val = d.get("games_missed")
+        gp_tag = f" ({gp_val}GP)" if isinstance(gp_val, int) and gp_val < 100 else ""
+        dtd_parts.append(f"{d['player_name']}{gp_tag}")
+
     cap_bits: List[str] = []
     if off_l > 0.0:
         cap_bits.append(f"-{off_l:.2f} Off")
@@ -543,7 +547,14 @@ def _format_team_injuries(
         cap_bits.append(f"-{def_l:.2f} Def")
     cap_hdr = f" **[{', '.join(cap_bits)}]**" if cap_bits else ""
 
-    return f"**{team}**{cap_hdr}: {', '.join(parts)}" if parts else f"**{team}**{cap_hdr}"
+    segments: List[str] = []
+    if parts:
+        segments.append(", ".join(parts))
+    if dtd_parts:
+        segments.append(f"⚠️ *DTD Watch (unpenalized): {', '.join(dtd_parts)}*")
+
+    body = " · ".join(segments)
+    return f"**{team}**{cap_hdr}: {body}" if body else f"**{team}**{cap_hdr}"
 
 
 def _injury_drawer_nba(
@@ -552,7 +563,7 @@ def _injury_drawer_nba(
 ) -> List[str]:
     lines = [
         "<details>",
-        "<summary><b>🚨 Active Line-Moving Injuries (Fresh Scratches Only)</b></summary>",
+        "<summary><b>🚨 Active Line-Moving Injuries & DTD Watch</b></summary>",
         "",
     ]
 
@@ -744,7 +755,8 @@ def _system_audit_drawer(
         f"`margin=({cal.get('margin_intercept', '?')}, {cal.get('margin_slope', '?')})` |"
     )
     lines.append(
-        f"| Totals Platt & Shift | `shift={cal.get('tot_mean_shift', '?')}` · `platt=({cal.get('tot_platt_a', '?')}, {cal.get('tot_platt_b', '?')})` |"
+        f"| Totals Blend & NB | `w_sum={cal.get('tot_w_sum', 0.0)}` · `disp={cal.get('tot_disp', 1.0)}` · "
+        f"`shift={cal.get('tot_mean_shift', '?')}` · `platt=({cal.get('tot_platt_a', '?')}, {cal.get('tot_platt_b', '?')})` |"
     )
     lines.append("")
 
@@ -860,7 +872,7 @@ def render_dashboard(
         "",
         badges_row,
         "",
-        f"**Last Sync:** {time_str} | **Engine:** Coherent Calibrated 11×11 Poisson Grid · MoneyPuck xG & GSAx/60 · Live Goalies (DFO + ESPN) · Strict `.shift(1)` + Two-Pass SOS",
+        f"**Last Sync:** {time_str} | **Engine:** Coherent Calibrated 11×11 Poisson Grid · MoneyPuck xG/HD-xG & GSAx/60 · Live Goalies (DFO + ESPN) · Single-Best-Side · Strict `.shift(1)`",
         "",
         f"⚡ **Slate Pulse:** {pulse['games']} Games ({slate_status_str}) · 🎯 **{pulse['open_plays']} Open +EV Plays** ({pulse['open_sweet']} ⭐ Sweet Spot) · 👀 {pulse['open_leans']} Leans · ⚠️ {pulse['b2b']} B2B",
         "",
@@ -900,7 +912,7 @@ def render_dashboard(
     lines.extend(
         [
             "",
-            "> **Legend:** 💎 Diamond (≥11% EV) • ⭐ Sweet Spot (≥8% EV) • 🔥 Strong (≥5% EV) • 👀 Watchlist Lean *(unbet)* • 🔒 Locked/Started • 🛡️ Dog Cover • ⚔️ Fav Cover • 🔺 Over • 🔻 Under • 👑 Fav • 🐶 Dog • 🥅 Goalies (✅Conf 🟡Prob 🔄Proj)",
+            "> **Legend:** 💎 Diamond (≥11% EV) • ⭐ Sweet Spot (≥8% EV) • 🔥 Strong (≥5% EV) • 👀 Watchlist Lean *(unbet/chalk-capped)* • 🔒 Locked/Started • 🛡️ Dog Cover • ⚔️ Fav Cover • 🔺 Over • 🔻 Under • 👑 Fav • 🐶 Dog • 🥅 Goalies (✅Conf 🟡Prob 🔄Proj)",
             "",
             "---",
             "",
