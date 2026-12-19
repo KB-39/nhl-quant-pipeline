@@ -3,6 +3,8 @@ from __future__ import annotations
 import argparse
 import json
 
+import pandas as pd
+
 import bundle_code
 import config
 import features
@@ -14,7 +16,7 @@ import project
 import signals
 
 
-def _needs_training(games_df, force_retrain: bool = False) -> bool:
+def _needs_training(feat_df: pd.DataFrame, force_retrain: bool = False) -> bool:
     if force_retrain:
         return True
     if not (
@@ -31,10 +33,22 @@ def _needs_training(games_df, force_retrain: bool = False) -> bool:
         cal = meta.get("calibration") or {}
         if cal.get("cal_version") != model.CAL_VERSION or "temp_b" not in cal:
             return True
+
+        # Exact parity with model.py training row filter (prevents infinite retrains on NaN rows)
+        train_valid = feat_df[
+            (feat_df["game_state"] == "post")
+            & (pd.to_numeric(feat_df["season"], errors="coerce") >= 2025)
+        ].dropna(subset=["target_home_reg", "target_away_reg", "target_official_total"])
+
+        cur_n_games = int(len(train_valid))
+        cur_max_date = str(train_valid["game_date_et"].max() or "") if not train_valid.empty else ""
+        prev_n_games = int(meta.get("n_games") or 0)
         prev_max_date = str(meta.get("date_max") or "")
-        post_df = games_df[games_df["game_state"] == "post"]
-        cur_max_date = str(post_df["game_date_et"].max() or "") if not post_df.empty else ""
-        return bool(cur_max_date and cur_max_date > prev_max_date)
+
+        return bool(
+            (cur_max_date and cur_max_date > prev_max_date)
+            or (cur_n_games > 0 and cur_n_games > prev_n_games)
+        )
     except Exception:
         return True
 
@@ -66,7 +80,7 @@ def run_pipeline(
         raise RuntimeError("Feature table is empty — check ESPN ingestion data.")
 
     # 4. Train or refresh Time-Decayed Unified Ridge + Logistic ML models
-    if _needs_training(games_df, force_retrain=force_retrain):
+    if _needs_training(feat_df, force_retrain=force_retrain):
         model.train_models(feat_df)
     else:
         print("[main] Models up-to-date; loading persisted artifacts.")
