@@ -308,9 +308,7 @@ def compute_team_injury_report(
     """
     Compute strictly causal empirical skater & defenseman replacement adjustments
     from ESPN /injuries and trailing 15-game boxscores strictly prior to slate_date_et.
-    Uses team games missed (immune to Olympic/All-Star breaks) matched to 60/40 decay.
-    Note: Goalie numerical adjustments are delegated strictly to goalies.py to avoid
-    double-counting; injured goalies are still flagged in items & display_items.
+    Also logs multi-game DTD/Questionable key players in `dtd_items` (unpenalized).
     """
     _ = b2b_teams
     slate_dt = pd.to_datetime(slate_date_et)
@@ -348,6 +346,7 @@ def compute_team_injury_report(
             "starter_out": False,
             "items": [],
             "display_items": [],
+            "dtd_items": [],
         }
         for t in config.CANONICAL_TEAMS
     }
@@ -395,10 +394,15 @@ def compute_team_injury_report(
         display_imp = 0.0
         note = ""
         is_goalie_player = inj["position"] == "G"
+        avg_toi_watch = 0.0
+
+        if not p_logs.empty:
+            tail_w = p_logs.tail(config.PLAYER_IMPACT_WINDOW)
+            is_goalie_player = bool(is_goalie_player or tail_w["is_goalie"].mean() >= 0.5)
+            avg_toi_watch = float(tail_w["toi_min"].mean())
 
         if is_out and not is_ghost and not p_logs.empty:
             tail = p_logs.tail(config.PLAYER_IMPACT_WINDOW)
-            is_goalie_player = bool(is_goalie_player or tail["is_goalie"].mean() >= 0.5)
             decay_w = _games_missed_decay(games_missed)
 
             if is_goalie_player:
@@ -460,6 +464,15 @@ def compute_team_injury_report(
 
         if is_out and not is_ghost and total_imp >= DISPLAY_MIN_IMPACT:
             team_report[team]["display_items"].append(entry)
+        elif (
+            not is_out
+            and not is_ghost
+            and not p_logs.empty
+            and games_missed >= 2
+            and str(inj["status"]).lower() in {"day-to-day", "day to day", "questionable"}
+            and (avg_toi_watch >= 17.0 or is_goalie_player)
+        ):
+            team_report[team]["dtd_items"].append(entry)
 
     for team, rep in team_report.items():
         raw_off = sum(x["off_impact"] for x in rep["items"] if x["is_out"] and not x["is_ghost"])
@@ -467,5 +480,6 @@ def compute_team_injury_report(
         rep["off_loss"] = round(float(min(raw_off, config.MAX_TEAM_INJURY_GOAL_CAP)), 3)
         rep["def_loss"] = round(float(min(raw_def, 0.35)), 3)
         rep["display_items"].sort(key=lambda x: x["total_impact"], reverse=True)
+        rep["dtd_items"].sort(key=lambda x: x["games_missed"], reverse=True)
 
     return team_report
