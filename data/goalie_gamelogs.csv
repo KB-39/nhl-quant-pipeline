@@ -10072,3 +10072,5 @@ game_id,season,game_date_et,team,opponent,home_away,athlete_id,player_name,start
 401892959,2027,2026-12-18,COL,CAR,home,5622,Scott Wedgewood,0,62.617,34.0,4.0,30.0,0.882
 401892960,2027,2026-12-18,NYI,VGK,away,3151981,Ilya Sorokin,0,62.217,38.0,2.0,36.0,0.947
 401892960,2027,2026-12-18,VGK,NYI,home,4064582,Carter Hart,0,62.683,30.0,3.0,27.0,0.9
+401892961,2027,2026-12-19,BOS,NJD,away,4392765,Michael DiPietro,0,58.467,38.0,4.0,34.0,0.895
+401892961,2027,2026-12-19,NJD,BOS,home,5111,Jake Allen,0,60.0,29.0,2.0,27.0,0.931
