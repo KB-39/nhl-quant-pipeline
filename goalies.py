@@ -20,15 +20,15 @@ LEAGUE_AVG_SV_PCT = 0.902
 AVG_SHOTS_FACED = 29.5
 AVG_B2B_BACKUP_PENALTY = 0.08
 
-# Stationary Multi-Season Bayesian Goalie Shrinkage
-GOALIE_GSAX_PRIOR_SEC = 144000.0   # 2,400 minutes = 40 starts
-GOALIE_SV_PRIOR_SHOTS = 1200.0     # ~40 starts of shots
+# Responsive multi-season Bayesian shrinkage (K = 25 starts protects rookies while reflecting current form)
+GOALIE_GSAX_PRIOR_SEC = 90000.0    # 1,500 minutes = 25 full starts
+GOALIE_SV_PRIOR_SHOTS = 750.0      # ~25 starts of shots
 
 MP_CURRENT_SEASON = config.CURRENT_SEASON - 1
 SEASON_WEIGHTS = {
     MP_CURRENT_SEASON: 1.00,
-    MP_CURRENT_SEASON - 1: 0.55,
-    MP_CURRENT_SEASON - 2: 0.25,
+    MP_CURRENT_SEASON - 1: 0.40,
+    MP_CURRENT_SEASON - 2: 0.15,
 }
 
 DFO_STATUS_RANK = {
@@ -218,7 +218,7 @@ def _load_moneypuck_goalie_map() -> Dict[Tuple[str, str], Dict[str, float]]:
         n_norm = str(r["n_norm"])
         team = str(r.get("team_norm") or "")
         szn = int(r.get("mp_season", MP_CURRENT_SEASON))
-        w = SEASON_WEIGHTS.get(szn, 0.25)
+        w = SEASON_WEIGHTS.get(szn, 0.15)
 
         ice = float(r.get("icetime", 0.0)) * w
         gsax = float(r.get("gsax", 0.0)) * w
@@ -237,14 +237,14 @@ def _load_moneypuck_goalie_map() -> Dict[Tuple[str, str], Dict[str, float]]:
 
     for n_norm, agg in by_name.items():
         hours = (agg["ice"] + GOALIE_GSAX_PRIOR_SEC) / 3600.0
-        shrunk_gsax_60 = float(np.clip(agg["gsax"] / hours, -0.55, 0.55))
+        shrunk_gsax_60 = float(np.clip(agg["gsax"] / hours, -0.60, 0.60))
         saves = max(0.0, agg["ongoal"] - agg["goals"])
         shrunk_sv = float(
             np.clip(
                 (GOALIE_SV_PRIOR_SHOTS * LEAGUE_AVG_SV_PCT + saves)
                 / (GOALIE_SV_PRIOR_SHOTS + agg["ongoal"]),
-                0.880,
-                0.922,
+                0.870,
+                0.925,
             )
         )
         prof = {
@@ -272,7 +272,6 @@ def _lookup_mp_by_name(
     ln = _last_name(n_norm)
     fi = _first_initial(n_norm)
 
-    # Team-scoped last-name + first-initial fallback (handles Dan vs Daniel)
     team_matches = [
         mv
         for (mt, mn), mv in mp_map.items()
@@ -281,7 +280,6 @@ def _lookup_mp_by_name(
     if len(team_matches) == 1:
         return team_matches[0]
 
-    # League-wide unique last-name + first-initial fallback (handles freshly traded goalies)
     global_matches = [
         mv
         for (mt, mn), mv in mp_map.items()
@@ -529,12 +527,15 @@ def resolve_slate_goalies(
             sv_diff_goals = AVG_SHOTS_FACED * float(base["base_sv_pct"] - prof["sv_pct"])
             raw_adj = 0.70 * (0.70 * gsax_diff + 0.30 * sv_diff_goals)
 
-            # Remove the implicit backup-goalie share already priced into def_is_b2b symmetrically
-            if is_b2b:
-                raw_adj -= AVG_B2B_BACKUP_PENALTY
+            # Pure goalie-vs-baseline delta (used by Totals so B2B isn't double-subtracted)
+            goalie_ga_adj_raw = round(
+                float(np.clip(raw_adj, -0.24, config.MAX_GOALIE_MATCHUP_ADJ)), 3
+            )
 
+            # Side-model adjustment removes the implicit backup-goalie share already priced into def_is_b2b
+            side_adj = raw_adj - (AVG_B2B_BACKUP_PENALTY if is_b2b else 0.0)
             goalie_ga_adj = round(
-                float(np.clip(raw_adj, -0.22, config.MAX_GOALIE_MATCHUP_ADJ)), 3
+                float(np.clip(side_adj, -0.24, config.MAX_GOALIE_MATCHUP_ADJ)), 3
             )
 
             short_nm = _short_goalie_name(prof["name"] or chosen_name)
@@ -553,6 +554,7 @@ def resolve_slate_goalies(
                 "goalie_sv_pct": round(float(prof["sv_pct"]), 3),
                 "goalie_gsax_60": round(float(prof["gsax_60"]), 2),
                 "goalie_ga_adj": goalie_ga_adj,
+                "goalie_ga_adj_raw": goalie_ga_adj_raw,
                 "is_b2b": is_b2b,
             }
 
