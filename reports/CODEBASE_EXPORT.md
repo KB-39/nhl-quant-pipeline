@@ -5307,10 +5307,13 @@ ML_MIN_WIN_PROB = config.ML_MIN_WIN_PROB
 TRUE_EV_PL_MIN = config.TRUE_EV_PL_MIN
 PROB_EDGE_PL_MIN = config.PROB_EDGE_PL_MIN
 
-# Stricter Totals discipline until Negative Binomial calibration proves out live
+# Totals remain LIVE with strict signal guards (no paper-trading)
 TRUE_EV_TOTAL_MIN = 0.065        # >= +6.5% Expected ROI on Totals
 PROB_EDGE_TOTAL_MIN = 0.035      # >= +3.5% conditional probability edge
 MIN_TOTAL_GOAL_EDGE = 0.35       # >= 0.35 expected goal edge vs book line
+
+# Portfolio Risk Controls
+MIN_FAV_BET_ODDS = -225          # Caps favorite risk at 2.25u to win 1.00u; heavier chalk becomes Lean
 
 SWEET_SPOT_TRUE_EV_MIN = config.SWEET_SPOT_TRUE_EV_MIN
 DIAMOND_TRUE_EV_MIN = config.DIAMOND_TRUE_EV_MIN
@@ -5332,6 +5335,7 @@ def load_calibration_params() -> Dict[str, float]:
         "w_logit_ml": 0.5,
         "temp_a": 0.0,
         "temp_b": 1.0,
+        "tot_w_sum": 0.0,
         "tot_mean_shift": 0.0,
         "tot_disp": 1.0,
         "tot_platt_a": 0.0,
@@ -5351,6 +5355,7 @@ def load_calibration_params() -> Dict[str, float]:
             "w_logit_ml": float(cal.get("w_logit_ml", 0.5)),
             "temp_a": float(cal.get("temp_a", 0.0)),
             "temp_b": float(cal.get("temp_b", 1.0)),
+            "tot_w_sum": float(cal.get("tot_w_sum", 0.0)),
             "tot_mean_shift": float(cal.get("tot_mean_shift", 0.0)),
             "tot_disp": float(cal.get("tot_disp", 1.0)),
             "tot_platt_a": float(cal.get("tot_platt_a", 0.0)),
@@ -5493,11 +5498,6 @@ def _solve_coherent_lambdas(
     tau: float,
     eps: float,
 ) -> Tuple[float, float, Dict[str, Any]]:
-    """
-    Adjust (lambda_home, lambda_away) preserving their regulation sum while
-    anchoring the calibrated 11x11 Poisson grid to `target_home_win_prob`,
-    making Moneyline, Puck Line, and Projected Score 100% mutually coherent.
-    """
     lam_sum = float(
         np.clip(
             lam_home_init + lam_away_init,
@@ -5546,7 +5546,6 @@ def puck_line_prob_and_push_for_spread(
     if abs(spread - 1.5) < 1e-6:
         return (grid_info["p_home_plus_1_5"] if is_home else grid_info["p_away_plus_1_5"], 0.0)
 
-    # Integer +/-1.0 spreads using calibrated regulation + OT probabilities
     if abs(spread + 1.0) < 1e-6:
         p_2plus = grid_info["p_home_minus_1_5"] if is_home else grid_info["p_away_minus_1_5"]
         p_reg1 = grid_info["p_h1_cal"] if is_home else grid_info["p_a1_cal"]
@@ -5651,9 +5650,7 @@ def _evaluate_matchup_markets(
     home_win_prob = float(grid_info["home_win_prob"])
     away_win_prob = float(grid_info["away_win_prob"])
 
-    # -------------------------------------------------------------------------
-    # 1. Moneyline Evaluation (True Expected ROI + Prob Edge Guard)
-    # -------------------------------------------------------------------------
+    # 1. Moneyline Evaluation (True ROI + Prob Edge + Chalk Risk Cap >= -225)
     home_ml = espn_client.parse_american_odds(row.get("home_ml"))
     away_ml = espn_client.parse_american_odds(row.get("away_ml"))
     home_ml_imp = american_to_implied_prob(home_ml)
@@ -5675,7 +5672,13 @@ def _evaluate_matchup_markets(
         if ev_val is None or p_edge is None or odds_v is None or imp_p is None:
             continue
         ml_all_eval.append((ev_val, m_prob, imp_p))
-        if ev_val >= TRUE_EV_ML_MIN and p_edge >= PROB_EDGE_ML_MIN and m_prob >= ML_MIN_WIN_PROB:
+        within_chalk_cap = odds_v >= MIN_FAV_BET_ODDS
+        if (
+            within_chalk_cap
+            and ev_val >= TRUE_EV_ML_MIN
+            and p_edge >= PROB_EDGE_ML_MIN
+            and m_prob >= ML_MIN_WIN_PROB
+        ):
             ml_candidates.append((ev_val, p_edge, t_abbr, side_nm, odds_v, m_prob, imp_p))
         elif ev_val >= LEAN_TRUE_EV_MIN and p_edge >= LEAN_PROB_EDGE_MIN and m_prob >= LEAN_ML_MIN_WIN_PROB:
             ml_lean_candidates.append((ev_val, f"{t_abbr} ML ({format_american(odds_v)})"))
@@ -5701,9 +5704,7 @@ def _evaluate_matchup_markets(
         else:
             ml_lean, ml_lean_ev = "", None
 
-    # -------------------------------------------------------------------------
-    # 2. Puck Line Evaluation (True Expected ROI + Coherent Grid)
-    # -------------------------------------------------------------------------
+    # 2. Puck Line Evaluation (True ROI + Coherent Grid + Chalk Risk Cap >= -225)
     home_spread = espn_client.safe_float(row.get("home_spread"))
     away_spread = espn_client.safe_float(row.get("away_spread"))
     if home_spread is not None and away_spread is None:
@@ -5744,7 +5745,8 @@ def _evaluate_matchup_markets(
         pl_all_eval.append((ev_val, m_prob, imp_p))
         sign_str = f"+{sp_ln:g}" if sp_ln > 0 else f"{sp_ln:g}"
         label = f"{t_abbr} {sign_str} ({format_american(odds_v)})"
-        if ev_val >= TRUE_EV_PL_MIN and p_edge >= PROB_EDGE_PL_MIN:
+        within_chalk_cap = odds_v >= MIN_FAV_BET_ODDS
+        if within_chalk_cap and ev_val >= TRUE_EV_PL_MIN and p_edge >= PROB_EDGE_PL_MIN:
             pl_candidates.append((ev_val, p_edge, t_abbr, side_nm, sp_ln, odds_v, m_prob, imp_p))
         elif ev_val >= LEAN_TRUE_EV_MIN and p_edge >= LEAN_PROB_EDGE_MIN:
             pl_lean_candidates.append((ev_val, label))
@@ -5771,9 +5773,20 @@ def _evaluate_matchup_markets(
         else:
             pl_lean, pl_lean_ev = "", None
 
-    # -------------------------------------------------------------------------
-    # 3. Game Totals Evaluation (Negative Binomial + Strict Goal-Edge Guard)
-    # -------------------------------------------------------------------------
+    # Single-Best-Side Rule: Never double-bet correlated ML + PL on the exact same team
+    if ml_pick != "PASS" and pl_pick != "PASS" and ml_team == pl_team:
+        if (pl_ev or 0.0) >= (ml_ev or 0.0):
+            ml_lean = ml_pick
+            ml_lean_ev = ml_ev
+            ml_pick = "PASS"
+            ml_team, ml_side, ml_odds, ml_sweet = "", "", None, 0
+        else:
+            pl_lean = pl_pick
+            pl_lean_ev = pl_ev
+            pl_pick = "PASS"
+            pl_team, pl_side, pl_odds, pl_sweet = "", "", None, 0
+
+    # 3. Game Totals Evaluation (Live Negative Binomial + Strict Goal-Edge Guard)
     total_line = espn_client.safe_float(row.get("total_line"))
     over_odds = espn_client.parse_american_odds(row.get("over_odds"))
     under_odds = espn_client.parse_american_odds(row.get("under_odds"))
@@ -5806,8 +5819,10 @@ def _evaluate_matchup_markets(
         goal_edge = (lambda_total - total_line) if side_nm == "OVER" else (total_line - lambda_total)
         tot_all_eval.append((ev_val, m_prob, imp_p))
         label = f"{side_nm} {total_line:g} ({format_american(odds_v)})"
+        within_chalk_cap = odds_v >= MIN_FAV_BET_ODDS
         if (
-            ev_val >= TRUE_EV_TOTAL_MIN
+            within_chalk_cap
+            and ev_val >= TRUE_EV_TOTAL_MIN
             and p_edge >= PROB_EDGE_TOTAL_MIN
             and goal_edge >= MIN_TOTAL_GOAL_EDGE
         ):
@@ -5902,10 +5917,9 @@ def project_slate(
     use_dailyfaceoff: bool = True,
 ) -> Tuple[pd.DataFrame, Dict[str, Dict[str, Any]]]:
     """
-    Generate calibrated projections on modern MoneyPuck xG + ESPN features,
-    applying stationary multi-season MoneyPuck goalie GSAx/60 (goalies.py) and
-    empirical skater injury impacts (injuries.py) in logit space, then anchoring
-    the calibrated Poisson grid to the final win probability.
+    Generate calibrated projections on modern MoneyPuck xG + HD xG + ESPN features,
+    applying responsive goalie GSAx/60 (goalies.py, pure raw delta for Totals so B2B
+    isn't double-subtracted) and empirical skater injury impacts (injuries.py).
     """
     slate = feat_df[feat_df["game_date_et"].astype(str) == str(target_date_et)].copy()
     if slate.empty:
@@ -5948,6 +5962,7 @@ def project_slate(
     t_b = cal["temp_b"]
     tau = cal["tau_tie_pull"]
     eps = cal["eps_empty_net"]
+    tot_w_sum = cal.get("tot_w_sum", 0.0)
     tot_disp = cal.get("tot_disp", 1.0)
     proj_rows: List[Dict[str, Any]] = []
 
@@ -5967,6 +5982,8 @@ def project_slate(
 
         h_goalie_adj = float(h_g.get("goalie_ga_adj", 0.0))
         a_goalie_adj = float(a_g.get("goalie_ga_adj", 0.0))
+        h_goalie_adj_raw = float(h_g.get("goalie_ga_adj_raw", h_goalie_adj))
+        a_goalie_adj_raw = float(a_g.get("goalie_ga_adj_raw", a_goalie_adj))
 
         rh_base = float(raw_lam_h[idx])
         ra_base = float(raw_lam_a[idx])
@@ -5989,13 +6006,16 @@ def project_slate(
                 config.MAX_EXPECTED_GOALS,
             )
         )
+
+        # Blend 1xN Totals Ridge with 2xN Unified Goal Sum; use pure raw goalie delta (no double B2B)
+        raw_tot_blend = (1.0 - tot_w_sum) * float(raw_lam_t[idx]) + tot_w_sum * lam_sum
         lam_t = float(
             np.clip(
-                float(raw_lam_t[idx])
+                raw_tot_blend
                 + cal["tot_mean_shift"]
                 - 0.70 * (h_off_loss + a_off_loss)
                 + 0.80 * (h_def_loss + a_def_loss)
-                + (h_goalie_adj + a_goalie_adj),
+                + 0.75 * (h_goalie_adj_raw + a_goalie_adj_raw),
                 3.50,
                 9.50,
             )
@@ -6007,13 +6027,11 @@ def project_slate(
         raw_blend = float(np.clip(w_log * float(p_logit_ml[idx]) + (1.0 - w_log) * base_grid["home_win_prob"], 0.01, 0.99))
         temp_cal_prob = float(np.clip(expit(t_a + t_b * logit(raw_blend)), 0.02, 0.98))
 
-        # Logit-space Bayesian update for live goalie & injury adjustments
         p_base_c = float(np.clip(base_grid["home_win_prob"], 0.02, 0.98))
         p_adj_c = float(np.clip(adj_grid_raw["home_win_prob"], 0.02, 0.98))
         live_logit_delta = float(logit(p_adj_c) - logit(p_base_c))
         blended_home_ml = float(np.clip(expit(logit(temp_cal_prob) + live_logit_delta), 0.02, 0.98))
 
-        # Anchor Poisson grid to final calibrated Moneyline probability
         lam_h, lam_a, coherent_grid = _solve_coherent_lambdas(
             lam_h_init, lam_a_init, blended_home_ml, tau=tau, eps=eps
         )
@@ -6050,15 +6068,17 @@ def project_slate(
                 "away_goalie_sv": float(a_g.get("goalie_sv_pct", 0.902)),
                 "away_goalie_gsax": float(a_g.get("goalie_gsax_60", 0.0)),
                 "away_goalie_adj": a_goalie_adj,
+                "away_goalie_adj_raw": a_goalie_adj_raw,
                 "home_goalie": str(h_g.get("goalie_short") or "TBD"),
                 "home_goalie_status": str(h_g.get("goalie_status") or "Projected"),
                 "home_goalie_icon": str(h_g.get("status_icon") or "🔄"),
                 "home_goalie_sv": float(h_g.get("goalie_sv_pct", 0.902)),
                 "home_goalie_gsax": float(h_g.get("goalie_gsax_60", 0.0)),
                 "home_goalie_adj": h_goalie_adj,
+                "home_goalie_adj_raw": h_goalie_adj_raw,
                 "raw_lambda_home": round(rh_base, 3),
                 "raw_lambda_away": round(ra_base, 3),
-                "raw_lambda_total": round(float(raw_lam_t[idx]), 3),
+                "raw_lambda_total": round(raw_tot_blend, 3),
                 "home_inj_off": round(h_off_loss, 3),
                 "home_inj_def": round(h_def_loss, 3),
                 "away_inj_off": round(a_off_loss, 3),
@@ -6765,7 +6785,7 @@ def _active_plays_summary(
     proj_df: pd.DataFrame,
     tomorrow_df: Optional[pd.DataFrame] = None,
 ) -> List[str]:
-    """Render an iPhone-scannable Action Card with exact Risk->Win units & correlation alerts."""
+    """Render an iPhone-scannable Action Card with exact Risk->Win units."""
     has_today_pre = (
         proj_df is not None
         and not proj_df.empty
@@ -6794,12 +6814,6 @@ def _active_plays_summary(
         ml_pick = _clean_opt_str(r.get("ml_pick")) or "PASS"
         pl_pick = _clean_opt_str(r.get("pl_pick")) or "PASS"
         tot_pick = _clean_opt_str(r.get("total_pick")) or "PASS"
-        same_side_corr = (
-            ml_pick != "PASS"
-            and pl_pick != "PASS"
-            and _clean_opt_str(r.get("ml_team")) == _clean_opt_str(r.get("pl_team"))
-        )
-        corr_tag = " · ⚠️ *Correlated ML+PL*" if same_side_corr else ""
 
         if pl_pick != "PASS":
             ev = float(r.get("pl_ev") or 0.0)
@@ -6812,7 +6826,7 @@ def _active_plays_summary(
                     ev,
                     risk_u,
                     f"- {cov_icon} **{pl_pick}** · **{_fmt_ev(ev)}** {tier_icon}<br>"
-                    f"  *{matchup} ({tip})* · 🥅 {goalie_ctx} · `Risk {risk_u:.2f}u → +{win_u:.2f}u`{corr_tag}",
+                    f"  *{matchup} ({tip})* · 🥅 {goalie_ctx} · `Risk {risk_u:.2f}u → +{win_u:.2f}u`",
                 )
             )
 
@@ -6841,7 +6855,7 @@ def _active_plays_summary(
                     ev,
                     risk_u,
                     f"- {dog_icon} **{ml_pick}** · **{_fmt_ev(ev)}** {tier_icon}<br>"
-                    f"  *{matchup} ({tip})* · 🥅 {goalie_ctx} · `Risk {risk_u:.2f}u → +{win_u:.2f}u`{corr_tag}",
+                    f"  *{matchup} ({tip})* · 🥅 {goalie_ctx} · `Risk {risk_u:.2f}u → +{win_u:.2f}u`",
                 )
             )
 
@@ -6936,7 +6950,6 @@ def _mobile_slate_rows(
             f"🥅 {ag_icon}{ag_nm} / {hg_icon}{hg_nm}"
         )
 
-        # Col 2: Model vs Book (Always displays outright winner% AND Model Total vs Book Total)
         home_win_p = float(r.get("home_win_prob") or 0.50)
         away_win_p = float(r.get("away_win_prob") or 0.50)
         h_ml = espn_client.parse_american_odds(r.get("home_ml"))
@@ -6952,7 +6965,12 @@ def _mobile_slate_rows(
             proj_odds = a_ml
 
         proj_odds_str = project.format_american(proj_odds) if proj_odds is not None else "N/A"
-        proj_icon = "👑" if (proj_odds is not None and proj_odds < 0) else "🐶"
+        if proj_odds is None:
+            proj_icon = "🏒"
+        elif proj_odds < 0:
+            proj_icon = "👑"
+        else:
+            proj_icon = "🐶"
 
         lam_t = float(r.get("lambda_total") or 6.0)
         book_tot = espn_client.safe_float(r.get("total_line"))
@@ -6963,7 +6981,6 @@ def _mobile_slate_rows(
 
         model_cell = f"{proj_icon} **{proj_team} {proj_pct}%** ({proj_odds_str})<br>{tot_line_str}"
 
-        # Col 3: Plays & Leans (or Locked/Graded tickets if in/post)
         if is_locked:
             action_cell = _format_locked_picks_cell(logged, state)
         else:
@@ -7097,9 +7114,10 @@ def _format_team_injuries(
         for x in (rep or {}).get("display_items", [])
         if float(x.get("total_impact", 0.0)) >= INJURY_DISPLAY_MIN
     ]
+    dtd_items = (rep or {}).get("dtd_items", [])
     off_l = float((rep or {}).get("off_loss", 0.0))
     def_l = float((rep or {}).get("def_loss", 0.0))
-    if not items and off_l <= 0.0 and def_l <= 0.0:
+    if not items and not dtd_items and off_l <= 0.0 and def_l <= 0.0:
         return None
 
     parts: List[str] = []
@@ -7109,6 +7127,12 @@ def _format_team_injuries(
         gp_tag = f" ({gp_val}GP)" if isinstance(gp_val, int) and gp_val < 100 else ""
         parts.append(f"{x['player_name']} (-{x['total_impact']:.2f}{g_tag}){gp_tag}")
 
+    dtd_parts: List[str] = []
+    for d in dtd_items:
+        gp_val = d.get("games_missed")
+        gp_tag = f" ({gp_val}GP)" if isinstance(gp_val, int) and gp_val < 100 else ""
+        dtd_parts.append(f"{d['player_name']}{gp_tag}")
+
     cap_bits: List[str] = []
     if off_l > 0.0:
         cap_bits.append(f"-{off_l:.2f} Off")
@@ -7116,7 +7140,14 @@ def _format_team_injuries(
         cap_bits.append(f"-{def_l:.2f} Def")
     cap_hdr = f" **[{', '.join(cap_bits)}]**" if cap_bits else ""
 
-    return f"**{team}**{cap_hdr}: {', '.join(parts)}" if parts else f"**{team}**{cap_hdr}"
+    segments: List[str] = []
+    if parts:
+        segments.append(", ".join(parts))
+    if dtd_parts:
+        segments.append(f"⚠️ *DTD Watch (unpenalized): {', '.join(dtd_parts)}*")
+
+    body = " · ".join(segments)
+    return f"**{team}**{cap_hdr}: {body}" if body else f"**{team}**{cap_hdr}"
 
 
 def _injury_drawer_nba(
@@ -7125,7 +7156,7 @@ def _injury_drawer_nba(
 ) -> List[str]:
     lines = [
         "<details>",
-        "<summary><b>🚨 Active Line-Moving Injuries (Fresh Scratches Only)</b></summary>",
+        "<summary><b>🚨 Active Line-Moving Injuries & DTD Watch</b></summary>",
         "",
     ]
 
@@ -7317,7 +7348,8 @@ def _system_audit_drawer(
         f"`margin=({cal.get('margin_intercept', '?')}, {cal.get('margin_slope', '?')})` |"
     )
     lines.append(
-        f"| Totals Platt & Shift | `shift={cal.get('tot_mean_shift', '?')}` · `platt=({cal.get('tot_platt_a', '?')}, {cal.get('tot_platt_b', '?')})` |"
+        f"| Totals Blend & NB | `w_sum={cal.get('tot_w_sum', 0.0)}` · `disp={cal.get('tot_disp', 1.0)}` · "
+        f"`shift={cal.get('tot_mean_shift', '?')}` · `platt=({cal.get('tot_platt_a', '?')}, {cal.get('tot_platt_b', '?')})` |"
     )
     lines.append("")
 
@@ -7433,7 +7465,7 @@ def render_dashboard(
         "",
         badges_row,
         "",
-        f"**Last Sync:** {time_str} | **Engine:** Coherent Calibrated 11×11 Poisson Grid · MoneyPuck xG & GSAx/60 · Live Goalies (DFO + ESPN) · Strict `.shift(1)` + Two-Pass SOS",
+        f"**Last Sync:** {time_str} | **Engine:** Coherent Calibrated 11×11 Poisson Grid · MoneyPuck xG/HD-xG & GSAx/60 · Live Goalies (DFO + ESPN) · Single-Best-Side · Strict `.shift(1)`",
         "",
         f"⚡ **Slate Pulse:** {pulse['games']} Games ({slate_status_str}) · 🎯 **{pulse['open_plays']} Open +EV Plays** ({pulse['open_sweet']} ⭐ Sweet Spot) · 👀 {pulse['open_leans']} Leans · ⚠️ {pulse['b2b']} B2B",
         "",
@@ -7473,7 +7505,7 @@ def render_dashboard(
     lines.extend(
         [
             "",
-            "> **Legend:** 💎 Diamond (≥11% EV) • ⭐ Sweet Spot (≥8% EV) • 🔥 Strong (≥5% EV) • 👀 Watchlist Lean *(unbet)* • 🔒 Locked/Started • 🛡️ Dog Cover • ⚔️ Fav Cover • 🔺 Over • 🔻 Under • 👑 Fav • 🐶 Dog • 🥅 Goalies (✅Conf 🟡Prob 🔄Proj)",
+            "> **Legend:** 💎 Diamond (≥11% EV) • ⭐ Sweet Spot (≥8% EV) • 🔥 Strong (≥5% EV) • 👀 Watchlist Lean *(unbet/chalk-capped)* • 🔒 Locked/Started • 🛡️ Dog Cover • ⚔️ Fav Cover • 🔺 Over • 🔻 Under • 👑 Fav • 🐶 Dog • 🥅 Goalies (✅Conf 🟡Prob 🔄Proj)",
             "",
             "---",
             "",
