@@ -2578,15 +2578,15 @@ LEAGUE_AVG_SV_PCT = 0.902
 AVG_SHOTS_FACED = 29.5
 AVG_B2B_BACKUP_PENALTY = 0.08
 
-# Stationary Multi-Season Bayesian Goalie Shrinkage
-GOALIE_GSAX_PRIOR_SEC = 144000.0   # 2,400 minutes = 40 starts
-GOALIE_SV_PRIOR_SHOTS = 1200.0     # ~40 starts of shots
+# Responsive multi-season Bayesian shrinkage (K = 25 starts protects rookies while reflecting current form)
+GOALIE_GSAX_PRIOR_SEC = 90000.0    # 1,500 minutes = 25 full starts
+GOALIE_SV_PRIOR_SHOTS = 750.0      # ~25 starts of shots
 
 MP_CURRENT_SEASON = config.CURRENT_SEASON - 1
 SEASON_WEIGHTS = {
     MP_CURRENT_SEASON: 1.00,
-    MP_CURRENT_SEASON - 1: 0.55,
-    MP_CURRENT_SEASON - 2: 0.25,
+    MP_CURRENT_SEASON - 1: 0.40,
+    MP_CURRENT_SEASON - 2: 0.15,
 }
 
 DFO_STATUS_RANK = {
@@ -2776,7 +2776,7 @@ def _load_moneypuck_goalie_map() -> Dict[Tuple[str, str], Dict[str, float]]:
         n_norm = str(r["n_norm"])
         team = str(r.get("team_norm") or "")
         szn = int(r.get("mp_season", MP_CURRENT_SEASON))
-        w = SEASON_WEIGHTS.get(szn, 0.25)
+        w = SEASON_WEIGHTS.get(szn, 0.15)
 
         ice = float(r.get("icetime", 0.0)) * w
         gsax = float(r.get("gsax", 0.0)) * w
@@ -2795,14 +2795,14 @@ def _load_moneypuck_goalie_map() -> Dict[Tuple[str, str], Dict[str, float]]:
 
     for n_norm, agg in by_name.items():
         hours = (agg["ice"] + GOALIE_GSAX_PRIOR_SEC) / 3600.0
-        shrunk_gsax_60 = float(np.clip(agg["gsax"] / hours, -0.55, 0.55))
+        shrunk_gsax_60 = float(np.clip(agg["gsax"] / hours, -0.60, 0.60))
         saves = max(0.0, agg["ongoal"] - agg["goals"])
         shrunk_sv = float(
             np.clip(
                 (GOALIE_SV_PRIOR_SHOTS * LEAGUE_AVG_SV_PCT + saves)
                 / (GOALIE_SV_PRIOR_SHOTS + agg["ongoal"]),
-                0.880,
-                0.922,
+                0.870,
+                0.925,
             )
         )
         prof = {
@@ -2830,7 +2830,6 @@ def _lookup_mp_by_name(
     ln = _last_name(n_norm)
     fi = _first_initial(n_norm)
 
-    # Team-scoped last-name + first-initial fallback (handles Dan vs Daniel)
     team_matches = [
         mv
         for (mt, mn), mv in mp_map.items()
@@ -2839,7 +2838,6 @@ def _lookup_mp_by_name(
     if len(team_matches) == 1:
         return team_matches[0]
 
-    # League-wide unique last-name + first-initial fallback (handles freshly traded goalies)
     global_matches = [
         mv
         for (mt, mn), mv in mp_map.items()
@@ -3087,12 +3085,15 @@ def resolve_slate_goalies(
             sv_diff_goals = AVG_SHOTS_FACED * float(base["base_sv_pct"] - prof["sv_pct"])
             raw_adj = 0.70 * (0.70 * gsax_diff + 0.30 * sv_diff_goals)
 
-            # Remove the implicit backup-goalie share already priced into def_is_b2b symmetrically
-            if is_b2b:
-                raw_adj -= AVG_B2B_BACKUP_PENALTY
+            # Pure goalie-vs-baseline delta (used by Totals so B2B isn't double-subtracted)
+            goalie_ga_adj_raw = round(
+                float(np.clip(raw_adj, -0.24, config.MAX_GOALIE_MATCHUP_ADJ)), 3
+            )
 
+            # Side-model adjustment removes the implicit backup-goalie share already priced into def_is_b2b
+            side_adj = raw_adj - (AVG_B2B_BACKUP_PENALTY if is_b2b else 0.0)
             goalie_ga_adj = round(
-                float(np.clip(raw_adj, -0.22, config.MAX_GOALIE_MATCHUP_ADJ)), 3
+                float(np.clip(side_adj, -0.24, config.MAX_GOALIE_MATCHUP_ADJ)), 3
             )
 
             short_nm = _short_goalie_name(prof["name"] or chosen_name)
@@ -3111,6 +3112,7 @@ def resolve_slate_goalies(
                 "goalie_sv_pct": round(float(prof["sv_pct"]), 3),
                 "goalie_gsax_60": round(float(prof["gsax_60"]), 2),
                 "goalie_ga_adj": goalie_ga_adj,
+                "goalie_ga_adj_raw": goalie_ga_adj_raw,
                 "is_b2b": is_b2b,
             }
 
@@ -3433,9 +3435,7 @@ def compute_team_injury_report(
     """
     Compute strictly causal empirical skater & defenseman replacement adjustments
     from ESPN /injuries and trailing 15-game boxscores strictly prior to slate_date_et.
-    Uses team games missed (immune to Olympic/All-Star breaks) matched to 60/40 decay.
-    Note: Goalie numerical adjustments are delegated strictly to goalies.py to avoid
-    double-counting; injured goalies are still flagged in items & display_items.
+    Also logs multi-game DTD/Questionable key players in `dtd_items` (unpenalized).
     """
     _ = b2b_teams
     slate_dt = pd.to_datetime(slate_date_et)
@@ -3473,6 +3473,7 @@ def compute_team_injury_report(
             "starter_out": False,
             "items": [],
             "display_items": [],
+            "dtd_items": [],
         }
         for t in config.CANONICAL_TEAMS
     }
@@ -3520,10 +3521,15 @@ def compute_team_injury_report(
         display_imp = 0.0
         note = ""
         is_goalie_player = inj["position"] == "G"
+        avg_toi_watch = 0.0
+
+        if not p_logs.empty:
+            tail_w = p_logs.tail(config.PLAYER_IMPACT_WINDOW)
+            is_goalie_player = bool(is_goalie_player or tail_w["is_goalie"].mean() >= 0.5)
+            avg_toi_watch = float(tail_w["toi_min"].mean())
 
         if is_out and not is_ghost and not p_logs.empty:
             tail = p_logs.tail(config.PLAYER_IMPACT_WINDOW)
-            is_goalie_player = bool(is_goalie_player or tail["is_goalie"].mean() >= 0.5)
             decay_w = _games_missed_decay(games_missed)
 
             if is_goalie_player:
@@ -3585,6 +3591,15 @@ def compute_team_injury_report(
 
         if is_out and not is_ghost and total_imp >= DISPLAY_MIN_IMPACT:
             team_report[team]["display_items"].append(entry)
+        elif (
+            not is_out
+            and not is_ghost
+            and not p_logs.empty
+            and games_missed >= 2
+            and str(inj["status"]).lower() in {"day-to-day", "day to day", "questionable"}
+            and (avg_toi_watch >= 17.0 or is_goalie_player)
+        ):
+            team_report[team]["dtd_items"].append(entry)
 
     for team, rep in team_report.items():
         raw_off = sum(x["off_impact"] for x in rep["items"] if x["is_out"] and not x["is_ghost"])
@@ -3592,6 +3607,7 @@ def compute_team_injury_report(
         rep["off_loss"] = round(float(min(raw_off, config.MAX_TEAM_INJURY_GOAL_CAP)), 3)
         rep["def_loss"] = round(float(min(raw_def, 0.35)), 3)
         rep["display_items"].sort(key=lambda x: x["total_impact"], reverse=True)
+        rep["dtd_items"].sort(key=lambda x: x["games_missed"], reverse=True)
 
     return team_report
 ```
@@ -3620,6 +3636,8 @@ PRIOR_GF = 3.00
 PRIOR_GA = 3.00
 PRIOR_XGF = 3.00
 PRIOR_XGA = 3.00
+PRIOR_HD_XGF = 1.02
+PRIOR_HD_XGA = 1.02
 PRIOR_SOG = 29.50
 PRIOR_XG_PCT = 0.500
 PRIOR_CORSI = 0.500
@@ -3661,9 +3679,11 @@ SIDE_FEATURE_COLS = [
 TOTAL_FEATURE_COLS = [
     "tot_sos_xgf_combined",
     "tot_sos_xga_combined",
+    "tot_hd_xg_combined",
     "tot_sos_gf_combined",
     "tot_sos_ga_combined",
     "tot_sos_sog_f_combined",
+    "tot_sos_sog_a_combined",
     "tot_sh_pct_combined",
     "tot_sv_pct_combined",
     "tot_goalie_sv_combined",
@@ -3826,9 +3846,11 @@ def _build_team_gamelogs(
 
     mp = mp_df if mp_df is not None else _load_moneypuck_games()
     if mp is not None and not mp.empty:
-        mp_sub = mp[
-            ["game_date_et", "team", "mp_xgf_adj", "mp_xga_adj", "mp_xg_pct_5v5", "mp_corsi_5v5"]
-        ].copy()
+        mp_cols = ["game_date_et", "team", "mp_xgf_adj", "mp_xga_adj", "mp_xg_pct_5v5", "mp_corsi_5v5"]
+        for opt_c in ("mp_hd_xgf", "mp_hd_xga"):
+            if opt_c in mp.columns:
+                mp_cols.append(opt_c)
+        mp_sub = mp[mp_cols].copy()
         mp_sub["team"] = mp_sub["team"].astype(str).apply(_canon_hist_team)
         mp_sub = mp_sub.drop_duplicates(subset=["game_date_et", "team"], keep="last")
         logs = logs.merge(mp_sub, on=["game_date_et", "team"], how="left")
@@ -3838,6 +3860,11 @@ def _build_team_gamelogs(
         logs["mp_xg_pct_5v5"] = np.nan
         logs["mp_corsi_5v5"] = np.nan
 
+    if "mp_hd_xgf" not in logs.columns:
+        logs["mp_hd_xgf"] = np.nan
+    if "mp_hd_xga" not in logs.columns:
+        logs["mp_hd_xga"] = np.nan
+
     shot_share_game = logs["sog_f"] / (logs["sog_f"] + logs["sog_a"]).clip(lower=1.0)
     logs["xgf"] = pd.to_numeric(logs["mp_xgf_adj"], errors="coerce").fillna(
         0.088 * logs["sog_f"] + 0.15 * logs["gf"]
@@ -3845,6 +3872,12 @@ def _build_team_gamelogs(
     logs["xga"] = pd.to_numeric(logs["mp_xga_adj"], errors="coerce").fillna(
         0.088 * logs["sog_a"] + 0.15 * logs["ga"]
     ).clip(0.5, 8.5)
+    logs["hd_xgf"] = pd.to_numeric(logs["mp_hd_xgf"], errors="coerce").fillna(
+        0.34 * logs["xgf"]
+    ).clip(0.1, 4.5)
+    logs["hd_xga"] = pd.to_numeric(logs["mp_hd_xga"], errors="coerce").fillna(
+        0.34 * logs["xga"]
+    ).clip(0.1, 4.5)
     logs["xg_pct_5v5"] = pd.to_numeric(logs["mp_xg_pct_5v5"], errors="coerce").fillna(
         shot_share_game
     ).clip(0.15, 0.85)
@@ -3873,6 +3906,8 @@ def _compute_pass1_team_stats(logs: pd.DataFrame) -> pd.DataFrame:
             "ga": float((SEASON_SHRINK_GAMES * PRIOR_GA + grp["ga"].sum()) / (SEASON_SHRINK_GAMES + n)),
             "xgf": float((SEASON_SHRINK_GAMES * PRIOR_XGF + grp["xgf"].sum()) / (SEASON_SHRINK_GAMES + n)),
             "xga": float((SEASON_SHRINK_GAMES * PRIOR_XGA + grp["xga"].sum()) / (SEASON_SHRINK_GAMES + n)),
+            "hd_xgf": float((SEASON_SHRINK_GAMES * PRIOR_HD_XGF + grp["hd_xgf"].sum()) / (SEASON_SHRINK_GAMES + n)),
+            "hd_xga": float((SEASON_SHRINK_GAMES * PRIOR_HD_XGA + grp["hd_xga"].sum()) / (SEASON_SHRINK_GAMES + n)),
             "sog_f": float((SEASON_SHRINK_GAMES * PRIOR_SOG + grp["sog_f"].sum()) / (SEASON_SHRINK_GAMES + n)),
             "sog_a": float((SEASON_SHRINK_GAMES * PRIOR_SOG + grp["sog_a"].sum()) / (SEASON_SHRINK_GAMES + n)),
             "xg_pct_5v5": float((SEASON_SHRINK_GAMES * PRIOR_XG_PCT + grp["xg_pct_5v5"].sum()) / (SEASON_SHRINK_GAMES + n)),
@@ -3915,6 +3950,8 @@ def _compute_pass1_team_stats(logs: pd.DataFrame) -> pd.DataFrame:
         ("ga", "ga", PRIOR_GA),
         ("xgf", "xgf", PRIOR_XGF),
         ("xga", "xga", PRIOR_XGA),
+        ("hd_xgf", "hd_xgf", PRIOR_HD_XGF),
+        ("hd_xga", "hd_xga", PRIOR_HD_XGA),
         ("sog_f", "sog_f", PRIOR_SOG),
         ("sog_a", "sog_a", PRIOR_SOG),
         ("xg_pct_5v5", "xg_pct_5v5", PRIOR_XG_PCT),
@@ -3965,6 +4002,8 @@ def _compute_pass1_team_stats(logs: pd.DataFrame) -> pd.DataFrame:
             ("ga", "ga_szn"),
             ("xgf", "xgf_szn"),
             ("xga", "xga_szn"),
+            ("hd_xgf", "hd_xgf_szn"),
+            ("hd_xga", "hd_xga_szn"),
             ("sog_f", "sog_f_szn"),
             ("sog_a", "sog_a_szn"),
             ("xg_pct_5v5", "xg_pct_5v5_szn"),
@@ -4004,12 +4043,13 @@ def _compute_pass1_team_stats(logs: pd.DataFrame) -> pd.DataFrame:
             (pseudo_ppo * (1.0 - df["pk_pct_szn"]) + oppg_sum) / (pseudo_ppo + ppoa_sum)
         )
 
-    # Side keeps 60/40 (Season/10G); Totals anchors 50% Season + 35% 10G + 15% 5G to prevent α=5000 over-shrinkage
     for metric in (
         "gf",
         "ga",
         "xgf",
         "xga",
+        "hd_xgf",
+        "hd_xga",
         "sog_f",
         "sog_a",
         "xg_pct_5v5",
@@ -4140,6 +4180,7 @@ def _compute_pass2_sos(pass1_df: pd.DataFrame) -> pd.DataFrame:
 def _latest_team_snapshots(
     games_df: pd.DataFrame, logs: pd.DataFrame
 ) -> Dict[str, Dict[str, Any]]:
+    _ = games_df
     if logs.empty:
         return {}
 
@@ -4168,6 +4209,8 @@ def _latest_team_snapshots(
                 "reg_ga": PRIOR_GA,
                 "xgf": PRIOR_XGF,
                 "xga": PRIOR_XGA,
+                "hd_xgf": PRIOR_HD_XGF,
+                "hd_xga": PRIOR_HD_XGA,
                 "xg_pct_5v5": PRIOR_XG_PCT,
                 "corsi_5v5": PRIOR_CORSI,
                 "sog_f": PRIOR_SOG,
@@ -4319,9 +4362,13 @@ def _assemble_matchup_features(
     total_feats = {
         "tot_sos_xgf_combined": float(h["sos_xgf_tot"] + a["sos_xgf_tot"]),
         "tot_sos_xga_combined": float(h["sos_xga_tot"] + a["sos_xga_tot"]),
+        "tot_hd_xg_combined": float(
+            0.5 * (h["hd_xgf_tot_raw"] + a["hd_xga_tot_raw"] + a["hd_xgf_tot_raw"] + h["hd_xga_tot_raw"])
+        ),
         "tot_sos_gf_combined": float(h["sos_gf_tot"] + a["sos_gf_tot"]),
         "tot_sos_ga_combined": float(h["sos_ga_tot"] + a["sos_ga_tot"]),
         "tot_sos_sog_f_combined": float(h["sos_sog_f_tot"] + a["sos_sog_f_tot"]),
+        "tot_sos_sog_a_combined": float(h["sos_sog_a_tot"] + a["sos_sog_a_tot"]),
         "tot_sh_pct_combined": float(h["sh_pct_tot_raw"] + a["sh_pct_tot_raw"]),
         "tot_sv_pct_combined": float(h["sv_pct_tot_raw"] + a["sv_pct_tot_raw"]),
         "tot_goalie_sv_combined": float(h_goalie_sv + a_goalie_sv),
@@ -4480,7 +4527,7 @@ from sklearn.preprocessing import StandardScaler
 import config
 import features
 
-CAL_VERSION = 15
+CAL_VERSION = 16
 ALPHA_GRID = np.logspace(1.5, 4.5, 28)
 C_GRID = np.logspace(-3.0, -0.3, 15)
 MODEL_ML_PKL = config.MODELS_DIR / "model_ml.pkl"
@@ -4675,11 +4722,7 @@ def _extract_feature_weights(coefs: np.ndarray, feature_names: List[str]) -> Dic
     return {name: round(float(val), 4) for name, val in pairs}
 
 
-def _raw_nb_over_probs(lam_t: np.ndarray, line: float, disp: float = 1.0) -> np.ndarray:
-    """
-    Negative Binomial Over probability (non-push) with variance = disp * mean.
-    Reduces smoothly to Poisson when disp <= 1.005 while capturing empirical NHL over-dispersion.
-    """
+def _nb_pmf_matrix(lam_t: np.ndarray, disp: float) -> Tuple[np.ndarray, np.ndarray]:
     t = np.arange(0, 26)
     mu = np.clip(lam_t, 1.0, 12.0)[:, None]
     if disp <= 1.005:
@@ -4689,6 +4732,10 @@ def _raw_nb_over_probs(lam_t: np.ndarray, line: float, disp: float = 1.0) -> np.
         r = mu / (float(disp) - 1.0)
         pmf = nbinom.pmf(t[None, :], r, p)
     pmf /= np.maximum(pmf.sum(axis=1, keepdims=True), 1e-12)
+    return t, pmf
+
+
+def _over_prob_from_pmf(t: np.ndarray, pmf: np.ndarray, line: float) -> np.ndarray:
     p_over = pmf[:, t > line + 1e-9].sum(axis=1)
     p_under = pmf[:, t < line - 1e-9].sum(axis=1)
     dec = np.maximum(p_over + p_under, 1e-9)
@@ -4698,7 +4745,8 @@ def _raw_nb_over_probs(lam_t: np.ndarray, line: float, disp: float = 1.0) -> np.
 def _platt_calibrated_over_probs(
     lam_t: np.ndarray, line: float, platt_a: float, platt_b: float, disp: float = 1.0
 ) -> np.ndarray:
-    p_raw = _raw_nb_over_probs(lam_t, line, disp=disp)
+    t, pmf = _nb_pmf_matrix(lam_t, disp=disp)
+    p_raw = _over_prob_from_pmf(t, pmf, line)
     z = platt_a + platt_b * logit(np.clip(p_raw, 0.005, 0.995))
     return np.clip(expit(z), 0.01, 0.99)
 
@@ -4765,7 +4813,7 @@ def _fit_calibration_params(
             eps_v *= sc
         return tau_v, eps_v
 
-    # Two-pass coupled optimization so (b0, b1) is optimized WITH active (tau, eps)
+    # Two-pass coupled optimization with unpinned margin bounds
     tau, eps = 0.0, 0.0
     intercept, slope = 0.0, 1.15
     for _ in range(2):
@@ -4786,7 +4834,7 @@ def _fit_calibration_params(
         opt = minimize(
             ml_obj,
             x0=np.array([intercept, slope]),
-            bounds=[(-0.08, 0.08), (0.95, 1.45)],
+            bounds=[(-0.18, 0.18), (0.95, 1.75)],
             method="L-BFGS-B",
         )
         if opt.success:
@@ -4815,30 +4863,41 @@ def _fit_calibration_params(
 
     b_opt = minimize(
         blend_obj,
-        x0=np.array([0.50, 0.0, 0.95]),
-        bounds=[(0.0, 1.0), (-0.20, 0.15), (0.80, 1.05)],
+        x0=np.array([0.20, 0.0, 1.05]),
+        bounds=[(0.0, 1.0), (-0.25, 0.25), (0.75, 1.35)],
         method="L-BFGS-B",
     )
-    w_logit = float(b_opt.x[0]) if b_opt.success else 0.50
+    w_logit = float(b_opt.x[0]) if b_opt.success else 0.20
     temp_a = float(b_opt.x[1]) if b_opt.success else 0.0
-    temp_b = float(b_opt.x[2]) if b_opt.success else 0.95
+    temp_b = float(b_opt.x[2]) if b_opt.success else 1.05
 
+    # Jointly optimize Totals blend (1xN Totals Ridge vs 2xN Unified Goal sum), NB dispersion, & Platt
     obs_tot = h_sc + a_sc
-    tot_shift = float(np.clip(np.average(obs_tot - raw_t, weights=rec_w), -0.35, 0.35))
-    lam_t_cal = np.clip(raw_t + tot_shift, 3.5, 9.5)
-
     y55 = (obs_tot > 5.5).astype(int)
     y65 = (obs_tot > 6.5).astype(int)
     mask60 = obs_tot != 6.0
     y60 = (obs_tot[mask60] > 6.0).astype(int)
     rec_w60 = rec_w[mask60]
 
-    # Jointly optimize Negative Binomial dispersion + Platt scaling across 5.5, 6.0, 6.5
+    def _tot_shift_for_w(w_sum: float) -> float:
+        comb_raw = (1.0 - w_sum) * raw_t + w_sum * lam_sum
+        return float(np.clip(np.average(obs_tot - comb_raw, weights=rec_w), -0.75, 0.75))
+
     def tot_obj(params: np.ndarray) -> float:
-        disp_v, a_p, b_p = float(params[0]), float(params[1]), float(params[2])
-        p55_raw = logit(_raw_nb_over_probs(lam_t_cal, 5.5, disp=disp_v))
-        p60_raw = logit(_raw_nb_over_probs(lam_t_cal, 6.0, disp=disp_v))
-        p65_raw = logit(_raw_nb_over_probs(lam_t_cal, 6.5, disp=disp_v))
+        w_sum, disp_v, a_p, b_p = (
+            float(params[0]),
+            float(params[1]),
+            float(params[2]),
+            float(params[3]),
+        )
+        comb_raw = (1.0 - w_sum) * raw_t + w_sum * lam_sum
+        sh_v = float(np.clip(np.average(obs_tot - comb_raw, weights=rec_w), -0.75, 0.75))
+        lam_c = np.clip(comb_raw + sh_v, 3.5, 9.5)
+
+        t_arr, pmf = _nb_pmf_matrix(lam_c, disp=disp_v)
+        p55_raw = logit(_over_prob_from_pmf(t_arr, pmf, 5.5))
+        p60_raw = logit(_over_prob_from_pmf(t_arr, pmf, 6.0))
+        p65_raw = logit(_over_prob_from_pmf(t_arr, pmf, 6.5))
 
         q55 = np.clip(expit(a_p + b_p * p55_raw), 0.01, 0.99)
         q60 = np.clip(expit(a_p + b_p * p60_raw[mask60]), 0.01, 0.99)
@@ -4851,13 +4910,15 @@ def _fit_calibration_params(
 
     t_opt = minimize(
         tot_obj,
-        x0=np.array([1.25, 0.0, 1.0]),
-        bounds=[(1.00, 2.20), (-0.55, 0.55), (0.75, 1.80)],
+        x0=np.array([0.40, 1.25, 0.0, 1.0]),
+        bounds=[(0.0, 1.0), (1.00, 2.20), (-0.55, 0.55), (0.75, 1.80)],
         method="L-BFGS-B",
     )
-    tot_disp = float(t_opt.x[0]) if t_opt.success else 1.25
-    platt_a = float(t_opt.x[1]) if t_opt.success else 0.0
-    platt_b = float(t_opt.x[2]) if t_opt.success else 1.0
+    tot_w_sum = float(t_opt.x[0]) if t_opt.success else 0.0
+    tot_disp = float(t_opt.x[1]) if t_opt.success else 1.25
+    platt_a = float(t_opt.x[2]) if t_opt.success else 0.0
+    platt_b = float(t_opt.x[3]) if t_opt.success else 1.0
+    tot_shift = _tot_shift_for_w(tot_w_sum)
 
     return {
         "margin_slope": round(slope, 4),
@@ -4867,6 +4928,7 @@ def _fit_calibration_params(
         "w_logit_ml": round(w_logit, 4),
         "temp_a": round(temp_a, 4),
         "temp_b": round(temp_b, 4),
+        "tot_w_sum": round(tot_w_sum, 4),
         "tot_mean_shift": round(tot_shift, 4),
         "tot_disp": round(tot_disp, 4),
         "tot_platt_a": round(platt_a, 4),
@@ -4891,7 +4953,10 @@ def _evaluate_calibrated_oos(
     cal_diff = cal["margin_intercept"] + cal["margin_slope"] * (raw_h - raw_a)
     lam_h = np.clip(0.5 * (lam_sum + cal_diff), config.MIN_EXPECTED_GOALS, config.MAX_EXPECTED_GOALS)
     lam_a = np.clip(0.5 * (lam_sum - cal_diff), config.MIN_EXPECTED_GOALS, config.MAX_EXPECTED_GOALS)
-    lam_t = np.clip(raw_t + cal["tot_mean_shift"], 3.5, 9.5)
+
+    w_sum_t = float(cal.get("tot_w_sum", 0.0))
+    comb_raw_t = (1.0 - w_sum_t) * raw_t + w_sum_t * lam_sum
+    lam_t = np.clip(comb_raw_t + cal["tot_mean_shift"], 3.5, 9.5)
 
     k = np.arange(0, config.POISSON_MAX_GOALS + 1)
     margin = k[:, None] - k[None, :]
@@ -5051,8 +5116,7 @@ def _fit_poisson_grid_calibration_and_audit(
 def train_models(feat_df: pd.DataFrame) -> Dict[str, Any]:
     """
     Train modern (season >= 2025) time-decayed Unified Ridge + Logistic ML
-    + Dedicated Totals Ridge on 18 orthogonal MoneyPuck xG & ESPN features.
-    (2023-24 remains cached in features.py purely for warm 2024-25 season priors.)
+    + Dedicated Totals Ridge (with High-Danger xG & Shots-Allowed Pace).
     """
     config.ensure_directories()
 
@@ -5089,7 +5153,7 @@ def train_models(feat_df: pd.DataFrame) -> Dict[str, Any]:
 
     print(
         f"[model] Training Time-Decayed Unified Ridge ({2 * n} team-games) "
-        f"+ Weighted ML Logistic on {n} modern NHL games (season >= 2025)..."
+        f"+ Weighted ML Logistic + Totals Ridge (HD xG) on {n} NHL games..."
     )
 
     oof_home, oof_away, oof_tot, oof_logit, cv_metrics = _walk_forward_unified_and_tot(
@@ -5181,8 +5245,9 @@ def train_models(feat_df: pd.DataFrame) -> Dict[str, Any]:
     print(
         f"[model] Side CV MAE={cv_metrics['side_cv_mae']} (alpha={alpha_goal:.1f}) | "
         f"Total CV MAE={cv_metrics['tot_cv']['cv_mae']} (alpha_tot={alpha_total:.1f}) | "
-        f"Unseen OOS ML Acc={val['ml_accuracy_pct']}% (Brier={val['ml_brier']}, LogLoss={val['ml_log_loss']}) | "
-        f"tot_disp={cal['tot_disp']}, platt=({cal['tot_platt_a']},{cal['tot_platt_b']})"
+        f"OOS ML Acc={val['ml_accuracy_pct']}% (Brier={val['ml_brier']}, LogLoss={val['ml_log_loss']}) | "
+        f"margin=({cal['margin_intercept']},{cal['margin_slope']}), temp=({cal['temp_a']},{cal['temp_b']}), "
+        f"tot=(w_sum={cal['tot_w_sum']}, disp={cal['tot_disp']}, platt=({cal['tot_platt_a']},{cal['tot_platt_b']}))"
     )
     return meta
 
