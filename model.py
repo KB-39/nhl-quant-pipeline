@@ -19,7 +19,7 @@ from sklearn.preprocessing import StandardScaler
 import config
 import features
 
-CAL_VERSION = 15
+CAL_VERSION = 16
 ALPHA_GRID = np.logspace(1.5, 4.5, 28)
 C_GRID = np.logspace(-3.0, -0.3, 15)
 MODEL_ML_PKL = config.MODELS_DIR / "model_ml.pkl"
@@ -214,11 +214,7 @@ def _extract_feature_weights(coefs: np.ndarray, feature_names: List[str]) -> Dic
     return {name: round(float(val), 4) for name, val in pairs}
 
 
-def _raw_nb_over_probs(lam_t: np.ndarray, line: float, disp: float = 1.0) -> np.ndarray:
-    """
-    Negative Binomial Over probability (non-push) with variance = disp * mean.
-    Reduces smoothly to Poisson when disp <= 1.005 while capturing empirical NHL over-dispersion.
-    """
+def _nb_pmf_matrix(lam_t: np.ndarray, disp: float) -> Tuple[np.ndarray, np.ndarray]:
     t = np.arange(0, 26)
     mu = np.clip(lam_t, 1.0, 12.0)[:, None]
     if disp <= 1.005:
@@ -228,6 +224,10 @@ def _raw_nb_over_probs(lam_t: np.ndarray, line: float, disp: float = 1.0) -> np.
         r = mu / (float(disp) - 1.0)
         pmf = nbinom.pmf(t[None, :], r, p)
     pmf /= np.maximum(pmf.sum(axis=1, keepdims=True), 1e-12)
+    return t, pmf
+
+
+def _over_prob_from_pmf(t: np.ndarray, pmf: np.ndarray, line: float) -> np.ndarray:
     p_over = pmf[:, t > line + 1e-9].sum(axis=1)
     p_under = pmf[:, t < line - 1e-9].sum(axis=1)
     dec = np.maximum(p_over + p_under, 1e-9)
@@ -237,7 +237,8 @@ def _raw_nb_over_probs(lam_t: np.ndarray, line: float, disp: float = 1.0) -> np.
 def _platt_calibrated_over_probs(
     lam_t: np.ndarray, line: float, platt_a: float, platt_b: float, disp: float = 1.0
 ) -> np.ndarray:
-    p_raw = _raw_nb_over_probs(lam_t, line, disp=disp)
+    t, pmf = _nb_pmf_matrix(lam_t, disp=disp)
+    p_raw = _over_prob_from_pmf(t, pmf, line)
     z = platt_a + platt_b * logit(np.clip(p_raw, 0.005, 0.995))
     return np.clip(expit(z), 0.01, 0.99)
 
@@ -304,7 +305,7 @@ def _fit_calibration_params(
             eps_v *= sc
         return tau_v, eps_v
 
-    # Two-pass coupled optimization so (b0, b1) is optimized WITH active (tau, eps)
+    # Two-pass coupled optimization with unpinned margin bounds
     tau, eps = 0.0, 0.0
     intercept, slope = 0.0, 1.15
     for _ in range(2):
@@ -325,7 +326,7 @@ def _fit_calibration_params(
         opt = minimize(
             ml_obj,
             x0=np.array([intercept, slope]),
-            bounds=[(-0.08, 0.08), (0.95, 1.45)],
+            bounds=[(-0.18, 0.18), (0.95, 1.75)],
             method="L-BFGS-B",
         )
         if opt.success:
@@ -354,30 +355,41 @@ def _fit_calibration_params(
 
     b_opt = minimize(
         blend_obj,
-        x0=np.array([0.50, 0.0, 0.95]),
-        bounds=[(0.0, 1.0), (-0.20, 0.15), (0.80, 1.05)],
+        x0=np.array([0.20, 0.0, 1.05]),
+        bounds=[(0.0, 1.0), (-0.25, 0.25), (0.75, 1.35)],
         method="L-BFGS-B",
     )
-    w_logit = float(b_opt.x[0]) if b_opt.success else 0.50
+    w_logit = float(b_opt.x[0]) if b_opt.success else 0.20
     temp_a = float(b_opt.x[1]) if b_opt.success else 0.0
-    temp_b = float(b_opt.x[2]) if b_opt.success else 0.95
+    temp_b = float(b_opt.x[2]) if b_opt.success else 1.05
 
+    # Jointly optimize Totals blend (1xN Totals Ridge vs 2xN Unified Goal sum), NB dispersion, & Platt
     obs_tot = h_sc + a_sc
-    tot_shift = float(np.clip(np.average(obs_tot - raw_t, weights=rec_w), -0.35, 0.35))
-    lam_t_cal = np.clip(raw_t + tot_shift, 3.5, 9.5)
-
     y55 = (obs_tot > 5.5).astype(int)
     y65 = (obs_tot > 6.5).astype(int)
     mask60 = obs_tot != 6.0
     y60 = (obs_tot[mask60] > 6.0).astype(int)
     rec_w60 = rec_w[mask60]
 
-    # Jointly optimize Negative Binomial dispersion + Platt scaling across 5.5, 6.0, 6.5
+    def _tot_shift_for_w(w_sum: float) -> float:
+        comb_raw = (1.0 - w_sum) * raw_t + w_sum * lam_sum
+        return float(np.clip(np.average(obs_tot - comb_raw, weights=rec_w), -0.75, 0.75))
+
     def tot_obj(params: np.ndarray) -> float:
-        disp_v, a_p, b_p = float(params[0]), float(params[1]), float(params[2])
-        p55_raw = logit(_raw_nb_over_probs(lam_t_cal, 5.5, disp=disp_v))
-        p60_raw = logit(_raw_nb_over_probs(lam_t_cal, 6.0, disp=disp_v))
-        p65_raw = logit(_raw_nb_over_probs(lam_t_cal, 6.5, disp=disp_v))
+        w_sum, disp_v, a_p, b_p = (
+            float(params[0]),
+            float(params[1]),
+            float(params[2]),
+            float(params[3]),
+        )
+        comb_raw = (1.0 - w_sum) * raw_t + w_sum * lam_sum
+        sh_v = float(np.clip(np.average(obs_tot - comb_raw, weights=rec_w), -0.75, 0.75))
+        lam_c = np.clip(comb_raw + sh_v, 3.5, 9.5)
+
+        t_arr, pmf = _nb_pmf_matrix(lam_c, disp=disp_v)
+        p55_raw = logit(_over_prob_from_pmf(t_arr, pmf, 5.5))
+        p60_raw = logit(_over_prob_from_pmf(t_arr, pmf, 6.0))
+        p65_raw = logit(_over_prob_from_pmf(t_arr, pmf, 6.5))
 
         q55 = np.clip(expit(a_p + b_p * p55_raw), 0.01, 0.99)
         q60 = np.clip(expit(a_p + b_p * p60_raw[mask60]), 0.01, 0.99)
@@ -390,13 +402,15 @@ def _fit_calibration_params(
 
     t_opt = minimize(
         tot_obj,
-        x0=np.array([1.25, 0.0, 1.0]),
-        bounds=[(1.00, 2.20), (-0.55, 0.55), (0.75, 1.80)],
+        x0=np.array([0.40, 1.25, 0.0, 1.0]),
+        bounds=[(0.0, 1.0), (1.00, 2.20), (-0.55, 0.55), (0.75, 1.80)],
         method="L-BFGS-B",
     )
-    tot_disp = float(t_opt.x[0]) if t_opt.success else 1.25
-    platt_a = float(t_opt.x[1]) if t_opt.success else 0.0
-    platt_b = float(t_opt.x[2]) if t_opt.success else 1.0
+    tot_w_sum = float(t_opt.x[0]) if t_opt.success else 0.0
+    tot_disp = float(t_opt.x[1]) if t_opt.success else 1.25
+    platt_a = float(t_opt.x[2]) if t_opt.success else 0.0
+    platt_b = float(t_opt.x[3]) if t_opt.success else 1.0
+    tot_shift = _tot_shift_for_w(tot_w_sum)
 
     return {
         "margin_slope": round(slope, 4),
@@ -406,6 +420,7 @@ def _fit_calibration_params(
         "w_logit_ml": round(w_logit, 4),
         "temp_a": round(temp_a, 4),
         "temp_b": round(temp_b, 4),
+        "tot_w_sum": round(tot_w_sum, 4),
         "tot_mean_shift": round(tot_shift, 4),
         "tot_disp": round(tot_disp, 4),
         "tot_platt_a": round(platt_a, 4),
@@ -430,7 +445,10 @@ def _evaluate_calibrated_oos(
     cal_diff = cal["margin_intercept"] + cal["margin_slope"] * (raw_h - raw_a)
     lam_h = np.clip(0.5 * (lam_sum + cal_diff), config.MIN_EXPECTED_GOALS, config.MAX_EXPECTED_GOALS)
     lam_a = np.clip(0.5 * (lam_sum - cal_diff), config.MIN_EXPECTED_GOALS, config.MAX_EXPECTED_GOALS)
-    lam_t = np.clip(raw_t + cal["tot_mean_shift"], 3.5, 9.5)
+
+    w_sum_t = float(cal.get("tot_w_sum", 0.0))
+    comb_raw_t = (1.0 - w_sum_t) * raw_t + w_sum_t * lam_sum
+    lam_t = np.clip(comb_raw_t + cal["tot_mean_shift"], 3.5, 9.5)
 
     k = np.arange(0, config.POISSON_MAX_GOALS + 1)
     margin = k[:, None] - k[None, :]
@@ -590,8 +608,7 @@ def _fit_poisson_grid_calibration_and_audit(
 def train_models(feat_df: pd.DataFrame) -> Dict[str, Any]:
     """
     Train modern (season >= 2025) time-decayed Unified Ridge + Logistic ML
-    + Dedicated Totals Ridge on 18 orthogonal MoneyPuck xG & ESPN features.
-    (2023-24 remains cached in features.py purely for warm 2024-25 season priors.)
+    + Dedicated Totals Ridge (with High-Danger xG & Shots-Allowed Pace).
     """
     config.ensure_directories()
 
@@ -628,7 +645,7 @@ def train_models(feat_df: pd.DataFrame) -> Dict[str, Any]:
 
     print(
         f"[model] Training Time-Decayed Unified Ridge ({2 * n} team-games) "
-        f"+ Weighted ML Logistic on {n} modern NHL games (season >= 2025)..."
+        f"+ Weighted ML Logistic + Totals Ridge (HD xG) on {n} NHL games..."
     )
 
     oof_home, oof_away, oof_tot, oof_logit, cv_metrics = _walk_forward_unified_and_tot(
@@ -720,8 +737,9 @@ def train_models(feat_df: pd.DataFrame) -> Dict[str, Any]:
     print(
         f"[model] Side CV MAE={cv_metrics['side_cv_mae']} (alpha={alpha_goal:.1f}) | "
         f"Total CV MAE={cv_metrics['tot_cv']['cv_mae']} (alpha_tot={alpha_total:.1f}) | "
-        f"Unseen OOS ML Acc={val['ml_accuracy_pct']}% (Brier={val['ml_brier']}, LogLoss={val['ml_log_loss']}) | "
-        f"tot_disp={cal['tot_disp']}, platt=({cal['tot_platt_a']},{cal['tot_platt_b']})"
+        f"OOS ML Acc={val['ml_accuracy_pct']}% (Brier={val['ml_brier']}, LogLoss={val['ml_log_loss']}) | "
+        f"margin=({cal['margin_intercept']},{cal['margin_slope']}), temp=({cal['temp_a']},{cal['temp_b']}), "
+        f"tot=(w_sum={cal['tot_w_sum']}, disp={cal['tot_disp']}, platt=({cal['tot_platt_a']},{cal['tot_platt_b']}))"
     )
     return meta
 
