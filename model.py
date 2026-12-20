@@ -19,14 +19,18 @@ from sklearn.preprocessing import StandardScaler
 import config
 import features
 
-CAL_VERSION = 17
+CAL_VERSION = 18
 ALPHA_GRID = np.logspace(1.5, 4.5, 28)
-C_GRID = np.logspace(-3.0, -0.3, 15)
+C_GRID = np.logspace(-3.5, -0.3, 18)
 MODEL_ML_PKL = config.MODELS_DIR / "model_ml.pkl"
 TRAIN_DECAY_SCALE_GAMES = 1600.0
 
 SIDE_TRAIN_COLS = [c for c in features.SIDE_FEATURE_COLS if c != "def_goalie_sv_pct"]
 TOTAL_TRAIN_COLS = [c for c in features.TOTAL_FEATURE_COLS if c != "tot_goalie_sv_combined"]
+
+# Drop exact -1x mirror pairs inside (X_home - X_away) so L2 doesn't double-weight them
+_MIRROR_DROP_COLS = {"def_xg_pct_5v5_side", "def_corsi_5v5_side", "def_is_b2b"}
+ML_DIFF_COLS = [c for c in SIDE_TRAIN_COLS if c not in _MIRROR_DROP_COLS]
 
 
 def _interleave_home_away(
@@ -140,7 +144,7 @@ def _walk_forward_unified_and_tot(
     n_splits: int = 5,
 ) -> Tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray, Dict[str, Any]]:
     n_games = len(X_home)
-    X_diff = (X_home - X_away).astype(float)
+    X_diff = (X_home - X_away)[ML_DIFF_COLS].astype(float)
 
     oof_home = np.full(n_games, np.nan, dtype=float)
     oof_away = np.full(n_games, np.nan, dtype=float)
@@ -305,7 +309,6 @@ def _fit_calibration_params(
             eps_v *= sc
         return tau_v, eps_v
 
-    # Guarded margin bounds prevent over-stretching -1.5 puck lines & away-skew
     tau, eps = 0.0, 0.0
     intercept, slope = 0.0, 1.15
     for _ in range(2):
@@ -347,7 +350,6 @@ def _fit_calibration_params(
     p_grid_ml = np.clip(h_reg + ot_share * ctie, 0.01, 0.99)
     p_log_c = np.clip(p_logit, 0.01, 0.99)
 
-    # Guarded blend & temperature scaling eliminate -3% away bias and +40% EV inflation
     def blend_obj(params: np.ndarray) -> float:
         w, t_a, t_b = float(params[0]), float(params[1]), float(params[2])
         p_b = np.clip(w * p_log_c + (1.0 - w) * p_grid_ml, 0.01, 0.99)
@@ -364,7 +366,6 @@ def _fit_calibration_params(
     temp_a = float(b_opt.x[1]) if b_opt.success else 0.0
     temp_b = float(b_opt.x[2]) if b_opt.success else 1.00
 
-    # Jointly optimize Totals blend (1xN Totals Ridge vs 2xN Unified Goal sum), NB dispersion, & Platt
     obs_tot = h_sc + a_sc
     y55 = (obs_tot > 5.5).astype(int)
     y65 = (obs_tot > 6.5).astype(int)
@@ -608,7 +609,7 @@ def _fit_poisson_grid_calibration_and_audit(
 
 def train_models(feat_df: pd.DataFrame) -> Dict[str, Any]:
     """
-    Train modern (season >= 2025) time-decayed Unified Ridge + Logistic ML
+    Train modern (season >= 2025) time-decayed Unified Ridge + deduplicated Logistic ML
     + Dedicated Totals Ridge (with High-Danger xG & Shots-Allowed Pace).
     """
     config.ensure_directories()
@@ -646,7 +647,7 @@ def train_models(feat_df: pd.DataFrame) -> Dict[str, Any]:
 
     print(
         f"[model] Training Time-Decayed Unified Ridge ({2 * n} team-games) "
-        f"+ Weighted ML Logistic + Totals Ridge (HD xG) on {n} NHL games..."
+        f"+ Deduplicated ML Logistic + Totals Ridge on {n} NHL games..."
     )
 
     oof_home, oof_away, oof_tot, oof_logit, cv_metrics = _walk_forward_unified_and_tot(
@@ -660,7 +661,7 @@ def train_models(feat_df: pd.DataFrame) -> Dict[str, Any]:
     X_u_all, y_u_all, w_u_all = _interleave_home_away(X_home, y_home, X_away, y_away, w_games)
     unified_goal_pipe, alpha_goal = _fit_weighted_ridge_ts(X_u_all, y_u_all, w_u_all)
 
-    X_diff_all = (X_home - X_away).astype(float)
+    X_diff_all = (X_home - X_away)[ML_DIFF_COLS].astype(float)
     ml_pipe, best_c = _fit_weighted_logit_ts(X_diff_all, y_win, w_games)
 
     model_total, alpha_total = _fit_weighted_ridge_ts(X_tot, y_tot, w_games)
@@ -739,7 +740,7 @@ def train_models(feat_df: pd.DataFrame) -> Dict[str, Any]:
         f"[model] Side CV MAE={cv_metrics['side_cv_mae']} (alpha={alpha_goal:.1f}) | "
         f"Total CV MAE={cv_metrics['tot_cv']['cv_mae']} (alpha_tot={alpha_total:.1f}) | "
         f"OOS ML Acc={val['ml_accuracy_pct']}% (Brier={val['ml_brier']}, LogLoss={val['ml_log_loss']}) | "
-        f"margin=({cal['margin_intercept']},{cal['margin_slope']}), temp=({cal['temp_a']},{cal['temp_b']}), "
+        f"ml_C={best_c:.5f}, margin=({cal['margin_intercept']},{cal['margin_slope']}), temp=({cal['temp_a']},{cal['temp_b']}), "
         f"tot=(w_sum={cal['tot_w_sum']}, disp={cal['tot_disp']}, platt=({cal['tot_platt_a']},{cal['tot_platt_b']}))"
     )
     return meta
