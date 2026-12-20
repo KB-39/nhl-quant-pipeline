@@ -168,6 +168,20 @@ def clean_str(val: Any) -> str:
     return str(val).strip()
 
 
+def normalize_provider_name(name: Any) -> str:
+    raw = clean_str(name)
+    if not raw:
+        return ""
+    low = raw.lower()
+    if "draft kings" in low or "draftkings" in low:
+        return "DraftKings"
+    if "espn bet" in low:
+        return "ESPN Bet"
+    if "fanduel" in low or "fan duel" in low:
+        return "FanDuel"
+    return raw
+
+
 def safe_float(val: Any) -> Optional[float]:
     if _is_missing(val) or isinstance(val, bool):
         return None
@@ -313,7 +327,7 @@ def extract_probable_goalie(competitor: Optional[Dict[str, Any]]) -> Tuple[str, 
 
 
 # =============================================================================
-# ODDS EXTRACTION & STICKY ODDS CACHE (ATOMIC PER MARKET)
+# ODDS EXTRACTION & STICKY ODDS CACHE (ATOMIC + TEAM-IDENTITY SAFE)
 # =============================================================================
 def _extract_nested_odds_val(node: Any, *keys: str) -> Any:
     cur = node
@@ -488,7 +502,7 @@ def _extract_odds_from_entry(
     )
 
     prov_obj = odd.get("provider")
-    provider_name = str(prov_obj.get("name") or "").strip() if isinstance(prov_obj, dict) else ""
+    provider_name = normalize_provider_name(prov_obj.get("name")) if isinstance(prov_obj, dict) else ""
     return {
         "odds_provider": provider_name,
         "home_ml": home_ml,
@@ -592,7 +606,6 @@ def extract_best_odds(
         if not merged["odds_provider"] and p0.get("odds_provider"):
             merged["odds_provider"] = p0["odds_provider"]
 
-        # Only fill missing spread juice from another provider with the exact same line
         for p in parsed_entries:
             if not _same_num(p.get("home_spread"), merged["home_spread"]):
                 continue
@@ -620,7 +633,6 @@ def extract_best_odds(
         if not merged["odds_provider"] and p0.get("odds_provider"):
             merged["odds_provider"] = p0["odds_provider"]
 
-        # Only fill missing total juice from another provider with the exact same total_line
         for p in parsed_entries:
             if not _same_num(p.get("total_line"), merged["total_line"]):
                 continue
@@ -642,7 +654,9 @@ def _sanitize_odds_dict(raw: Optional[Dict[str, Any]]) -> Dict[str, Any]:
         h_sp = round(-a_sp, 2)
 
     return {
-        "odds_provider": clean_str(src.get("odds_provider")),
+        "home_team": clean_str(src.get("home_team")),
+        "away_team": clean_str(src.get("away_team")),
+        "odds_provider": normalize_provider_name(src.get("odds_provider")),
         "home_ml": parse_american_odds(src.get("home_ml")),
         "away_ml": parse_american_odds(src.get("away_ml")),
         "home_spread": h_sp,
@@ -655,6 +669,18 @@ def _sanitize_odds_dict(raw: Optional[Dict[str, Any]]) -> Dict[str, Any]:
     }
 
 
+def _flip_odds_sides(odds: Dict[str, Any]) -> Dict[str, Any]:
+    out = dict(odds)
+    out["home_team"], out["away_team"] = out.get("away_team", ""), out.get("home_team", "")
+    out["home_ml"], out["away_ml"] = out.get("away_ml"), out.get("home_ml")
+    out["home_spread"], out["away_spread"] = out.get("away_spread"), out.get("home_spread")
+    out["home_spread_odds"], out["away_spread_odds"] = (
+        out.get("away_spread_odds"),
+        out.get("home_spread_odds"),
+    )
+    return out
+
+
 def merge_odds_dicts(primary: Dict[str, Any], fallback: Dict[str, Any]) -> Dict[str, Any]:
     """
     Merge two odds dictionaries atomically per market so missing juice from
@@ -663,10 +689,13 @@ def merge_odds_dicts(primary: Dict[str, Any], fallback: Dict[str, Any]) -> Dict[
     out = _sanitize_odds_dict(primary)
     fb = _sanitize_odds_dict(fallback)
 
+    if not out["home_team"] and fb["home_team"]:
+        out["home_team"] = fb["home_team"]
+    if not out["away_team"] and fb["away_team"]:
+        out["away_team"] = fb["away_team"]
     if not out["odds_provider"] and fb["odds_provider"]:
         out["odds_provider"] = fb["odds_provider"]
 
-    # 1. Moneyline
     if out["home_ml"] is None and out["away_ml"] is None:
         out["home_ml"] = fb["home_ml"]
         out["away_ml"] = fb["away_ml"]
@@ -676,7 +705,6 @@ def merge_odds_dicts(primary: Dict[str, Any], fallback: Dict[str, Any]) -> Dict[
         if out["away_ml"] is None and fb["away_ml"] is not None:
             out["away_ml"] = fb["away_ml"]
 
-    # 2. Puck Line (atomic per home_spread)
     if out["home_spread"] is None:
         if fb["home_spread"] is not None:
             out["home_spread"] = fb["home_spread"]
@@ -689,7 +717,6 @@ def merge_odds_dicts(primary: Dict[str, Any], fallback: Dict[str, Any]) -> Dict[
         if out["away_spread_odds"] is None and fb["away_spread_odds"] is not None:
             out["away_spread_odds"] = fb["away_spread_odds"]
 
-    # 3. Game Total (atomic per total_line)
     if out["total_line"] is None:
         if fb["total_line"] is not None:
             out["total_line"] = fb["total_line"]
@@ -737,42 +764,70 @@ def load_odds_cache() -> Dict[str, Dict[str, Any]]:
     return cache
 
 
+def _strip_team_keys(odds: Dict[str, Any]) -> Dict[str, Any]:
+    return {k: odds.get(k) for k in ODDS_FIELDS}
+
+
 def update_odds_cache(
     cache: Dict[str, Dict[str, Any]],
     game_id: str,
     game_state: str,
     fresh_odds: Dict[str, Any],
+    home_team: str = "",
+    away_team: str = "",
 ) -> Dict[str, Any]:
     """
-    Maintain sticky pre-game closing lines:
+    Maintain sticky pre-game closing lines with neutral-site swap protection:
+      - Auto-flips cached home/away odds if ESPN reversed home/away designation.
       - pre: fresh_odds overrides cached atomically and persists to odds_cache.
-      - in: strictly returns cached pre-game lines (never writes live in-game odds).
-      - post: returns cached if present; only backfills missing historical closing odds.
+      - in: strictly returns aligned cached pre-game lines (never writes live odds).
+      - post: returns aligned cached if present; backfills missing historical closing odds.
     """
     gid = str(game_id)
     state = str(game_state or "pre").lower()
-    cached = cache.get(gid, {})
+    h_t = clean_str(home_team) or clean_str((fresh_odds or {}).get("home_team"))
+    a_t = clean_str(away_team) or clean_str((fresh_odds or {}).get("away_team"))
+
+    cached_raw = cache.get(gid, {})
+    cached = _sanitize_odds_dict(cached_raw) if cached_raw else {}
+
+    if (
+        cached
+        and h_t
+        and a_t
+        and cached.get("home_team") == a_t
+        and cached.get("away_team") == h_t
+    ):
+        cached = _flip_odds_sides(cached)
 
     if state == "pre":
         combined = merge_odds_dicts(fresh_odds, cached)
+        if h_t:
+            combined["home_team"] = h_t
+        if a_t:
+            combined["away_team"] = a_t
         if any(
             combined.get(k) is not None
             for k in ("home_ml", "away_ml", "home_spread", "total_line")
         ):
             cache[gid] = combined
-        return combined
+        return _strip_team_keys(combined)
 
     if state == "in":
-        return _sanitize_odds_dict(cached) if cached else _sanitize_odds_dict({})
+        return _strip_team_keys(cached) if cached else _strip_team_keys(_sanitize_odds_dict({}))
 
     # state == "post"
     combined = merge_odds_dicts(cached, fresh_odds)
+    if h_t:
+        combined["home_team"] = h_t
+    if a_t:
+        combined["away_team"] = a_t
     if any(
         combined.get(k) is not None
         for k in ("home_ml", "away_ml", "home_spread", "total_line")
     ):
         cache[gid] = combined
-    return combined
+    return _strip_team_keys(combined)
 
 
 def save_odds_cache(cache: Dict[str, Dict[str, Any]]) -> None:
