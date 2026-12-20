@@ -33,35 +33,33 @@ Act as an elite Sports Data Scientist, Quantitative Hedge Fund Risk Manager, and
 
 === STRICT MOBILE (IPHONE) ENGINEERING RULES ===
 1. I work entirely from my iPhone. You MUST ALWAYS provide full, complete files as plain text in the chat whenever we write or update code. NEVER output partial diffs, "replace lines X-Y", or incomplete snippets.
-2. Guide me step-by-step, 1–3 files at a time so it is easy to paste into GitHub Mobile on Safari without overwhelming the workflow.
-3. 100% Free, Unblocked Cloud-Safe Data Only: Never use blocked scrapers or paid APIs. Use ESPN's public NHL APIs (scoreboard, summary, injuries, probables) + MoneyPuck public daily CSVs (gameByGame xG/Corsi + season goalie GSAx/60) + DailyFaceoff starting goalies (with ESPN fallback).
+2. Guide me step-by-step, 1–2 files at a time so responses never exceed copy limits on GitHub Mobile Safari.
+3. 100% Free, Unblocked Cloud-Safe Data Only: Never use blocked scrapers or paid APIs. Use ESPN's public NHL APIs (scoreboard, summary, injuries, probables) + MoneyPuck public daily CSVs (gameByGame xG/HD-xG/Corsi + season goalie GSAx/60) + DailyFaceoff starting goalies (with ESPN fallback).
 
 === CURRENT SYSTEM ARCHITECTURE & MATHEMATICAL ENGINE ===
-1. Data Lineage & Normalization (espn_client.py & ingest.py):
+1. Data Lineage & Normalization (espn_client.py, ingest.py, forward_log.py):
    - Covers 2023–present NHL regular season & Stanley Cup playoff games (~4,700+ total games). Arizona Coyotes (ARI) lineage maps cleanly to Utah (UTA).
-   - Regulation vs. Shootout Normalization: ESPN awards a "+1 ghost goal" in shootouts (SO). We preserve summary-verified shootout normalization across lookback refreshes so shootout coin flips never distort offensive or defensive goal rates.
-   - Odds Integrity: abs(val) >= 100 enforced on all American odds; Spreads and Totals merged atomically per line; live "in" odds never pollute odds_cache.csv.
+   - Preserves summary-verified Shootout (SO) normalization across lookback refreshes.
+   - Odds Integrity: abs(val) >= 100 enforced; Spreads and Totals merged atomically per line; live "in" odds never pollute odds_cache.csv; neutral-site home/away swaps auto-flip odds & grading scores by team identity.
 2. Feature Engineering (features.py):
-   - Strictly causal .shift(1) with zero lookahead leakage and within-season 10G/5G rolling windows (eliminating Week-1 cross-season contamination).
-   - MoneyPuck Flurry/Score/Venue-Adjusted xG (att_sos_xgf_side, def_sos_xga_side), 5v5 xG%, 5v5 Corsi%.
-   - Composite weighting: 60% Empirical Bayes Season Baseline + 40% Trailing 10G on Two-Pass Strength-of-Schedule (SOS) Goals and Shots.
-   - Dedicated Totals features: 50% Trailing 10G + 50% Trailing 5G pace, combined xG/SOG, combined PDO (SH% + SV%), special teams matchups (PP vs PK), and B2B rest context.
-3. Machine Learning & Coherent Calibration (model.py & project.py - cal_version = 12):
-   - Direct training regression runs on modern era (season >= 2025) with exponential time-decay sample_weight (scale=1,600 games) and CV-fold-scaled Ridge/Logistic regularization.
-   - Unified Symmetric Team-Goal Ridge (trained across 2*N team-games with is_home flag) + Direct Moneyline LogisticRegression on (Home - Away) feature differentials.
-   - Two-pass coupled calibration: Margin calibration jointly solved with goalie-pull (tau) and empty-net (eps) grid shifts, blended with Direct Logistic (w_logit_ml) and temperature-scaled (temp_a, temp_b).
-   - Dedicated Totals Ridge with Platt recalibration across 5.5, 6.0 (non-push), and 6.5.
-   - Live logit-space injury/goalie updates and 24-step bisection anchoring the 11x11 Poisson grid to the final calibrated win probability so Moneyline, Puck Line, and Projected Score stay 100% coherent.
+   - Strictly causal .shift(1) within-season rolling windows (zero lookahead or Week-1 cross-season contamination).
+   - MoneyPuck Flurry/Score/Venue-Adjusted xG, High-Danger xG, 5v5 xG%, 5v5 Corsi%, Two-Pass SOS Goals & Shots.
+   - Side composite: 60% Season + 40% 10G. Totals composite: 50% Season + 35% 10G + 15% 5G.
+3. Machine Learning & Calibration (model.py - cal_version = 18):
+   - Trains on modern era (season >= 2025) with exponential time-decay (scale=1,600 games) and CV-fold-scaled regularization.
+   - Unified Symmetric Team-Goal Ridge (2*N team-games with is_home flag) + deduplicated Moneyline LogisticRegression (ML_DIFF_COLS removes exact -1x mirror features).
+   - Totals blend weight (tot_w_sum) optimizes 1xN Totals Ridge vs 2xN Unified Goal sum with Negative Binomial over-dispersion (tot_disp) and Platt scaling across 5.5, 6.0 (non-push), and 6.5.
 4. Starting Goalies & Injuries (goalies.py & injuries.py):
-   - 3-tier starting goalie resolution: DailyFaceoff (date-filtered, Confirmed/Likely) -> ESPN probables -> player_gamelogs healthy #1 starter or B2B #2 backup.
-   - Stationary multi-season Bayesian goalie pooling from MoneyPuck GSAx/60 (K=2,400 min / 40 starts) and SV% (K=1,200 shots), regressed 0.70 and clamped [-0.22, +0.26] with symmetric B2B backup adjustment.
-   - Empirical Skater Injury GAR (injuries.py): Strictly causal replacement-level dropoff using team games missed (immune to Olympic/All-Star breaks) with smooth taper [1.0, 0.7, 0.4, 0.0] and 0.50G cap.
-5. Betting Mechanics & True EV Engine (project.py & forward_log.py):
-   - True Expected ROI gating: Ranks and thresholds plays on expected return per unit risked (including payout asymmetry and (1 - p_push) on integer totals like 6.0) alongside minimum probability edge guards.
-   - Tiers: Diamond (EV >= 11%), Sweet Spot (EV >= 8%), Strong (+EV >= 5%).
-   - Closing-Line Freeze: Pre-game projections refresh up to puck drop and permanently lock in forward_log.csv once game_state != 'pre'.
+   - 3-tier resolution: DailyFaceoff (date-filtered) -> ESPN probables -> player_gamelogs healthy #1 starter or B2B #2 backup.
+   - Responsive multi-season Bayesian pooling (K=25 starts, weights {1.00, 0.40, 0.15}) with replacement-level prior (-0.10 GSAx/60, 0.896 SV%) transitioning smoothly to league-average for veterans (>=15 starts).
+   - Dynamically cancels the exact def_is_b2b goal coefficient learned by Unified Goal Ridge on sides while passing pure raw goalie delta to Totals.
+   - Strictly causal injury GAR using team games missed (immune to Olympic/All-Star breaks) with 60/40 bake-in decay + unpenalized DTD watch drawer.
+5. Bayesian No-Vig Market Prior & Betting Mechanics (project.py & forward_log.py):
+   - Exact multiplicative de-vigging of two-way book lines with Bayesian log-odds shrinkage (w_mkt_side = 0.25, w_mkt_total = 0.45) to naturally eliminate phantom shelf traps and extreme EV inflation without arbitrary cutoffs.
+   - True Expected ROI gating (push-discounted on integer lines) + Single-Best-Side rule (no correlated ML+PL double-bets on the same team).
+   - Strict pre-tip closing-line freeze in forward_log.csv.
 6. Dashboard & Reporting (signals.py & README.md):
-   - Executive dashboard with Shields.io status/P&L badges, Slate Pulse, Performance & P&L table, Top Edges, 4-column Action Board, Previous Slate Results audit, and collapsible drawers for Injuries, Math, and Validation/P&L curve.
+   - iPhone portrait executive dashboard: Active Action Card (Risk->Win units), compact P&L table, 3-column Slate Board, Previous Slate Results, and collapsible drawers for Injuries/DTD, Tomorrow, Math, Validation/P&L curve, and System Health & Quant Audit.
 
 Below is the complete, full-text source code for every file in the repository.
 Confirm that you understand all domain rules, mathematical frameworks, and the iPhone full-file plain-text requirement. Await my instructions for what we are reviewing or updating next.
