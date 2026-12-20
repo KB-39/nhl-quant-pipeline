@@ -6257,7 +6257,6 @@ def _load_forward_log() -> pd.DataFrame:
             if col not in df.columns:
                 df[col] = pd.NA
         df = df[FORWARD_LOG_COLUMNS].copy()
-        # Strictly purge any legacy rows that were NOT logged pre-game
         df = df[df["logged_game_state"].astype(str).str.lower() == "pre"].copy()
         return df
     except Exception:
@@ -6304,11 +6303,29 @@ def _grade_row(row: Dict[str, Any], game_row: Dict[str, Any]) -> Dict[str, Any]:
     if h_score is None or a_score is None:
         return row
 
+    h_reg = espn_client.safe_int(game_row.get("home_reg_goals"))
+    a_reg = espn_client.safe_int(game_row.get("away_reg_goals"))
+
+    # Align scores & fallback odds if ESPN flipped home/away on a neutral-site game
+    row_home = espn_client.clean_str(row.get("home_team"))
+    row_away = espn_client.clean_str(row.get("away_team"))
+    g_home = espn_client.clean_str(game_row.get("home_team"))
+    g_away = espn_client.clean_str(game_row.get("away_team"))
+    swapped = bool(row_home and row_away and row_home == g_away and row_away == g_home)
+    if swapped:
+        h_score, a_score = a_score, h_score
+        h_reg, a_reg = a_reg, h_reg
+
     row["home_score"] = h_score
     row["away_score"] = a_score
-    row["home_reg_goals"] = espn_client.safe_int(game_row.get("home_reg_goals"))
-    row["away_reg_goals"] = espn_client.safe_int(game_row.get("away_reg_goals"))
+    row["home_reg_goals"] = h_reg
+    row["away_reg_goals"] = a_reg
     row["is_ot_so"] = espn_client.safe_int(game_row.get("is_ot_so")) or 0
+
+    eff_home_ml = game_row.get("away_ml") if swapped else game_row.get("home_ml")
+    eff_away_ml = game_row.get("home_ml") if swapped else game_row.get("away_ml")
+    eff_home_sp_odds = game_row.get("away_spread_odds") if swapped else game_row.get("home_spread_odds")
+    eff_away_sp_odds = game_row.get("home_spread_odds") if swapped else game_row.get("away_spread_odds")
 
     # 1. Moneyline Grading
     ml_pick = espn_client.clean_str(row.get("ml_pick")) or "PASS"
@@ -6316,9 +6333,7 @@ def _grade_row(row: Dict[str, Any], game_row: Dict[str, Any]) -> Dict[str, Any]:
         ml_side = espn_client.clean_str(row.get("ml_side")).lower()
         ml_odds = espn_client.parse_american_odds(row.get("ml_odds"))
         if ml_odds is None:
-            ml_odds = espn_client.parse_american_odds(
-                game_row.get("home_ml") if ml_side == "home" else game_row.get("away_ml")
-            )
+            ml_odds = espn_client.parse_american_odds(eff_home_ml if ml_side == "home" else eff_away_ml)
             row["ml_odds"] = ml_odds
         if ml_side == "home":
             res = "W" if h_score > a_score else "L"
@@ -6344,9 +6359,7 @@ def _grade_row(row: Dict[str, Any], game_row: Dict[str, Any]) -> Dict[str, Any]:
         pl_odds = espn_client.parse_american_odds(row.get("pl_odds"))
         if pl_odds is None:
             pl_odds = espn_client.parse_american_odds(
-                game_row.get("home_spread_odds")
-                if pl_side == "home"
-                else game_row.get("away_spread_odds")
+                eff_home_sp_odds if pl_side == "home" else eff_away_sp_odds
             )
             row["pl_odds"] = pl_odds
 
@@ -6416,11 +6429,6 @@ def update_forward_log(
 ) -> pd.DataFrame:
     """
     Upsert today's pre-game projections into data/forward_log.csv and grade completed games.
-    Strict Pre-Tip Rules:
-      - NEVER insert a brand-new game if live_state != 'pre' (prevents retroactive logging).
-      - Unstarted games (live_state == 'pre') refresh with latest closing lines & goalie news.
-      - Once puck drops (live_state in ['in', 'post']), prior pre-game lines & picks
-        remain locked and are only graded upon completion.
     """
     config.ensure_directories()
     existing = _load_forward_log()
