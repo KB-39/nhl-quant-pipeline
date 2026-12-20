@@ -252,7 +252,6 @@ def _build_dates_to_fetch(existing_games: pd.DataFrame) -> List[str]:
     ).strftime("%Y-%m-%d")
     refresh_dates = set(espn_client.date_range_yyyymmdd(lookback_start, tomorrow_str))
 
-    # Refresh recent unfinished games (capped at 14 days back so ancient postponed games don't loop forever)
     recent_cutoff = (today_et - timedelta(days=14)).strftime("%Y-%m-%d")
     unfinished_mask = (
         existing_games["game_state"].isin(["pre", "in"])
@@ -283,7 +282,7 @@ def _build_dates_to_fetch(existing_games: pd.DataFrame) -> List[str]:
 
 def run_ingest(force_full: bool = False) -> Tuple[pd.DataFrame, pd.DataFrame]:
     """
-    Synchronize real historical (2023-2026) and live ESPN NHL data into:
+    Synchronize real historical (2023-present) and live ESPN NHL data into:
       - data/nhl_games.csv
       - data/player_gamelogs_2026.csv (season >= 2026 skaters & goalies)
       - data/goalie_gamelogs.csv (all seasons 2024-2027 goalie starts for causal training)
@@ -347,7 +346,6 @@ def run_ingest(force_full: bool = False) -> Tuple[pd.DataFrame, pd.DataFrame]:
                 "away_probable_status",
             }
 
-            # Preserve summary-verified Shootout (SO) normalization on lookback refreshes
             preserve_verified_so = (
                 str(prior.get("game_state") or "") == "post"
                 and str(parsed.get("game_state") or "") == "post"
@@ -371,7 +369,12 @@ def run_ingest(force_full: bool = False) -> Tuple[pd.DataFrame, pd.DataFrame]:
 
             fresh_odds = {k: parsed.get(k) for k in odds_keys}
             sticky = espn_client.update_odds_cache(
-                odds_cache, gid, str(parsed["game_state"]), fresh_odds
+                odds_cache,
+                gid,
+                str(parsed["game_state"]),
+                fresh_odds,
+                home_team=str(parsed["home_team"]),
+                away_team=str(parsed["away_team"]),
             )
             merged_row.update(sticky)
 
@@ -416,7 +419,6 @@ def run_ingest(force_full: bool = False) -> Tuple[pd.DataFrame, pd.DataFrame]:
             h_prob = espn_client.clean_str(row.get("home_probable_goalie"))
             a_prob = espn_client.clean_str(row.get("away_probable_goalie"))
             missing_prob = not (h_prob and a_prob)
-            # Always refresh today's pre-game summaries for latest pickcenter odds & goalie confirmations
             if gdate == today_str or espn_client.odds_incomplete(row) or missing_prob:
                 summaries_needed.append(gid)
 
@@ -442,7 +444,12 @@ def run_ingest(force_full: bool = False) -> Tuple[pd.DataFrame, pd.DataFrame]:
             for k in ("home_ml", "away_ml", "home_spread", "total_line")
         ):
             merged_odds = espn_client.update_odds_cache(
-                odds_cache, gid, str(row.get("game_state") or "pre"), pick_odds
+                odds_cache,
+                gid,
+                str(row.get("game_state") or "pre"),
+                pick_odds,
+                home_team=str(row.get("home_team") or ""),
+                away_team=str(row.get("away_team") or ""),
             )
             row.update(merged_odds)
 
