@@ -17,10 +17,14 @@ ET_ZONE = ZoneInfo(config.TZ_ET)
 UTC_ZONE = ZoneInfo("UTC")
 
 LEAGUE_AVG_SV_PCT = 0.902
-AVG_SHOTS_FACED = 29.5
-AVG_B2B_BACKUP_PENALTY = 0.08
+REPLACEMENT_SV_PCT = 0.896
+REPLACEMENT_GSAX_60 = -0.10
+ROOKIE_FULL_VET_SEC = 54000.0      # 15 full NHL starts transitions smoothly to league-avg prior
 
-# Responsive multi-season Bayesian shrinkage (K = 25 starts protects rookies while reflecting current form)
+AVG_SHOTS_FACED = 29.5
+AVG_B2B_BACKUP_PENALTY = 0.036     # Fallback matched to learned def_is_b2b (~0.0127 / 0.35)
+
+# Responsive multi-season Bayesian shrinkage (K = 25 starts)
 GOALIE_GSAX_PRIOR_SEC = 90000.0    # 1,500 minutes = 25 full starts
 GOALIE_SV_PRIOR_SHOTS = 750.0      # ~25 starts of shots
 
@@ -235,13 +239,21 @@ def _load_moneypuck_goalie_map() -> Dict[Tuple[str, str], Dict[str, float]]:
         if team:
             teams_for_name.setdefault(n_norm, set()).add(team)
 
+    prior_hours = GOALIE_GSAX_PRIOR_SEC / 3600.0
     for n_norm, agg in by_name.items():
+        # Smooth replacement-level prior for unproven rookies -> league-avg prior for veterans
+        vet_blend = min(max(agg["ice"] / ROOKIE_FULL_VET_SEC, 0.0), 1.0)
+        prior_gsax_60 = (1.0 - vet_blend) * REPLACEMENT_GSAX_60
+        prior_sv = (1.0 - vet_blend) * REPLACEMENT_SV_PCT + vet_blend * LEAGUE_AVG_SV_PCT
+
         hours = (agg["ice"] + GOALIE_GSAX_PRIOR_SEC) / 3600.0
-        shrunk_gsax_60 = float(np.clip(agg["gsax"] / hours, -0.60, 0.60))
+        shrunk_gsax_60 = float(
+            np.clip((agg["gsax"] + prior_gsax_60 * prior_hours) / hours, -0.60, 0.60)
+        )
         saves = max(0.0, agg["ongoal"] - agg["goals"])
         shrunk_sv = float(
             np.clip(
-                (GOALIE_SV_PRIOR_SHOTS * LEAGUE_AVG_SV_PCT + saves)
+                (GOALIE_SV_PRIOR_SHOTS * prior_sv + saves)
                 / (GOALIE_SV_PRIOR_SHOTS + agg["ongoal"]),
                 0.870,
                 0.925,
@@ -328,9 +340,12 @@ def _load_team_goalie_history(
         goalies_list: List[Dict[str, Any]] = []
         for aid, agrp in tgrp.groupby("athlete_id"):
             tail = agrp.sort_values("dt").tail(config.PLAYER_IMPACT_WINDOW)
+            gp = int(len(tail))
             sa = float(tail["goalie_sa"].sum())
             saves = float(tail["goalie_saves"].sum())
-            shrunk_sv = (GOALIE_SV_PRIOR_SHOTS * LEAGUE_AVG_SV_PCT + saves) / (
+            vet_b = min(gp / 15.0, 1.0)
+            p_sv = (1.0 - vet_b) * REPLACEMENT_SV_PCT + vet_b * LEAGUE_AVG_SV_PCT
+            shrunk_sv = (GOALIE_SV_PRIOR_SHOTS * p_sv + saves) / (
                 GOALIE_SV_PRIOR_SHOTS + max(sa, 0.0)
             )
             full_name = str(tail.iloc[-1]["player_name"]).strip()
@@ -348,7 +363,7 @@ def _load_team_goalie_history(
                     "athlete_id": str(aid),
                     "name": full_name,
                     "name_norm": n_norm,
-                    "gp": int(len(tail)),
+                    "gp": gp,
                     "total_sa": sa,
                     "sv_pct": sv_val,
                     "gsax_60": gsax_60,
@@ -379,7 +394,7 @@ def _load_team_goalie_history(
                     w_gsax += w * prof["gsax_60"]
                     w_sv += w * prof["sv_pct"]
                 else:
-                    w_sv += w * LEAGUE_AVG_SV_PCT
+                    w_sv += w * REPLACEMENT_SV_PCT
             team_baseline[t_str] = {"base_gsax_60": w_gsax, "base_sv_pct": w_sv}
         elif goalies_list:
             team_baseline[t_str] = {
@@ -432,12 +447,13 @@ def _lookup_goalie_profile(
                 "last_toi": 0.0,
             }
 
+    # Unproven NHL debut / call-up uses replacement-level prior
     return {
         "athlete_id": goalie_id,
         "name": goalie_name or "Projected Starter",
         "name_norm": n_norm,
-        "sv_pct": LEAGUE_AVG_SV_PCT - 0.002,
-        "gsax_60": -0.04,
+        "sv_pct": REPLACEMENT_SV_PCT,
+        "gsax_60": REPLACEMENT_GSAX_60,
         "last_dt": pd.NaT,
         "last_toi": 0.0,
     }
@@ -448,11 +464,13 @@ def resolve_slate_goalies(
     slate_date_et: str,
     inj_report: Dict[str, Dict[str, Any]],
     use_dailyfaceoff: bool = True,
+    model_b2b_def_effect: float = AVG_B2B_BACKUP_PENALTY,
 ) -> Dict[str, Dict[str, Any]]:
     slate_dt = pd.to_datetime(slate_date_et)
     ranked_by_team, team_baseline = _load_team_goalie_history(slate_dt)
     mp_map = _load_moneypuck_goalie_map()
     dfo_map = fetch_dailyfaceoff_goalies(target_date_et=slate_date_et) if use_dailyfaceoff else {}
+    b2b_offset = float(np.clip(model_b2b_def_effect, 0.0, 0.15))
 
     out_goalies_by_team: Dict[str, set] = {}
     for team, rep in (inj_report or {}).items():
@@ -527,13 +545,12 @@ def resolve_slate_goalies(
             sv_diff_goals = AVG_SHOTS_FACED * float(base["base_sv_pct"] - prof["sv_pct"])
             raw_adj = 0.70 * (0.70 * gsax_diff + 0.30 * sv_diff_goals)
 
-            # Pure goalie-vs-baseline delta (used by Totals so B2B isn't double-subtracted)
             goalie_ga_adj_raw = round(
                 float(np.clip(raw_adj, -0.24, config.MAX_GOALIE_MATCHUP_ADJ)), 3
             )
 
-            # Side-model adjustment removes the implicit backup-goalie share already priced into def_is_b2b
-            side_adj = raw_adj - (AVG_B2B_BACKUP_PENALTY if is_b2b else 0.0)
+            # Dynamically cancel only the exact def_is_b2b penalty learned by Unified Goal Ridge
+            side_adj = raw_adj - (b2b_offset if is_b2b else 0.0)
             goalie_ga_adj = round(
                 float(np.clip(side_adj, -0.24, config.MAX_GOALIE_MATCHUP_ADJ)), 3
             )
