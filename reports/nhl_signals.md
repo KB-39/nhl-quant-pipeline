@@ -2,20 +2,19 @@
 
 ![Status](https://img.shields.io/badge/Status-LIVE-16a34a?style=flat-square) ![Slate ET](https://img.shields.io/badge/Slate%20ET-2026--12--20-0284c7?style=flat-square) ![Live P&L](https://img.shields.io/badge/Live%20P%26L-%2B13.50u-brightgreen?style=flat-square) ![OOF ML Acc](https://img.shields.io/badge/OOF%20ML%20Acc-56.9%25-7c3aed?style=flat-square) ![Sample](https://img.shields.io/badge/Sample-3%2C372%20Games-334155?style=flat-square)
 
-**Last Sync:** Dec 20, 2026 · 2:52 PM CT | **Engine:** Coherent Calibrated 11×11 Poisson Grid · MoneyPuck xG/HD-xG & GSAx/60 · Live Goalies (DFO + ESPN) · Single-Best-Side · Strict `.shift(1)`
+**Last Sync:** Dec 20, 2026 · 3:24 PM CT | **Engine:** Coherent Calibrated 11×11 Poisson Grid · MoneyPuck xG/HD-xG & GSAx/60 · Live Goalies (DFO + ESPN) · Single-Best-Side · Strict `.shift(1)`
 
-⚡ **Slate Pulse:** 9 Games (7 Open Pre-Game · 2 Final) · 🎯 **5 Open +EV Plays** (2 ⭐ Sweet Spot) · 👀 7 Leans · ⚠️ 7 B2B
+⚡ **Slate Pulse:** 9 Games (7 Open Pre-Game · 2 Final) · 🎯 **4 Open +EV Plays** (2 ⭐ Sweet Spot) · 👀 8 Leans · ⚠️ 7 B2B
 
 ---
 
 ### 🎯 Active +EV Action Card (Open Pre-Game)
 - 🐶 **LAK ML (+140)** · **+9.9% EV** ⭐<br>  *LAK @ BUF (5:00 PM CT)* · 🥅 🟡George/🟡Luukkonen · `Risk 1.00u → +1.40u`
 - 🔻 **SEA/COL UNDER 6.5 (+120)** · **+8.3% EV** ⭐<br>  *SEA @ COL (7:00 PM CT)* · 🥅 🟡Grubauer/✅Nabokov · `Risk 1.00u → +1.20u`
-- 🐶 **NSH ML (+136)** · **+5.9% EV** 🔥<br>  *NSH @ NJD (6:00 PM CT)* · 🥅 ✅Annunen/✅Hellebuyck · `Risk 1.00u → +1.36u`
 - 🐶 **ANA ML (+120)** · **+5.9% EV** 🔥<br>  *ANA @ EDM (6:00 PM CT)* · 🥅 🟡Dostal/✅Levi · `Risk 1.00u → +1.20u`
 - ⚔️ **COL -1.5 (-142)** · **+5.3% EV** 🔥<br>  *SEA @ COL (7:00 PM CT)* · 🥅 🟡Grubauer/✅Nabokov · `Risk 1.42u → +1.00u`
 
-*Open Ticket Exposure: **5.42u** across **5** qualifying play(s)*
+*Open Ticket Exposure: **4.42u** across **4** qualifying play(s)*
 
 ---
 
@@ -41,11 +40,11 @@
 | **PHI @ BOS**<br>*🏁 4–1* · ⚠️BOS B2B<br>🥅 ✅Kolosov / ✅Swayman | 👑 **PHI 60%** (-108)<br>Tot **6.4** vs 6.5 | ✅ **PHI ML (-108)** `+16.7% EV` |
 | **TBL @ DET**<br>*4:00 PM CT* · ⚠️TBL B2B<br>🥅 🟡Sogaard / 🟡Gibson | 👑 **TBL 55%** (-112)<br>Tot **6.2** vs 6.5 | 👀 *TBL -1.5 (+220)* · `+3.2%`<br>👀 *TBL ML (-112)* · `+3.2%` |
 | **DAL @ WPG**<br>*4:00 PM CT* · ⚠️DAL ⚠️WPG B2B<br>🥅 ✅DeSmith / 🟡Daws | 👑 **DAL 51%** (-120)<br>Tot **6.0** vs 5.5 | — *(Pass)* |
-| **LAK @ BUF**<br>*5:00 PM CT* · ⚠️LAK B2B<br>🥅 🟡George / 🟡Luukkonen | 👑 **BUF 54%** (-166)<br>Tot **6.3** vs 6.5 | 👀 *LAK +1.5 (-185)* · `+5.0%`<br>🐶 **LAK ML (+140)** · `+9.9% EV` ⭐ |
-| **NSH @ NJD**<br>*6:00 PM CT* · ⚠️NJD B2B<br>🥅 ✅Annunen / ✅Hellebuyck | 👑 **NJD 55%** (-162)<br>Tot **6.3** vs 6.5 | 👀 *NSH +1.5 (-185)* · `+3.4%`<br>🐶 **NSH ML (+136)** · `+5.9% EV` 🔥 |
+| **LAK @ BUF**<br>*5:00 PM CT* · ⚠️LAK B2B<br>🥅 🟡George / 🟡Luukkonen | 👑 **BUF 54%** (-166)<br>Tot **6.3** vs 6.5 | 👀 *LAK +1.5 (-180)* · `+5.8%`<br>🐶 **LAK ML (+140)** · `+9.9% EV` ⭐ |
+| **NSH @ NJD**<br>*6:00 PM CT* · ⚠️NJD B2B<br>🥅 ✅Annunen / ✅Hellebuyck | 👑 **NJD 55%** (-155)<br>Tot **6.3** vs 6.5 | 👀 *NSH +1.5 (-185)* · `+3.4%`<br>👀 *NSH ML (+130)* · `+3.9%` |
 | **NYR @ NYI**<br>*6:00 PM CT*<br>🥅 ✅Garand / 🟡Sorokin | 🐶 **NYR 50%** (+100)<br>Tot **6.3** vs 6.5 | 👀 *NYR +1.5 (-238)* · `+1.6%` |
 | **ANA @ EDM**<br>*6:00 PM CT* · ⚠️EDM B2B<br>🥅 🟡Dostal / ✅Levi | 👑 **EDM 52%** (-142)<br>Tot **6.2** vs 6.5 | 👀 *ANA +1.5 (-205)* · `+4.0%`<br>🐶 **ANA ML (+120)** · `+5.9% EV` 🔥 |
-| **SEA @ COL**<br>*7:00 PM CT*<br>🥅 🟡Grubauer / ✅Nabokov | 👑 **COL 82%** (-375)<br>Tot **6.3** vs 6.5 | ⚔️ **COL -1.5 (-142)** · `+5.3% EV` 🔥<br>🔻 **UNDER 6.5 (+120)** · `+8.3% EV` ⭐<br>👀 *COL ML (-375)* · `+3.4%` |
+| **SEA @ COL**<br>*7:00 PM CT*<br>🥅 🟡Grubauer / ✅Nabokov | 👑 **COL 82%** (-395)<br>Tot **6.3** vs 6.5 | ⚔️ **COL -1.5 (-142)** · `+5.3% EV` 🔥<br>🔻 **UNDER 6.5 (+120)** · `+8.3% EV` ⭐<br>👀 *COL ML (-395)* · `+2.5%` |
 
 > **Legend:** 💎 Diamond (≥11% EV) • ⭐ Sweet Spot (≥8% EV) • 🔥 Strong (≥5% EV) • 👀 Watchlist Lean *(unbet/chalk-capped)* • 🔒 Locked/Started • 🛡️ Dog Cover • ⚔️ Fav Cover • 🔺 Over • 🔻 Under • 👑 Fav • 🐶 Dog • 🥅 Goalies (✅Conf 🟡Prob 🔄Proj)
 
@@ -91,8 +90,8 @@
 
 | Matchup (CT) | Model vs Book | Plays & Leans |
 | :--- | :---: | :--- |
-| **WSH @ TOR**<br>*1:00 PM CT*<br>🥅 🟡Thompson / 🟡Stolarz | 👑 **WSH 62%** (-142)<br>Tot **6.1** vs 6.5 | 👀 *WSH -1.5 (+170)* · `+4.1%`<br>👑 **WSH ML (-142)** · `+5.2% EV` 🔥 |
-| **STL @ FLA**<br>*6:00 PM CT*<br>🥅 🟡Hofer / 🟡Markstrom | 👑 **FLA 55%** (-198)<br>Tot **6.3** vs 6.5 | 👀 *STL +1.5 (-162)* · `+8.7%`<br>🐶 **STL ML (+164)** · `+17.5% EV` 💎 |
+| **WSH @ TOR**<br>*1:00 PM CT*<br>🥅 🟡Thompson / 🟡Stolarz | 👑 **WSH 62%** (-148)<br>Tot **6.1** vs 6.5 | 👀 *WSH -1.5 (+170)* · `+4.1%`<br>👀 *WSH ML (-148)* · `+3.8%` |
+| **STL @ FLA**<br>*6:00 PM CT*<br>🥅 🟡Hofer / 🟡Markstrom | 👑 **FLA 55%** (-198)<br>Tot **6.3** vs 6.5 | 👀 *STL +1.5 (-155)* · `+10.1%`<br>🐶 **STL ML (+164)** · `+17.5% EV` 💎 |
 | **CBJ @ PHI**<br>*6:00 PM CT* · ⚠️PHI B2B<br>🥅 🟡Talbot / 🟡Kolosov | 👑 **CBJ 53%** (-115)<br>Tot **6.0** vs 5.5 | — *(Pass)* |
 | **UTA @ VAN**<br>*8:00 PM CT*<br>🥅 🟡Vejmelka / 🟡Merilainen | 👑 **UTA 74%** (-278)<br>Tot **6.2** vs 6.5 | — *(Pass)* |
 | **CAR @ VGK**<br>*9:00 PM CT*<br>🥅 🟡Kochetkov / 🟡Hart | 👑 **CAR 69%** (-162)<br>Tot **6.6** vs 6.5 | ⚔️ **CAR -1.5 (+160)** · `+20.6% EV` 💎<br>👀 *CAR ML (-162)* · `+12.0%` |
@@ -109,10 +108,10 @@
 | **TBL @ DET** | 3.1 - 2.8 | 6.2 | 6.5 | **Under -0.3** | DET +0.3 | DET +1.5 | `TBL -112 / DET -108` | 45.5% | 🟡M. Sogaard vs 🟡J. Gibson |
 | **DAL @ WPG** | 2.8 - 2.7 | 6.0 | 5.5 | **Over +0.5** | WPG +0.0 | WPG +1.5 | `DAL -120 / WPG +100` | 48.8% | ✅C. DeSmith vs 🟡N. Daws |
 | **LAK @ BUF** | 2.9 - 3.0 | 6.3 | 6.5 | **Under -0.2** | BUF -0.1 | BUF -1.5 | `LAK +140 / BUF -166` | 54.2% | 🟡C. George vs 🟡U. Luukkonen |
-| **NSH @ NJD** | 2.9 - 3.1 | 6.3 | 6.5 | **Under -0.2** | NJD -0.2 | NJD -1.5 | `NSH +136 / NJD -162` | 55.1% | ✅J. Annunen vs ✅C. Hellebuyck |
+| **NSH @ NJD** | 2.9 - 3.1 | 6.3 | 6.5 | **Under -0.2** | NJD -0.2 | NJD -1.5 | `NSH +130 / NJD -155` | 54.9% | ✅J. Annunen vs ✅C. Hellebuyck |
 | **NYR @ NYI** | 3.0 - 2.9 | 6.3 | 6.5 | **Under -0.2** | NYI +0.1 | NYI -1.5 | `NYR +100 / NYI -120` | 49.5% | ✅D. Garand vs 🟡I. Sorokin |
 | **ANA @ EDM** | 2.9 - 2.9 | 6.2 | 6.5 | **Under -0.3** | EDM -0.0 | EDM -1.5 | `ANA +120 / EDM -142` | 51.9% | 🟡L. Dostal vs ✅D. Levi |
-| **SEA @ COL** | 1.8 - 4.1 | 6.3 | 6.5 | **Under -0.2** | COL -2.3 | COL -1.5 | `SEA +295 / COL -375` | 81.6% | 🟡P. Grubauer vs ✅I. Nabokov |
+| **SEA @ COL** | 1.8 - 4.1 | 6.3 | 6.5 | **Under -0.2** | COL -2.3 | COL -1.5 | `SEA +310 / COL -395` | 81.8% | 🟡P. Grubauer vs ✅I. Nabokov |
 
 </details>
 
