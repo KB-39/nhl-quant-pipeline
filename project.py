@@ -16,21 +16,21 @@ import goalies
 import injuries
 import model
 
-# True EV (Expected ROI %) & Probability Edge Selection Thresholds
-TRUE_EV_ML_MIN = config.TRUE_EV_ML_MIN
-PROB_EDGE_ML_MIN = config.PROB_EDGE_ML_MIN
+# Bayesian No-Vig Market-Prior Log-Odds Shrinkage Weights
+# (0.25 sides preserves 75% of model signal; 0.45 totals respects sticky NHL 6.5/5.5 shading)
+W_MKT_SIDE = 0.25
+W_MKT_TOTAL = 0.45
+
+# Post-Shrink True EV (Expected ROI %) & Probability Edge Selection Thresholds
+TRUE_EV_ML_MIN = 0.040           # >= +4.0% post-shrink Expected ROI on Moneyline
+PROB_EDGE_ML_MIN = 0.025         # >= +2.5% post-shrink probability edge (~3.3% raw)
 ML_MIN_WIN_PROB = config.ML_MIN_WIN_PROB
 
-TRUE_EV_PL_MIN = config.TRUE_EV_PL_MIN
-PROB_EDGE_PL_MIN = config.PROB_EDGE_PL_MIN
+TRUE_EV_PL_MIN = 0.035           # >= +3.5% post-shrink Expected ROI on Puck Line
+PROB_EDGE_PL_MIN = 0.022         # >= +2.2% post-shrink probability edge (~3.0% raw)
 
-# Totals remain LIVE with strict signal guards (no paper-trading)
-TRUE_EV_TOTAL_MIN = 0.065        # >= +6.5% Expected ROI on Totals
-PROB_EDGE_TOTAL_MIN = 0.035      # >= +3.5% conditional probability edge
-MIN_TOTAL_GOAL_EDGE = 0.35       # >= 0.35 expected goal edge vs book line
-
-# Portfolio Risk Controls
-MIN_FAV_BET_ODDS = -225          # Caps favorite risk at 2.25u to win 1.00u; heavier chalk becomes Lean
+TRUE_EV_TOTAL_MIN = 0.040        # >= +4.0% post-shrink Expected ROI on Totals
+PROB_EDGE_TOTAL_MIN = 0.020      # >= +2.0% post-shrink conditional edge (~3.6% raw)
 
 SWEET_SPOT_TRUE_EV_MIN = config.SWEET_SPOT_TRUE_EV_MIN
 DIAMOND_TRUE_EV_MIN = config.DIAMOND_TRUE_EV_MIN
@@ -39,7 +39,6 @@ DIAMOND_TRUE_EV_MIN = config.DIAMOND_TRUE_EV_MIN
 LEAN_TRUE_EV_MIN = 0.010
 LEAN_PROB_EDGE_MIN = 0.005
 LEAN_ML_MIN_WIN_PROB = 0.400
-LEAN_TOTAL_GOAL_EDGE_MIN = 0.15
 
 
 def load_calibration_params() -> Dict[str, float]:
@@ -49,7 +48,7 @@ def load_calibration_params() -> Dict[str, float]:
         "margin_intercept": 0.0,
         "tau_tie_pull": 0.0,
         "eps_empty_net": 0.0,
-        "w_logit_ml": 0.5,
+        "w_logit_ml": 0.30,
         "temp_a": 0.0,
         "temp_b": 1.0,
         "tot_w_sum": 0.0,
@@ -69,7 +68,7 @@ def load_calibration_params() -> Dict[str, float]:
             "margin_intercept": float(cal.get("margin_intercept", 0.0)),
             "tau_tie_pull": float(cal.get("tau_tie_pull", 0.0)),
             "eps_empty_net": float(cal.get("eps_empty_net", 0.0)),
-            "w_logit_ml": float(cal.get("w_logit_ml", 0.5)),
+            "w_logit_ml": float(cal.get("w_logit_ml", 0.30)),
             "temp_a": float(cal.get("temp_a", 0.0)),
             "temp_b": float(cal.get("temp_b", 1.0)),
             "tot_w_sum": float(cal.get("tot_w_sum", 0.0)),
@@ -80,6 +79,22 @@ def load_calibration_params() -> Dict[str, float]:
         }
     except Exception:
         return defaults
+
+
+def _extract_learned_b2b_def_effect(goal_pipe: Any) -> float:
+    """Extract the exact unstandardized goal impact of def_is_b2b from Unified Goal Ridge."""
+    try:
+        scaler = goal_pipe.named_steps["scaler"]
+        ridge = goal_pipe.named_steps["ridge"]
+        col_names = list(model.SIDE_TRAIN_COLS) + ["is_home"]
+        idx = col_names.index("def_is_b2b")
+        scale = float(scaler.scale_[idx])
+        if scale <= 1e-9:
+            return goalies.AVG_B2B_BACKUP_PENALTY
+        effect = float(ridge.coef_[idx]) / scale
+        return float(np.clip(max(0.0, effect), 0.0, 0.15))
+    except Exception:
+        return goalies.AVG_B2B_BACKUP_PENALTY
 
 
 def american_to_implied_prob(odds: Optional[int]) -> Optional[float]:
@@ -100,6 +115,28 @@ def american_to_profit_per_unit(odds: Optional[int]) -> Optional[float]:
     return parsed / 100.0
 
 
+def _devig_two_way(
+    imp_a: Optional[float], imp_b: Optional[float]
+) -> Tuple[Optional[float], Optional[float]]:
+    if imp_a is None or imp_b is None:
+        return (None, None)
+    vig_sum = imp_a + imp_b
+    if vig_sum <= 1e-6:
+        return (None, None)
+    return (float(imp_a / vig_sum), float(imp_b / vig_sum))
+
+
+def _bayes_market_shrink(
+    p_model: float, p_mkt_novig: Optional[float], w_mkt: float
+) -> float:
+    """Exact logit-space Bayesian pooling of model probability with no-vig market prior."""
+    pm = float(np.clip(p_model, 0.005, 0.995))
+    if p_mkt_novig is None or w_mkt <= 0.0:
+        return float(np.clip(pm, 0.01, 0.99))
+    pk = float(np.clip(p_mkt_novig, 0.005, 0.995))
+    return float(np.clip(expit((1.0 - w_mkt) * logit(pm) + w_mkt * logit(pk)), 0.01, 0.99))
+
+
 def compute_true_ev(
     p_win_decisive: Optional[float],
     odds: Optional[int],
@@ -109,7 +146,7 @@ def compute_true_ev(
     Compute exact Expected Value per unit risked (Expected ROI):
       - Negative odds (< 0): risk |odds|/100 to win 1.00u.
       - Positive odds (>= 100): risk 1.00u to win odds/100.
-      - Properly discounts expected return by (1 - p_push) on pushable integer lines.
+      - Discounts expected return by (1 - p_push) on pushable integer lines.
     """
     if p_win_decisive is None:
         return None
@@ -364,14 +401,18 @@ def _evaluate_matchup_markets(
     home = str(row["home_team"])
     away = str(row["away_team"])
 
-    home_win_prob = float(grid_info["home_win_prob"])
-    away_win_prob = float(grid_info["away_win_prob"])
+    home_win_raw = float(grid_info["home_win_prob"])
+    away_win_raw = float(grid_info["away_win_prob"])
 
-    # 1. Moneyline Evaluation (True ROI + Prob Edge + Chalk Risk Cap >= -225)
+    # 1. Moneyline (Bayesian No-Vig Market-Prior Shrinkage)
     home_ml = espn_client.parse_american_odds(row.get("home_ml"))
     away_ml = espn_client.parse_american_odds(row.get("away_ml"))
     home_ml_imp = american_to_implied_prob(home_ml)
     away_ml_imp = american_to_implied_prob(away_ml)
+    home_ml_nv, away_ml_nv = _devig_two_way(home_ml_imp, away_ml_imp)
+
+    home_win_prob = _bayes_market_shrink(home_win_raw, home_ml_nv, W_MKT_SIDE)
+    away_win_prob = 1.0 - home_win_prob
 
     home_ml_edge = (home_win_prob - home_ml_imp) if home_ml_imp is not None else None
     away_ml_edge = (away_win_prob - away_ml_imp) if away_ml_imp is not None else None
@@ -389,13 +430,7 @@ def _evaluate_matchup_markets(
         if ev_val is None or p_edge is None or odds_v is None or imp_p is None:
             continue
         ml_all_eval.append((ev_val, m_prob, imp_p))
-        within_chalk_cap = odds_v >= MIN_FAV_BET_ODDS
-        if (
-            within_chalk_cap
-            and ev_val >= TRUE_EV_ML_MIN
-            and p_edge >= PROB_EDGE_ML_MIN
-            and m_prob >= ML_MIN_WIN_PROB
-        ):
+        if ev_val >= TRUE_EV_ML_MIN and p_edge >= PROB_EDGE_ML_MIN and m_prob >= ML_MIN_WIN_PROB:
             ml_candidates.append((ev_val, p_edge, t_abbr, side_nm, odds_v, m_prob, imp_p))
         elif ev_val >= LEAN_TRUE_EV_MIN and p_edge >= LEAN_PROB_EDGE_MIN and m_prob >= LEAN_ML_MIN_WIN_PROB:
             ml_lean_candidates.append((ev_val, f"{t_abbr} ML ({format_american(odds_v)})"))
@@ -421,7 +456,7 @@ def _evaluate_matchup_markets(
         else:
             ml_lean, ml_lean_ev = "", None
 
-    # 2. Puck Line Evaluation (True ROI + Coherent Grid + Chalk Risk Cap >= -225)
+    # 2. Puck Line (Bayesian No-Vig Market-Prior Shrinkage)
     home_spread = espn_client.safe_float(row.get("home_spread"))
     away_spread = espn_client.safe_float(row.get("away_spread"))
     if home_spread is not None and away_spread is None:
@@ -433,17 +468,26 @@ def _evaluate_matchup_markets(
     away_sp_odds = espn_client.parse_american_odds(row.get("away_spread_odds"))
 
     if home_spread is not None:
-        home_pl_prob, home_pl_push = puck_line_prob_and_push_for_spread(grid_info, home_spread, is_home=True)
+        home_pl_raw, home_pl_push = puck_line_prob_and_push_for_spread(grid_info, home_spread, is_home=True)
     else:
-        home_pl_prob, home_pl_push = grid_info["p_home_minus_1_5"], 0.0
+        home_pl_raw, home_pl_push = grid_info["p_home_minus_1_5"], 0.0
 
     if away_spread is not None:
-        away_pl_prob, away_pl_push = puck_line_prob_and_push_for_spread(grid_info, away_spread, is_home=False)
+        away_pl_raw, away_pl_push = puck_line_prob_and_push_for_spread(grid_info, away_spread, is_home=False)
     else:
-        away_pl_prob, away_pl_push = grid_info["p_away_plus_1_5"], 0.0
+        away_pl_raw, away_pl_push = grid_info["p_away_plus_1_5"], 0.0
 
     home_pl_imp = american_to_implied_prob(home_sp_odds)
     away_pl_imp = american_to_implied_prob(away_sp_odds)
+    home_pl_nv, away_pl_nv = _devig_two_way(home_pl_imp, away_pl_imp)
+
+    home_pl_prob = _bayes_market_shrink(home_pl_raw, home_pl_nv, W_MKT_SIDE)
+    away_pl_prob = (
+        1.0 - home_pl_prob
+        if (home_spread is not None and away_spread is not None and abs(home_spread + away_spread) < 1e-6)
+        else _bayes_market_shrink(away_pl_raw, away_pl_nv, W_MKT_SIDE)
+    )
+
     home_pl_edge = (home_pl_prob - home_pl_imp) if home_pl_imp is not None else None
     away_pl_edge = (away_pl_prob - away_pl_imp) if away_pl_imp is not None else None
     home_pl_ev = compute_true_ev(home_pl_prob, home_sp_odds, p_push=home_pl_push)
@@ -451,7 +495,7 @@ def _evaluate_matchup_markets(
 
     pl_candidates: List[Tuple[float, float, str, str, float, int, float, float]] = []
     pl_lean_candidates: List[Tuple[float, str]] = []
-    pl_all_eval: List[Tuple[float, float, Optional[float]]] = []
+    pl_all_eval: List[Tuple[float, Optional[float], float, Optional[float]]] = []
 
     for ev_val, p_edge, t_abbr, side_nm, sp_ln, odds_v, m_prob, imp_p in [
         (home_pl_ev, home_pl_edge, home, "home", home_spread, home_sp_odds, home_pl_prob, home_pl_imp),
@@ -459,11 +503,10 @@ def _evaluate_matchup_markets(
     ]:
         if ev_val is None or p_edge is None or sp_ln is None or odds_v is None or imp_p is None:
             continue
-        pl_all_eval.append((ev_val, m_prob, imp_p))
+        pl_all_eval.append((ev_val, sp_ln, m_prob, imp_p))
         sign_str = f"+{sp_ln:g}" if sp_ln > 0 else f"{sp_ln:g}"
         label = f"{t_abbr} {sign_str} ({format_american(odds_v)})"
-        within_chalk_cap = odds_v >= MIN_FAV_BET_ODDS
-        if within_chalk_cap and ev_val >= TRUE_EV_PL_MIN and p_edge >= PROB_EDGE_PL_MIN:
+        if ev_val >= TRUE_EV_PL_MIN and p_edge >= PROB_EDGE_PL_MIN:
             pl_candidates.append((ev_val, p_edge, t_abbr, side_nm, sp_ln, odds_v, m_prob, imp_p))
         elif ev_val >= LEAN_TRUE_EV_MIN and p_edge >= LEAN_PROB_EDGE_MIN:
             pl_lean_candidates.append((ev_val, label))
@@ -477,12 +520,12 @@ def _evaluate_matchup_markets(
         pl_lean, pl_lean_ev = "", None
     else:
         pl_pick = "PASS"
-        pl_team, pl_side, pl_line, pl_odds, pl_sweet = "", "", home_spread, None, 0
+        pl_team, pl_side, pl_odds, pl_sweet = "", "", None, 0
         if pl_all_eval:
             pl_all_eval.sort(key=lambda x: x[0], reverse=True)
-            pl_ev, pl_prob, pl_imp = pl_all_eval[0]
+            pl_ev, pl_line, pl_prob, pl_imp = pl_all_eval[0]
         else:
-            pl_ev, pl_prob, pl_imp = None, None, None
+            pl_ev, pl_line, pl_prob, pl_imp = None, home_spread, None, None
 
         if pl_lean_candidates:
             pl_lean_candidates.sort(key=lambda x: x[0], reverse=True)
@@ -490,7 +533,7 @@ def _evaluate_matchup_markets(
         else:
             pl_lean, pl_lean_ev = "", None
 
-    # Single-Best-Side Rule: Never double-bet correlated ML + PL on the exact same team
+    # Single-Best-Side Portfolio Rule: Never double-bet correlated ML + PL on the same team
     if ml_pick != "PASS" and pl_pick != "PASS" and ml_team == pl_team:
         if (pl_ev or 0.0) >= (ml_ev or 0.0):
             ml_lean = ml_pick
@@ -503,7 +546,7 @@ def _evaluate_matchup_markets(
             pl_pick = "PASS"
             pl_team, pl_side, pl_odds, pl_sweet = "", "", None, 0
 
-    # 3. Game Totals Evaluation (Live Negative Binomial + Strict Goal-Edge Guard)
+    # 3. Game Totals (Live Negative Binomial + Bayesian No-Vig Market-Prior Shrinkage)
     total_line = espn_client.safe_float(row.get("total_line"))
     over_odds = espn_client.parse_american_odds(row.get("over_odds"))
     under_odds = espn_client.parse_american_odds(row.get("under_odds"))
@@ -512,12 +555,16 @@ def _evaluate_matchup_markets(
     tot_probs = discrete_total_probs(
         lambda_total, eval_line, platt_a=platt_a, platt_b=platt_b, disp=tot_disp
     )
-    over_prob = tot_probs["over_prob"]
-    under_prob = tot_probs["under_prob"]
+    over_raw = tot_probs["over_prob"]
     push_prob = tot_probs["p_push"]
 
     over_imp = american_to_implied_prob(over_odds)
     under_imp = american_to_implied_prob(under_odds)
+    over_nv, _ = _devig_two_way(over_imp, under_imp)
+
+    over_prob = _bayes_market_shrink(over_raw, over_nv, W_MKT_TOTAL) if total_line is not None else over_raw
+    under_prob = 1.0 - over_prob
+
     over_edge = (over_prob - over_imp) if (total_line is not None and over_imp is not None) else None
     under_edge = (under_prob - under_imp) if (total_line is not None and under_imp is not None) else None
     over_ev = compute_true_ev(over_prob, over_odds, p_push=push_prob) if total_line is not None else None
@@ -533,22 +580,11 @@ def _evaluate_matchup_markets(
     ]:
         if ev_val is None or p_edge is None or total_line is None or odds_v is None or imp_p is None:
             continue
-        goal_edge = (lambda_total - total_line) if side_nm == "OVER" else (total_line - lambda_total)
         tot_all_eval.append((ev_val, m_prob, imp_p))
         label = f"{side_nm} {total_line:g} ({format_american(odds_v)})"
-        within_chalk_cap = odds_v >= MIN_FAV_BET_ODDS
-        if (
-            within_chalk_cap
-            and ev_val >= TRUE_EV_TOTAL_MIN
-            and p_edge >= PROB_EDGE_TOTAL_MIN
-            and goal_edge >= MIN_TOTAL_GOAL_EDGE
-        ):
+        if ev_val >= TRUE_EV_TOTAL_MIN and p_edge >= PROB_EDGE_TOTAL_MIN:
             tot_candidates.append((ev_val, p_edge, side_nm, total_line, odds_v, m_prob, imp_p))
-        elif (
-            ev_val >= LEAN_TRUE_EV_MIN
-            and p_edge >= LEAN_PROB_EDGE_MIN
-            and goal_edge >= LEAN_TOTAL_GOAL_EDGE_MIN
-        ):
+        elif ev_val >= LEAN_TRUE_EV_MIN and p_edge >= LEAN_PROB_EDGE_MIN:
             tot_lean_candidates.append((ev_val, label))
 
     if tot_candidates:
@@ -634,9 +670,8 @@ def project_slate(
     use_dailyfaceoff: bool = True,
 ) -> Tuple[pd.DataFrame, Dict[str, Dict[str, Any]]]:
     """
-    Generate calibrated projections on modern MoneyPuck xG + HD xG + ESPN features,
-    applying responsive goalie GSAx/60 (goalies.py, pure raw delta for Totals so B2B
-    isn't double-subtracted) and empirical skater injury impacts (injuries.py).
+    Generate calibrated projections with Bayesian No-Vig Market-Prior Shrinkage,
+    dynamic B2B goalie coupling, and replacement-level rookie priors.
     """
     slate = feat_df[feat_df["game_date_et"].astype(str) == str(target_date_et)].copy()
     if slate.empty:
@@ -648,6 +683,7 @@ def project_slate(
 
     unified_goal_pipe, _, model_total, model_ml = model.load_models()
     cal = load_calibration_params()
+    b2b_def_eff = _extract_learned_b2b_def_effect(unified_goal_pipe)
 
     X_home = features.get_side_feature_matrix(slate, "home")[model.SIDE_TRAIN_COLS].copy()
     X_away = features.get_side_feature_matrix(slate, "away")[model.SIDE_TRAIN_COLS].copy()
@@ -657,7 +693,7 @@ def project_slate(
     Xh_u["is_home"] = 1.0
     Xa_u = X_away.copy()
     Xa_u["is_home"] = 0.0
-    X_diff = (X_home - X_away).astype(float)
+    X_diff = (X_home - X_away)[model.ML_DIFF_COLS].astype(float)
 
     raw_lam_h = unified_goal_pipe.predict(Xh_u)
     raw_lam_a = unified_goal_pipe.predict(Xa_u)
@@ -671,7 +707,11 @@ def project_slate(
 
     inj_report = injuries.compute_team_injury_report(target_date_et, b2b_teams=b2b_teams)
     goalie_map = goalies.resolve_slate_goalies(
-        slate, target_date_et, inj_report, use_dailyfaceoff=use_dailyfaceoff
+        slate,
+        target_date_et,
+        inj_report,
+        use_dailyfaceoff=use_dailyfaceoff,
+        model_b2b_def_effect=b2b_def_eff,
     )
 
     w_log = cal["w_logit_ml"]
@@ -724,7 +764,6 @@ def project_slate(
             )
         )
 
-        # Blend 1xN Totals Ridge with 2xN Unified Goal Sum; use pure raw goalie delta (no double B2B)
         raw_tot_blend = (1.0 - tot_w_sum) * float(raw_lam_t[idx]) + tot_w_sum * lam_sum
         lam_t = float(
             np.clip(
