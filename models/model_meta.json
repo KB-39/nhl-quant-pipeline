@@ -1,5 +1,5 @@
 {
-  "trained_utc": "2026-12-20T08:42:10.260006+00:00",
+  "trained_utc": "2026-12-20T15:40:45.915117+00:00",
   "n_games": 3370,
   "date_min": "2024-10-04",
   "date_max": "2026-12-19",
@@ -198,13 +198,13 @@
     }
   },
   "calibration": {
-    "margin_slope": 1.4897,
-    "margin_intercept": -0.0926,
-    "tau_tie_pull": 0.2518,
-    "eps_empty_net": 0.1126,
-    "w_logit_ml": 0.7354,
-    "temp_a": -0.1128,
-    "temp_b": 1.35,
+    "margin_slope": 1.35,
+    "margin_intercept": -0.06,
+    "tau_tie_pull": 0.2471,
+    "eps_empty_net": 0.1207,
+    "w_logit_ml": 0.327,
+    "temp_a": -0.0518,
+    "temp_b": 1.15,
     "tot_w_sum": 1.0,
     "tot_mean_shift": 0.3267,
     "tot_disp": 1.2558,
@@ -214,40 +214,40 @@
     "cal_ot_so_pct": 24.1,
     "obs_2plus_margin_pct": 58.2,
     "cal_2plus_margin_pct": 58.0,
-    "cal_version": 16
+    "cal_version": 17
   },
   "validation": {
     "oof_games": 1403,
-    "ml_accuracy_pct": 56.8,
-    "ml_brier": 0.239,
-    "ml_log_loss": 0.6707,
+    "ml_accuracy_pct": 56.6,
+    "ml_brier": 0.2387,
+    "ml_log_loss": 0.67,
     "pl_home_m15_brier": 0.2052,
     "pl_away_m15_brier": 0.1924,
     "ou55_accuracy_pct": 58.9,
     "ml_buckets": [
       {
         "bucket": "<42%",
-        "n": 111,
-        "pred_win_pct": 38.2,
-        "actual_win_pct": 28.8
+        "n": 121,
+        "pred_win_pct": 37.7,
+        "actual_win_pct": 30.6
       },
       {
         "bucket": "42\u201350%",
-        "n": 350,
+        "n": 335,
         "pred_win_pct": 46.8,
-        "actual_win_pct": 47.1
+        "actual_win_pct": 47.5
       },
       {
         "bucket": "50\u201358%",
-        "n": 558,
-        "pred_win_pct": 53.9,
-        "actual_win_pct": 49.1
+        "n": 536,
+        "pred_win_pct": 54.0,
+        "actual_win_pct": 48.5
       },
       {
         "bucket": "58%+",
-        "n": 384,
-        "pred_win_pct": 62.8,
-        "actual_win_pct": 67.4
+        "n": 411,
+        "pred_win_pct": 63.2,
+        "actual_win_pct": 66.7
       }
     ],
     "ou_calibration": [
