@@ -2,7 +2,7 @@
 
 ![Status](https://img.shields.io/badge/Status-LIVE-16a34a?style=flat-square) ![Slate ET](https://img.shields.io/badge/Slate%20ET-2026--12--20-0284c7?style=flat-square) ![Live P&L](https://img.shields.io/badge/Live%20P%26L-%2B12.50u-brightgreen?style=flat-square) ![OOF ML Acc](https://img.shields.io/badge/OOF%20ML%20Acc-56.6%25-7c3aed?style=flat-square) ![Sample](https://img.shields.io/badge/Sample-3%2C371%20Games-334155?style=flat-square)
 
-**Last Sync:** Dec 20, 2026 · 2:06 PM CT | **Engine:** Coherent Calibrated 11×11 Poisson Grid · MoneyPuck xG/HD-xG & GSAx/60 · Live Goalies (DFO + ESPN) · Single-Best-Side · Strict `.shift(1)`
+**Last Sync:** Dec 20, 2026 · 2:16 PM CT | **Engine:** Coherent Calibrated 11×11 Poisson Grid · MoneyPuck xG/HD-xG & GSAx/60 · Live Goalies (DFO + ESPN) · Single-Best-Side · Strict `.shift(1)`
 
 ⚡ **Slate Pulse:** 9 Games (7 Open Pre-Game · 1 Live · 1 Final) · 🎯 **4 Open +EV Plays** (2 ⭐ Sweet Spot) · 👀 7 Leans · ⚠️ 7 B2B
 
@@ -37,7 +37,7 @@
 | Matchup (CT) | Model vs Book | Plays & Leans |
 | :--- | :---: | :--- |
 | **OTT @ CHI**<br>*🏁 5–2*<br>🥅 ✅Ullmark / ✅Commesso | 🐶 **OTT 60%** (+225)<br>Tot **5.9** vs 5.5 | 🔒 *Pass (Locked)* |
-| **PHI @ BOS**<br>*🔴 17:09 - 3rd* · ⚠️BOS B2B<br>🥅 ✅Kolosov / ✅Swayman | 👑 **PHI 59%** (-108)<br>Tot **6.4** vs 6.5 | 🔒 **PHI ML (-108)** `+16.7% EV` |
+| **PHI @ BOS**<br>*🔴 12:18 - 3rd* · ⚠️BOS B2B<br>🥅 ✅Kolosov / ✅Swayman | 👑 **PHI 59%** (-108)<br>Tot **6.4** vs 6.5 | 🔒 **PHI ML (-108)** `+16.7% EV` |
 | **TBL @ DET**<br>*4:00 PM CT* · ⚠️TBL B2B<br>🥅 🟡Sogaard / 🟡Gibson | 👑 **TBL 54%** (-112)<br>Tot **6.2** vs 6.5 | 👀 *TBL ML (-112)* · `+3.1%` |
 | **DAL @ WPG**<br>*4:00 PM CT* · ⚠️DAL ⚠️WPG B2B<br>🥅 ✅DeSmith / 🟡Daws | 👑 **DAL 51%** (-120)<br>Tot **6.0** vs 5.5 | — *(Pass)* |
 | **LAK @ BUF**<br>*5:00 PM CT* · ⚠️LAK B2B<br>🥅 🟡George / 🟡Luukkonen | 👑 **BUF 54%** (-166)<br>Tot **6.3** vs 6.5 | 👀 *LAK +1.5 (-185)* · `+5.1%`<br>🐶 **LAK ML (+140)** · `+10.0% EV` ⭐ |
