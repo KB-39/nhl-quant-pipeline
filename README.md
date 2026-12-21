@@ -2,14 +2,14 @@
 
 ![Status](https://img.shields.io/badge/Status-LIVE-16a34a?style=flat-square) ![Slate ET](https://img.shields.io/badge/Slate%20ET-2026--12--21-0284c7?style=flat-square) ![Live P&L](https://img.shields.io/badge/Live%20P%26L-%2B11.02u-brightgreen?style=flat-square) ![OOF ML Acc](https://img.shields.io/badge/OOF%20ML%20Acc-56.8%25-7c3aed?style=flat-square) ![Sample](https://img.shields.io/badge/Sample-3%2C380%20Games-334155?style=flat-square)
 
-**Last Sync:** Dec 21, 2026 · 4:07 PM CT | **Engine:** Coherent Calibrated 11×11 Poisson Grid · MoneyPuck xG/HD-xG & GSAx/60 · Live Goalies (DFO + ESPN) · Single-Best-Side · Strict `.shift(1)`
+**Last Sync:** Dec 21, 2026 · 5:14 PM CT | **Engine:** Coherent Calibrated 11×11 Poisson Grid · MoneyPuck xG/HD-xG & GSAx/60 · Live Goalies (DFO + ESPN) · Single-Best-Side · Strict `.shift(1)`
 
 ⚡ **Slate Pulse:** 5 Games (4 Open Pre-Game · 1 Final) · 🎯 **2 Open +EV Plays** (1 ⭐ Sweet Spot) · 👀 2 Leans · ⚠️ 1 B2B
 
 ---
 
 ### 🎯 Active +EV Action Card (Open Pre-Game)
-- ⚔️ **CAR -1.5 (+154)** · **+12.0% EV** 💎<br>  *CAR @ VGK (9:00 PM CT)* · 🥅 🟡Bussi/✅Hill · `Risk 1.00u → +1.54u`
+- ⚔️ **CAR -1.5 (+160)** · **+14.1% EV** 💎<br>  *CAR @ VGK (9:00 PM CT)* · 🥅 🟡Bussi/✅Hill · `Risk 1.00u → +1.60u`
 - 🛡️ **STL +1.5 (-135)** · **+7.0% EV** 🔥<br>  *STL @ FLA (6:00 PM CT)* · 🥅 ✅Binnington/✅Markstrom · `Risk 1.35u → +1.00u`
 
 *Open Ticket Exposure: **2.35u** across **2** qualifying play(s)*
@@ -38,7 +38,7 @@
 | **STL @ FLA**<br>*6:00 PM CT*<br>🥅 ✅Binnington / ✅Markstrom | 👑 **FLA 61%** (-225)<br>Tot **6.6** vs 6.5 | 🛡️ **STL +1.5 (-135)** · `+7.0% EV` 🔥 |
 | **CBJ @ PHI**<br>*6:00 PM CT* · ⚠️PHI B2B<br>🥅 ✅Talbot / ✅Woll | 👑 **CBJ 55%** (-112)<br>Tot **5.9** vs 5.5 | 👀 *CBJ ML (-112)* · `+3.2%` |
 | **UTA @ VAN**<br>*8:00 PM CT*<br>🥅 🟡Vejmelka / ✅Merilainen | 👑 **UTA 74%** (-290)<br>Tot **6.2** vs 6.5 | — *(Pass)* |
-| **CAR @ VGK**<br>*9:00 PM CT*<br>🥅 🟡Bussi / ✅Hill | 👑 **CAR 67%** (-162)<br>Tot **6.5** vs 6.5 | ⚔️ **CAR -1.5 (+154)** · `+12.0% EV` 💎<br>👀 *CAR ML (-162)* · `+8.2%` |
+| **CAR @ VGK**<br>*9:00 PM CT*<br>🥅 🟡Bussi / ✅Hill | 👑 **CAR 67%** (-162)<br>Tot **6.5** vs 6.5 | ⚔️ **CAR -1.5 (+160)** · `+14.1% EV` 💎<br>👀 *CAR ML (-162)* · `+8.2%` |
 
 > **Legend:** 💎 Diamond (≥11% EV) • ⭐ Sweet Spot (≥8% EV) • 🔥 Strong (≥5% EV) • 👀 Watchlist Lean *(unbet/chalk-capped)* • 🔒 Locked/Started • 🛡️ Dog Cover • ⚔️ Fav Cover • 🔺 Over • 🔻 Under • 👑 Fav • 🐶 Dog • 🥅 Goalies (✅Conf 🟡Prob 🔄Proj)
 
@@ -85,7 +85,7 @@
 | **NJD @ NYR**<br>*6:00 PM CT*<br>🥅 🟡Hellebuyck / 🟡Korpisalo | 👑 **NJD 63%** (-162)<br>Tot **6.5** vs 6.5 | 👀 *NJD -1.5 (+160)* · `+4.0%`<br>👀 *NJD ML (-162)* · `+1.8%` |
 | **BUF @ PIT**<br>*6:00 PM CT*<br>🥅 🟡Luukkonen / 🟡Murashov | 👑 **PIT 52%** (-102)<br>Tot **6.4** vs 6.5 | 👀 *PIT +1.5 (-245)* · `+1.9%`<br>👀 *UNDER 6.5 (+105)* · `+2.5%`<br>👀 *PIT ML (-102)* · `+2.0%` |
 | **MTL @ CBJ**<br>*6:00 PM CT* · ⚠️CBJ B2B<br>🥅 🟡Fowler / 🟡Greaves | 👑 **MTL 70%** (-162)<br>Tot **6.2** vs 6.5 | ⚔️ **MTL -1.5 (+154)** · `+18.8% EV` 💎<br>👀 *MTL ML (-162)* · `+13.4%` |
-| **TOR @ DET**<br>*6:00 PM CT* · ⚠️TOR B2B<br>🥅 🟡Stolarz / ✅Postava | 👑 **DET 61%** (-148)<br>Tot **5.8** vs 5.5 | 👀 *DET ML (-148)* · `+2.4%` |
+| **TOR @ DET**<br>*6:00 PM CT* · ⚠️TOR B2B<br>🥅 🟡Stolarz / ✅Postava | 👑 **DET 61%** (-155)<br>Tot **5.8** vs 5.5 | 👀 *DET ML (-155)* · `+1.0%` |
 | **WPG @ NSH**<br>*7:00 PM CT*<br>🥅 🟡Skinner / 🟡Saros | 👑 **NSH 65%** (-148)<br>Tot **6.4** vs 5.5 | ⚔️ **NSH -1.5 (+170)** · `+13.2% EV` 💎<br>👀 *OVER 5.5 (-135)* · `+1.2%`<br>👀 *NSH ML (-148)* · `+8.8%` |
 | **CGY @ DAL**<br>*7:00 PM CT*<br>🥅 🟡Wolf / 🟡Oettinger | 👑 **DAL 66%** (-245)<br>Tot **6.1** vs 5.5 | 👀 *CGY +1.5 (-130)* · `+2.8%`<br>👀 *OVER 5.5 (-115)* · `+1.6%` |
 | **LAK @ MIN**<br>*7:00 PM CT*<br>🥅 🟡Forsberg / ✅Wallstedt | 👑 **MIN 67%** (-192)<br>Tot **6.1** vs 5.5 | 👀 *MIN -1.5 (+136)* · `+2.0%`<br>👀 *MIN ML (-192)* · `+1.5%` |
