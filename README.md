@@ -2,20 +2,19 @@
 
 ![Status](https://img.shields.io/badge/Status-LIVE-16a34a?style=flat-square) ![Slate ET](https://img.shields.io/badge/Slate%20ET-2026--12--22-0284c7?style=flat-square) ![Live P&L](https://img.shields.io/badge/Live%20P%26L-%2B11.02u-brightgreen?style=flat-square) ![OOF ML Acc](https://img.shields.io/badge/OOF%20ML%20Acc-56.9%25-7c3aed?style=flat-square) ![Sample](https://img.shields.io/badge/Sample-3%2C384%20Games-334155?style=flat-square)
 
-**Last Sync:** Dec 22, 2026 · 5:23 PM CT | **Engine:** Coherent Calibrated 11×11 Poisson Grid · MoneyPuck xG/HD-xG & GSAx/60 · Live Goalies (DFO + ESPN) · Single-Best-Side · Strict `.shift(1)`
+**Last Sync:** Dec 22, 2026 · 5:24 PM CT | **Engine:** Coherent Calibrated 11×11 Poisson Grid · MoneyPuck xG/HD-xG & GSAx/60 · Live Goalies (DFO + ESPN) · Single-Best-Side · Strict `.shift(1)`
 
-⚡ **Slate Pulse:** 11 Games (11 Open Pre-Game) · 🎯 **5 Open +EV Plays** (4 ⭐ Sweet Spot) · 👀 9 Leans · ⚠️ 4 B2B
+⚡ **Slate Pulse:** 11 Games (11 Open Pre-Game) · 🎯 **4 Open +EV Plays** (2 ⭐ Sweet Spot) · 👀 5 Leans · ⚠️ 4 B2B
 
 ---
 
 ### 🎯 Active +EV Action Card (Open Pre-Game)
-- ⚔️ **MTL -1.5 (+154)** · **+14.8% EV** 💎<br>  *MTL @ CBJ (6:00 PM CT)* · 🥅 ✅Fowler/✅Greaves · `Risk 1.00u → +1.54u`
-- 👑 **SJS ML (-122)** · **+11.8% EV** 💎<br>  *SJS @ SEA (8:40 PM CT)* · 🥅 ✅Nedeljkovic/🟡Grubauer · `Risk 1.22u → +1.00u`
-- ⚔️ **NSH -1.5 (+160)** · **+9.8% EV** 💎<br>  *WPG @ NSH (7:00 PM CT)* · 🥅 🟡Skinner/✅Saros · `Risk 1.00u → +1.60u`
-- 🔻 **SJS/SEA UNDER 6.5 (+120)** · **+7.3% EV** ⭐<br>  *SJS @ SEA (8:40 PM CT)* · 🥅 ✅Nedeljkovic/🟡Grubauer · `Risk 1.00u → +1.20u`
-- 🛡️ **STL +1.5 (-135)** · **+5.5% EV** 🔥<br>  *STL @ TBL (6:00 PM CT)* · 🥅 ✅Hofer/✅Vasilevskiy · `Risk 1.35u → +1.00u`
+- ⚔️ **MTL -1.5 (+154)** · **+8.4% EV** ⭐<br>  *MTL @ CBJ (6:00 PM CT)* · 🥅 ✅Fowler/✅Greaves · `Risk 1.00u → +1.54u`
+- 👑 **SJS ML (-122)** · **+6.5% EV** ⭐<br>  *SJS @ SEA (8:40 PM CT)* · 🥅 ✅Nedeljkovic/🟡Grubauer · `Risk 1.22u → +1.00u`
+- 🔻 **SJS/SEA UNDER 6.5 (+120)** · **+5.2% EV** 🔥<br>  *SJS @ SEA (8:40 PM CT)* · 🥅 ✅Nedeljkovic/🟡Grubauer · `Risk 1.00u → +1.20u`
+- ⚔️ **NSH -1.5 (+160)** · **+5.1% EV** 🔥<br>  *WPG @ NSH (7:00 PM CT)* · 🥅 🟡Skinner/✅Saros · `Risk 1.00u → +1.60u`
 
-*Open Ticket Exposure: **5.57u** across **5** qualifying play(s)*
+*Open Ticket Exposure: **4.22u** across **4** qualifying play(s)*
 
 ---
 
@@ -37,17 +36,17 @@
 
 | Matchup (CT) | Model vs Book | Plays & Leans |
 | :--- | :---: | :--- |
-| **STL @ TBL**<br>*6:00 PM CT* · ⚠️STL B2B<br>🥅 ✅Hofer / ✅Vasilevskiy | 👑 **TBL 63%** (-238)<br>Tot **6.1** vs 5.5 | 🛡️ **STL +1.5 (-135)** · `+5.5% EV` 🔥 |
-| **BOS @ NYI**<br>*6:00 PM CT*<br>🥅 ✅Swayman / ✅Varlamov | 👑 **NYI 52%** (-105)<br>Tot **6.7** vs 6.5 | 👀 *NYI ML (-105)* · `+1.7%` |
-| **NJD @ NYR**<br>*6:00 PM CT*<br>🥅 ✅Hellebuyck / ✅Korpisalo | 👑 **NJD 62%** (-155)<br>Tot **6.5** vs 6.5 | 👀 *NJD ML (-155)* · `+1.7%` |
-| **BUF @ PIT**<br>*6:00 PM CT*<br>🥅 🟡Ellis / ✅Murashov | 👑 **BUF 50%** (-118)<br>Tot **6.3** vs 6.5 | 👀 *UNDER 6.5 (+105)* · `+3.0%` |
-| **MTL @ CBJ**<br>*6:00 PM CT* · ⚠️CBJ B2B<br>🥅 ✅Fowler / ✅Greaves | 👑 **MTL 69%** (-162)<br>Tot **6.1** vs 6.5 | ⚔️ **MTL -1.5 (+154)** · `+14.8% EV` 💎<br>👀 *MTL ML (-162)* · `+11.0%` |
-| **TOR @ DET**<br>*6:00 PM CT* · ⚠️TOR B2B<br>🥅 🟡Stolarz / ✅Postava | 👑 **DET 61%** (-155)<br>Tot **5.9** vs 5.5 | — *(Pass)* |
-| **WPG @ NSH**<br>*7:00 PM CT*<br>🥅 🟡Skinner / ✅Saros | 👑 **NSH 65%** (-166)<br>Tot **6.4** vs 6.5 | ⚔️ **NSH -1.5 (+160)** · `+9.8% EV` 💎<br>👀 *NSH ML (-166)* · `+4.9%` |
-| **CGY @ DAL**<br>*7:00 PM CT*<br>🥅 ✅Wolf / ✅Oettinger | 👑 **DAL 65%** (-230)<br>Tot **6.2** vs 5.5 | 👀 *CGY +1.5 (-135)* · `+2.2%`<br>👀 *OVER 5.5 (-115)* · `+1.9%` |
-| **LAK @ MIN**<br>*7:00 PM CT*<br>🥅 ✅Forsberg / ✅Wallstedt | 👑 **MIN 68%** (-205)<br>Tot **6.1** vs 6.5 | — *(Pass)* |
-| **VGK @ ANA**<br>*8:30 PM CT* · ⚠️VGK B2B<br>🥅 ✅Hart / ✅Husso | 👑 **VGK 50%** (-118)<br>Tot **6.4** vs 6.5 | 👀 *UNDER 6.5 (+105)* · `+2.2%` |
-| **SJS @ SEA**<br>*8:40 PM CT*<br>🥅 ✅Nedeljkovic / 🟡Grubauer | 👑 **SJS 61%** (-122)<br>Tot **6.3** vs 6.5 | 👀 *SJS -1.5 (+180)* · `+9.6%`<br>🔻 **UNDER 6.5 (+120)** · `+7.3% EV` ⭐<br>👑 **SJS ML (-122)** · `+11.8% EV` 💎 |
+| **STL @ TBL**<br>*6:00 PM CT* · ⚠️STL B2B<br>🥅 ✅Hofer / ✅Vasilevskiy | 👑 **TBL 65%** (-238)<br>Tot **6.1** vs 5.5 | 👀 *STL +1.5 (-135)* · `+2.4%` |
+| **BOS @ NYI**<br>*6:00 PM CT*<br>🥅 ✅Swayman / ✅Varlamov | 👑 **NYI 51%** (-105)<br>Tot **6.7** vs 6.5 | — *(Pass)* |
+| **NJD @ NYR**<br>*6:00 PM CT*<br>🥅 ✅Hellebuyck / ✅Korpisalo | 👑 **NJD 61%** (-155)<br>Tot **6.5** vs 6.5 | — *(Pass)* |
+| **BUF @ PIT**<br>*6:00 PM CT*<br>🥅 🟡Ellis / ✅Murashov | 👑 **BUF 51%** (-118)<br>Tot **6.3** vs 6.5 | 👀 *UNDER 6.5 (+105)* · `+1.7%` |
+| **MTL @ CBJ**<br>*6:00 PM CT* · ⚠️CBJ B2B<br>🥅 ✅Fowler / ✅Greaves | 👑 **MTL 66%** (-162)<br>Tot **6.1** vs 6.5 | ⚔️ **MTL -1.5 (+154)** · `+8.4% EV` ⭐<br>👀 *MTL ML (-162)* · `+6.2%` |
+| **TOR @ DET**<br>*6:00 PM CT* · ⚠️TOR B2B<br>🥅 🟡Stolarz / ✅Postava | 👑 **DET 60%** (-155)<br>Tot **5.9** vs 5.5 | — *(Pass)* |
+| **WPG @ NSH**<br>*7:00 PM CT*<br>🥅 🟡Skinner / ✅Saros | 👑 **NSH 64%** (-166)<br>Tot **6.4** vs 6.5 | ⚔️ **NSH -1.5 (+160)** · `+5.1% EV` 🔥<br>👀 *NSH ML (-166)* · `+2.0%` |
+| **CGY @ DAL**<br>*7:00 PM CT*<br>🥅 ✅Wolf / ✅Oettinger | 👑 **DAL 65%** (-230)<br>Tot **6.2** vs 5.5 | — *(Pass)* |
+| **LAK @ MIN**<br>*7:00 PM CT*<br>🥅 ✅Forsberg / ✅Wallstedt | 👑 **MIN 67%** (-205)<br>Tot **6.1** vs 6.5 | — *(Pass)* |
+| **VGK @ ANA**<br>*8:30 PM CT* · ⚠️VGK B2B<br>🥅 ✅Hart / ✅Husso | 👑 **VGK 51%** (-118)<br>Tot **6.4** vs 6.5 | — *(Pass)* |
+| **SJS @ SEA**<br>*8:40 PM CT*<br>🥅 ✅Nedeljkovic / 🟡Grubauer | 👑 **SJS 59%** (-122)<br>Tot **6.3** vs 6.5 | 👀 *SJS -1.5 (+180)* · `+5.0%`<br>🔻 **UNDER 6.5 (+120)** · `+5.2% EV` 🔥<br>👑 **SJS ML (-122)** · `+6.5% EV` ⭐ |
 
 > **Legend:** 💎 Diamond (≥11% EV) • ⭐ Sweet Spot (≥8% EV) • 🔥 Strong (≥5% EV) • 👀 Watchlist Lean *(unbet/chalk-capped)* • 🔒 Locked/Started • 🛡️ Dog Cover • ⚔️ Fav Cover • 🔺 Over • 🔻 Under • 👑 Fav • 🐶 Dog • 🥅 Goalies (✅Conf 🟡Prob 🔄Proj)
 
@@ -91,17 +90,17 @@
 
 | Matchup | Proj Score (Reg) | Model Total (Final) | Book Total | Total Edge | Model Spread | Book PL | Book ML (A/H) | Home Win % | Goalies (Away vs Home) |
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
-| **STL @ TBL** | 2.5 - 3.2 | 6.1 | 5.5 | **Over +0.6** | TBL -0.7 | TBL -1.5 | `STL +195 / TBL -238` | 63.1% | ✅J. Hofer vs ✅A. Vasilevskiy |
-| **BOS @ NYI** | 3.1 - 3.3 | 6.7 | 6.5 | **Over +0.2** | NYI -0.2 | NYI +1.5 | `BOS -115 / NYI -105` | 52.1% | ✅J. Swayman vs ✅S. Varlamov |
-| **NJD @ NYR** | 3.5 - 2.7 | 6.5 | 6.5 | **Over +0.0** | NYR +0.8 | NYR +1.5 | `NJD -155 / NYR +130` | 38.2% | ✅C. Hellebuyck vs ✅J. Korpisalo |
-| **BUF @ PIT** | 2.9 - 3.0 | 6.3 | 6.5 | **Under -0.2** | PIT -0.0 | PIT +1.5 | `BUF -118 / PIT -102` | 49.7% | 🟡C. Ellis vs ✅S. Murashov |
-| **MTL @ CBJ** | 3.5 - 2.2 | 6.1 | 6.5 | **Under -0.4** | CBJ +1.3 | CBJ +1.5 | `MTL -162 / CBJ +136` | 31.4% | ✅J. Fowler vs ✅J. Greaves |
-| **TOR @ DET** | 2.4 - 3.1 | 5.9 | 5.5 | **Over +0.4** | DET -0.7 | DET -1.5 | `TOR +130 / DET -155` | 60.9% | 🟡A. Stolarz vs ✅M. Postava |
-| **WPG @ NSH** | 2.5 - 3.6 | 6.4 | 6.5 | **Under -0.1** | NSH -1.0 | NSH -1.5 | `WPG +140 / NSH -166` | 65.4% | 🟡S. Skinner vs ✅J. Saros |
-| **CGY @ DAL** | 2.5 - 3.3 | 6.2 | 5.5 | **Over +0.7** | DAL -0.8 | DAL -1.5 | `CGY +190 / DAL -230` | 64.7% | ✅D. Wolf vs ✅J. Oettinger |
-| **LAK @ MIN** | 2.3 - 3.4 | 6.1 | 6.5 | **Under -0.4** | MIN -1.1 | MIN -1.5 | `LAK +170 / MIN -205` | 67.5% | ✅A. Forsberg vs ✅J. Wallstedt |
-| **VGK @ ANA** | 3.0 - 3.0 | 6.4 | 6.5 | **Under -0.1** | ANA +0.0 | ANA +1.5 | `VGK -118 / ANA -102` | 49.5% | ✅C. Hart vs ✅V. Husso |
-| **SJS @ SEA** | 3.4 - 2.6 | 6.3 | 6.5 | **Under -0.2** | SEA +0.8 | SEA +1.5 | `SJS -122 / SEA +102` | 38.6% | ✅A. Nedeljkovic vs 🟡P. Grubauer |
+| **STL @ TBL** | 2.5 - 3.2 | 6.1 | 5.5 | **Over +0.6** | TBL -0.7 | TBL -1.5 | `STL +195 / TBL -238` | 64.6% | ✅J. Hofer vs ✅A. Vasilevskiy |
+| **BOS @ NYI** | 3.1 - 3.3 | 6.7 | 6.5 | **Over +0.2** | NYI -0.2 | NYI +1.5 | `BOS -115 / NYI -105` | 51.0% | ✅J. Swayman vs ✅S. Varlamov |
+| **NJD @ NYR** | 3.5 - 2.7 | 6.5 | 6.5 | **Over +0.0** | NYR +0.8 | NYR +1.5 | `NJD -155 / NYR +130` | 39.3% | ✅C. Hellebuyck vs ✅J. Korpisalo |
+| **BUF @ PIT** | 2.9 - 3.0 | 6.3 | 6.5 | **Under -0.2** | PIT -0.0 | PIT +1.5 | `BUF -118 / PIT -102` | 49.2% | 🟡C. Ellis vs ✅S. Murashov |
+| **MTL @ CBJ** | 3.5 - 2.2 | 6.1 | 6.5 | **Under -0.4** | CBJ +1.3 | CBJ +1.5 | `MTL -162 / CBJ +136` | 34.4% | ✅J. Fowler vs ✅J. Greaves |
+| **TOR @ DET** | 2.4 - 3.1 | 5.9 | 5.5 | **Over +0.4** | DET -0.7 | DET -1.5 | `TOR +130 / DET -155` | 60.1% | 🟡A. Stolarz vs ✅M. Postava |
+| **WPG @ NSH** | 2.5 - 3.6 | 6.4 | 6.5 | **Under -0.1** | NSH -1.0 | NSH -1.5 | `WPG +140 / NSH -166` | 63.6% | 🟡S. Skinner vs ✅J. Saros |
+| **CGY @ DAL** | 2.5 - 3.3 | 6.2 | 5.5 | **Over +0.7** | DAL -0.8 | DAL -1.5 | `CGY +190 / DAL -230` | 65.5% | ✅D. Wolf vs ✅J. Oettinger |
+| **LAK @ MIN** | 2.3 - 3.4 | 6.1 | 6.5 | **Under -0.4** | MIN -1.1 | MIN -1.5 | `LAK +170 / MIN -205` | 66.5% | ✅A. Forsberg vs ✅J. Wallstedt |
+| **VGK @ ANA** | 3.0 - 3.0 | 6.4 | 6.5 | **Under -0.1** | ANA +0.0 | ANA +1.5 | `VGK -118 / ANA -102` | 49.1% | ✅C. Hart vs ✅V. Husso |
+| **SJS @ SEA** | 3.4 - 2.6 | 6.3 | 6.5 | **Under -0.2** | SEA +0.8 | SEA +1.5 | `SJS -122 / SEA +102` | 41.5% | ✅A. Nedeljkovic vs 🟡P. Grubauer |
 
 </details>
 
