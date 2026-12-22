@@ -4630,11 +4630,12 @@ from sklearn.preprocessing import StandardScaler
 import config
 import features
 
-CAL_VERSION = 18
+CAL_VERSION = 19
 ALPHA_GRID = np.logspace(1.5, 4.5, 28)
 C_GRID = np.logspace(-3.5, -0.3, 18)
 MODEL_ML_PKL = config.MODELS_DIR / "model_ml.pkl"
 TRAIN_DECAY_SCALE_GAMES = 1600.0
+TOT_SHIFT_DECAY_SCALE_GAMES = 450.0
 
 SIDE_TRAIN_COLS = [c for c in features.SIDE_FEATURE_COLS if c != "def_goalie_sv_pct"]
 TOTAL_TRAIN_COLS = [c for c in features.TOTAL_FEATURE_COLS if c != "tot_goalie_sv_combined"]
@@ -4873,6 +4874,10 @@ def _fit_calibration_params(
     rec_w = np.exp(-age / 750.0)
     rec_w = rec_w / np.mean(rec_w)
 
+    # Faster recency solely for 1-parameter scalar scoring-environment level shift
+    rec_w_shift = np.exp(-age / TOT_SHIFT_DECAY_SCALE_GAMES)
+    rec_w_shift = rec_w_shift / np.mean(rec_w_shift)
+
     lam_sum = raw_h + raw_a
     raw_diff = raw_h - raw_a
     k = np.arange(0, config.POISSON_MAX_GOALS + 1)
@@ -4986,7 +4991,7 @@ def _fit_calibration_params(
 
     def _tot_shift_for_w(w_sum: float) -> float:
         comb_raw = (1.0 - w_sum) * raw_t + w_sum * lam_sum
-        return float(np.clip(np.average(obs_tot - comb_raw, weights=rec_w), -0.75, 0.75))
+        return float(np.clip(np.average(obs_tot - comb_raw, weights=rec_w_shift), -0.75, 0.75))
 
     def tot_obj(params: np.ndarray) -> float:
         w_sum, disp_v, a_p, b_p = (
@@ -4996,7 +5001,7 @@ def _fit_calibration_params(
             float(params[3]),
         )
         comb_raw = (1.0 - w_sum) * raw_t + w_sum * lam_sum
-        sh_v = float(np.clip(np.average(obs_tot - comb_raw, weights=rec_w), -0.75, 0.75))
+        sh_v = float(np.clip(np.average(obs_tot - comb_raw, weights=rec_w_shift), -0.75, 0.75))
         lam_c = np.clip(comb_raw + sh_v, 3.5, 9.5)
 
         t_arr, pmf = _nb_pmf_matrix(lam_c, disp=disp_v)
@@ -5100,6 +5105,7 @@ def _evaluate_calibrated_oos(
     ml_acc = float(np.mean((cal_home_ml >= 0.50).astype(int) == y_home_win))
     ml_brier = float(brier_score_loss(y_home_win, cal_home_ml))
     ml_logloss = float(log_loss(y_home_win, cal_home_ml))
+    home_bias_pp = round(float((cal_home_ml.mean() - y_home_win.mean()) * 100.0), 2)
 
     y_home_m15 = ((h_sc - a_sc) >= 2.0).astype(int)
     y_away_m15 = ((a_sc - h_sc) >= 2.0).astype(int)
@@ -5121,6 +5127,7 @@ def _evaluate_calibrated_oos(
             )
 
     tot_actual = h_sc + a_sc
+    total_bias_goals = round(float(lam_t.mean() - tot_actual.mean()), 3)
     pa_t, pb_t = cal["tot_platt_a"], cal["tot_platt_b"]
     disp_t = float(cal.get("tot_disp", 1.0))
     p55 = _platt_calibrated_over_probs(lam_t, 5.5, pa_t, pb_t, disp=disp_t)
@@ -5155,12 +5162,16 @@ def _evaluate_calibrated_oos(
             "cal_ot_so_pct": round(float(cal_tie.mean() * 100.0), 1),
             "obs_2plus_margin_pct": round(float((np.abs(h_sc - a_sc) >= 2.0).mean() * 100.0), 1),
             "cal_2plus_margin_pct": round(float((cal_h2p + cal_a2p).mean() * 100.0), 1),
+            "home_bias_pp": home_bias_pp,
+            "total_bias_goals": total_bias_goals,
         },
         "validation": {
             "oof_games": int(len(sub)),
             "ml_accuracy_pct": round(ml_acc * 100.0, 1),
             "ml_brier": round(ml_brier, 4),
             "ml_log_loss": round(ml_logloss, 4),
+            "home_bias_pp": home_bias_pp,
+            "total_bias_goals": total_bias_goals,
             "pl_home_m15_brier": round(pl_h_brier, 4),
             "pl_away_m15_brier": round(pl_a_brier, 4),
             "ou55_accuracy_pct": ou_summary[0]["acc_pct"],
@@ -5311,7 +5322,7 @@ def train_models(feat_df: pd.DataFrame) -> Dict[str, Any]:
             "train_mean_target": round(float(y_home.mean()), 4),
             "train_mean_pred": round(float(pred_h_in.mean()), 4),
             **cv_metrics["home_cv"],
-            "features": list(X_home.columns),
+            "features": list(X_u_all.columns),
             "weights": goal_weights,
         },
         "away_model": {
@@ -5320,7 +5331,7 @@ def train_models(feat_df: pd.DataFrame) -> Dict[str, Any]:
             "train_mean_target": round(float(y_away.mean()), 4),
             "train_mean_pred": round(float(pred_a_in.mean()), 4),
             **cv_metrics["away_cv"],
-            "features": list(X_away.columns),
+            "features": list(X_u_all.columns),
             "weights": goal_weights,
         },
         "ml_model": {
@@ -5348,11 +5359,11 @@ def train_models(feat_df: pd.DataFrame) -> Dict[str, Any]:
     val = audit["validation"]
     cal = audit["calibration"]
     print(
-        f"[model] Side CV MAE={cv_metrics['side_cv_mae']} (alpha={alpha_goal:.1f}) | "
+        f"[model] v{CAL_VERSION} Side CV MAE={cv_metrics['side_cv_mae']} (alpha={alpha_goal:.1f}) | "
         f"Total CV MAE={cv_metrics['tot_cv']['cv_mae']} (alpha_tot={alpha_total:.1f}) | "
-        f"OOS ML Acc={val['ml_accuracy_pct']}% (Brier={val['ml_brier']}, LogLoss={val['ml_log_loss']}) | "
-        f"ml_C={best_c:.5f}, margin=({cal['margin_intercept']},{cal['margin_slope']}), temp=({cal['temp_a']},{cal['temp_b']}), "
-        f"tot=(w_sum={cal['tot_w_sum']}, disp={cal['tot_disp']}, platt=({cal['tot_platt_a']},{cal['tot_platt_b']}))"
+        f"OOS ML Acc={val['ml_accuracy_pct']}% (Brier={val['ml_brier']}, LogLoss={val['ml_log_loss']}, "
+        f"HomeBias={val['home_bias_pp']:+.2f}pp, TotBias={val['total_bias_goals']:+.3f}g) | "
+        f"tot=(w_sum={cal['tot_w_sum']}, shift={cal['tot_mean_shift']}, disp={cal['tot_disp']})"
     )
     return meta
 

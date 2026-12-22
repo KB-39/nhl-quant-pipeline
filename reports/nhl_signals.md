@@ -1,8 +1,8 @@
 # 🏒 NHL Quantitative Betting Dashboard
 
-![Status](https://img.shields.io/badge/Status-LIVE-16a34a?style=flat-square) ![Slate ET](https://img.shields.io/badge/Slate%20ET-2026--12--22-0284c7?style=flat-square) ![Live P&L](https://img.shields.io/badge/Live%20P%26L-%2B11.02u-brightgreen?style=flat-square) ![OOF ML Acc](https://img.shields.io/badge/OOF%20ML%20Acc-56.8%25-7c3aed?style=flat-square) ![Sample](https://img.shields.io/badge/Sample-3%2C384%20Games-334155?style=flat-square)
+![Status](https://img.shields.io/badge/Status-LIVE-16a34a?style=flat-square) ![Slate ET](https://img.shields.io/badge/Slate%20ET-2026--12--22-0284c7?style=flat-square) ![Live P&L](https://img.shields.io/badge/Live%20P%26L-%2B11.02u-brightgreen?style=flat-square) ![OOF ML Acc](https://img.shields.io/badge/OOF%20ML%20Acc-56.9%25-7c3aed?style=flat-square) ![Sample](https://img.shields.io/badge/Sample-3%2C384%20Games-334155?style=flat-square)
 
-**Last Sync:** Dec 22, 2026 · 5:21 PM CT | **Engine:** Coherent Calibrated 11×11 Poisson Grid · MoneyPuck xG/HD-xG & GSAx/60 · Live Goalies (DFO + ESPN) · Single-Best-Side · Strict `.shift(1)`
+**Last Sync:** Dec 22, 2026 · 5:23 PM CT | **Engine:** Coherent Calibrated 11×11 Poisson Grid · MoneyPuck xG/HD-xG & GSAx/60 · Live Goalies (DFO + ESPN) · Single-Best-Side · Strict `.shift(1)`
 
 ⚡ **Slate Pulse:** 11 Games (11 Open Pre-Game) · 🎯 **5 Open +EV Plays** (4 ⭐ Sweet Spot) · 👀 9 Leans · ⚠️ 4 B2B
 
@@ -38,7 +38,7 @@
 | Matchup (CT) | Model vs Book | Plays & Leans |
 | :--- | :---: | :--- |
 | **STL @ TBL**<br>*6:00 PM CT* · ⚠️STL B2B<br>🥅 ✅Hofer / ✅Vasilevskiy | 👑 **TBL 63%** (-238)<br>Tot **6.1** vs 5.5 | 🛡️ **STL +1.5 (-135)** · `+5.5% EV` 🔥 |
-| **BOS @ NYI**<br>*6:00 PM CT*<br>🥅 ✅Swayman / ✅Varlamov | 👑 **NYI 52%** (-105)<br>Tot **6.6** vs 6.5 | 👀 *NYI ML (-105)* · `+1.7%` |
+| **BOS @ NYI**<br>*6:00 PM CT*<br>🥅 ✅Swayman / ✅Varlamov | 👑 **NYI 52%** (-105)<br>Tot **6.7** vs 6.5 | 👀 *NYI ML (-105)* · `+1.7%` |
 | **NJD @ NYR**<br>*6:00 PM CT*<br>🥅 ✅Hellebuyck / ✅Korpisalo | 👑 **NJD 62%** (-155)<br>Tot **6.5** vs 6.5 | 👀 *NJD ML (-155)* · `+1.7%` |
 | **BUF @ PIT**<br>*6:00 PM CT*<br>🥅 🟡Ellis / ✅Murashov | 👑 **BUF 50%** (-118)<br>Tot **6.3** vs 6.5 | 👀 *UNDER 6.5 (+105)* · `+3.0%` |
 | **MTL @ CBJ**<br>*6:00 PM CT* · ⚠️CBJ B2B<br>🥅 ✅Fowler / ✅Greaves | 👑 **MTL 69%** (-162)<br>Tot **6.1** vs 6.5 | ⚔️ **MTL -1.5 (+154)** · `+14.8% EV` 💎<br>👀 *MTL ML (-162)* · `+11.0%` |
@@ -92,7 +92,7 @@
 | Matchup | Proj Score (Reg) | Model Total (Final) | Book Total | Total Edge | Model Spread | Book PL | Book ML (A/H) | Home Win % | Goalies (Away vs Home) |
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
 | **STL @ TBL** | 2.5 - 3.2 | 6.1 | 5.5 | **Over +0.6** | TBL -0.7 | TBL -1.5 | `STL +195 / TBL -238` | 63.1% | ✅J. Hofer vs ✅A. Vasilevskiy |
-| **BOS @ NYI** | 3.1 - 3.3 | 6.6 | 6.5 | **Over +0.1** | NYI -0.2 | NYI +1.5 | `BOS -115 / NYI -105` | 52.1% | ✅J. Swayman vs ✅S. Varlamov |
+| **BOS @ NYI** | 3.1 - 3.3 | 6.7 | 6.5 | **Over +0.2** | NYI -0.2 | NYI +1.5 | `BOS -115 / NYI -105` | 52.1% | ✅J. Swayman vs ✅S. Varlamov |
 | **NJD @ NYR** | 3.5 - 2.7 | 6.5 | 6.5 | **Over +0.0** | NYR +0.8 | NYR +1.5 | `NJD -155 / NYR +130` | 38.2% | ✅C. Hellebuyck vs ✅J. Korpisalo |
 | **BUF @ PIT** | 2.9 - 3.0 | 6.3 | 6.5 | **Under -0.2** | PIT -0.0 | PIT +1.5 | `BUF -118 / PIT -102` | 49.7% | 🟡C. Ellis vs ✅S. Murashov |
 | **MTL @ CBJ** | 3.5 - 2.2 | 6.1 | 6.5 | **Under -0.4** | CBJ +1.3 | CBJ +1.5 | `MTL -162 / CBJ +136` | 31.4% | ✅J. Fowler vs ✅J. Greaves |
@@ -113,7 +113,7 @@
 | Validation Metric | Result |
 | :--- | :--- |
 | Unseen Holdout Sample | 1,410 Games (2024-10-04 to 2026-12-21) |
-| Moneyline Accuracy / Brier / LogLoss | **56.8%** · Brier 0.2387 · LogLoss 0.6698 |
+| Moneyline Accuracy / Brier / LogLoss | **56.9%** · Brier 0.2387 · LogLoss 0.6698 |
 | Totals (O/U 5.5) Accuracy | **58.9%** |
 | Goalie-Pull Calibration (τ=0.2449, ε=0.1263) | OT/SO: 23.9% vs 23.5% actual · 2+ Margin: 58.1% vs 58.2% actual |
 
@@ -122,8 +122,8 @@
 | Pred Prob Bucket | Games | Model Avg Win% | Actual Win% |
 | :--- | :--- | :--- | :--- |
 | <42% | 133 | 37.0% | 30.8% |
-| 42–50% | 338 | 46.7% | 47.3% |
-| 50–58% | 502 | 53.9% | 49.0% |
+| 42–50% | 337 | 46.6% | 47.2% |
+| 50–58% | 503 | 53.9% | 49.1% |
 | 58%+ | 437 | 63.6% | 65.2% |
 
 **Totals O/U Calibration (Unseen OOF):**
@@ -153,12 +153,12 @@ xychart-beta
 
 | Parameter | Value |
 | :--- | :--- |
-| Cal Version / Trained UTC | `v18` · `2026-12-22T20:27:54Z` |
+| Cal Version / Trained UTC | `v19` · `2026-12-22T23:23:05Z` |
 | Training Window | `2024-10-04` → `2026-12-21` (3,384 games) |
 | Reg Hyperparams | Goal α=`2448.4367` · ML C=`0.00276` · Total α=`2448.4367` |
 | Walk-Forward CV MAE | Side `1.4029` · Total `1.8601` |
 | ML Blend & Temp | `w_logit=0.5407` · `temp=(-0.06, 1.15)` · `margin=(-0.06, 1.35)` |
-| Totals Blend & NB | `w_sum=1.0` · `disp=1.2618` · `shift=0.3248` · `platt=(0.0899, 0.8861)` |
+| Totals Blend & NB | `w_sum=1.0` · `disp=1.2618` · `shift=0.3302` · `platt=(0.087, 0.8862)` |
 
 **Forward Log Integrity:** `102` pre-tip rows (`11` pending · `0` live · `91` graded · `0` stale past ungraded)
 
@@ -167,7 +167,7 @@ xychart-beta
 | Matchup | Book | 5v5 xG% (A/H) | Goalie SV% / GSAx / Adj (A vs H) | Inj Off/Def (A vs H) | Raw λ → Final λ |
 | :--- | :---: | :---: | :--- | :---: | :---: |
 | **STL @ TBL** | DraftKings | 49.4% / 52.0% | Hofer (0.910, +0.32, -0.23) vs Vasilevskiy (0.900, +0.08, -0.05) | `-0.00/-0.00` vs `-0.07/-0.00` | `2.7-3.3` (6.0) → `2.5-3.2` (6.1) |
-| **BOS @ NYI** | DraftKings | 47.7% / 48.2% | Swayman (0.894, -0.03, +0.08) vs Varlamov (0.899, +0.20, +0.10) | `-0.03/-0.02` vs `-0.10/-0.00` | `3.0-3.3` (6.3) → `3.1-3.3` (6.6) |
+| **BOS @ NYI** | DraftKings | 47.7% / 48.2% | Swayman (0.894, -0.03, +0.08) vs Varlamov (0.899, +0.20, +0.10) | `-0.03/-0.02` vs `-0.10/-0.00` | `3.0-3.3` (6.3) → `3.1-3.3` (6.7) |
 | **NJD @ NYR** | DraftKings | 51.6% / 47.7% | Hellebuyck (0.906, +0.19, -0.06) vs Korpisalo (0.896, -0.08, +0.06) | `-0.00/-0.02` vs `-0.00/-0.00` | `3.3-2.8` (6.2) → `3.5-2.7` (6.5) |
 | **BUF @ PIT** | DraftKings | 51.2% / 51.2% | Ellis (0.894, +0.01, +0.01) vs Murashov (0.900, +0.01, -0.05) | `-0.14/-0.03` vs `-0.19/-0.04` | `3.1-3.1` (6.2) → `2.9-3.0` (6.3) |
 | **MTL @ CBJ** | DraftKings | 52.0% / 47.2% | Fowler (0.905, +0.25, -0.10) vs Greaves (0.897, -0.05, -0.01) | `-0.03/-0.03` vs `-0.00/-0.00` | `3.3-2.5` (5.8) → `3.5-2.2` (6.1) |
