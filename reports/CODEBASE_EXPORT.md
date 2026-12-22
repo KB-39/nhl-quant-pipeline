@@ -188,6 +188,7 @@ GOALIE_LOGS_CSV = DATA_DIR / "goalie_gamelogs.csv"
 MONEYPUCK_GAMES_CSV = DATA_DIR / "moneypuck_games.csv"
 MONEYPUCK_GOALIES_CSV = DATA_DIR / "moneypuck_goalies.csv"
 ODDS_CACHE_CSV = DATA_DIR / "odds_cache.csv"
+ODDS_SNAPSHOTS_CSV = DATA_DIR / "odds_snapshots.csv"
 FORWARD_LOG_CSV = DATA_DIR / "forward_log.csv"
 
 MODEL_HOME_PKL = MODELS_DIR / "model_home.pkl"
@@ -222,6 +223,7 @@ SEASON_WINDOWS = {
 
 CURRENT_SEASON = 2027
 INGEST_REFRESH_LOOKBACK_DAYS = 3
+REGIME_VERSION = "v19"
 
 # =============================================================================
 # PUBLIC DATA ENDPOINTS & HTTP SETTINGS
@@ -390,37 +392,61 @@ def normalize_team(abbr=None, team_id=None, name=None) -> str:
 
 
 # =============================================================================
-# POISSON MODELING, TRUE EV & DUAL-GATE THRESHOLD PARAMETERS
+# POISSON MODELING, BAYESIAN MARKET SHRINKAGE & SINGLE-SOURCE-OF-TRUTH EV GATES
 # =============================================================================
 POISSON_MAX_GOALS = 10
 LEAGUE_AVG_GOALS_PER_TEAM = 3.00
 MIN_EXPECTED_GOALS = 1.40
 MAX_EXPECTED_GOALS = 5.20
-
 OT_SKILL_TILT = 0.25
 
-# Odds parsing & dual-gated True EV selection guards
+# Odds parsing guard
 MIN_AMERICAN_ODDS_ABS = 100
-TRUE_EV_ML_MIN = 0.055          # >= +5.5% Expected ROI on Moneyline
-PROB_EDGE_ML_MIN = 0.035        # >= +3.5% probability edge on Moneyline
-ML_MIN_WIN_PROB = 0.420         # >= 42.0% Model Win Prob guard (allows dogs up to ~+138)
 
-TRUE_EV_PL_MIN = 0.045          # >= +4.5% Expected ROI on Puck Line
-PROB_EDGE_PL_MIN = 0.030        # >= +3.0% probability edge on Puck Line
+# Bayesian No-Vig Market-Prior Log-Odds Shrinkage Weights
+# (Until 200+ closing-line snapshots optimize these empirically via log-loss)
+W_MKT_SIDE = 0.50                # 50% no-vig market prior / 50% calibrated model (sides)
+W_MKT_TOTAL = 0.55               # 55% no-vig market prior / 45% calibrated model (totals)
 
-TRUE_EV_TOTAL_MIN = 0.045       # >= +4.5% Expected ROI on Totals (incl. push discount)
-PROB_EDGE_TOTAL_MIN = 0.030     # >= +3.0% conditional probability edge on Totals
+# Post-Shrink True Expected ROI & Probability Edge Gates
+TRUE_EV_ML_MIN = 0.030           # >= +3.0% post-shrink Expected ROI on Moneyline
+PROB_EDGE_ML_MIN = 0.015         # >= +1.5% post-shrink probability edge (~3.0%+ raw)
+ML_MIN_WIN_PROB = 0.420          # >= 42.0% post-shrink win prob (variance guard vs longshots)
 
-SWEET_SPOT_TRUE_EV_MIN = 0.080  # >= +8.0% Expected ROI for Sweet Spot tier
-DIAMOND_TRUE_EV_MIN = 0.110     # >= +11.0% Expected ROI for Diamond tier
+TRUE_EV_PL_MIN = 0.030           # >= +3.0% post-shrink Expected ROI on Puck Line
+PROB_EDGE_PL_MIN = 0.015         # >= +1.5% post-shrink probability edge
 
-# Legacy aliases for backwards compatibility
+TRUE_EV_TOTAL_MIN = 0.030        # >= +3.0% post-shrink Expected ROI on Totals (push-discounted)
+PROB_EDGE_TOTAL_MIN = 0.015      # >= +1.5% post-shrink conditional edge
+
+# Conviction tiers (post-shrink True EV %; calibrated for W_MKT 0.50/0.55)
+STRONG_TRUE_EV_MIN = 0.040       # >= +4.0% post-shrink EV
+SWEET_SPOT_TRUE_EV_MIN = 0.060   # >= +6.0% post-shrink EV (~9-11%+ raw)
+DIAMOND_TRUE_EV_MIN = 0.085      # >= +8.5% post-shrink EV
+
+# Watchlist Leans (display-only; never logged as official bets)
+LEAN_TRUE_EV_MIN = 0.010
+LEAN_PROB_EDGE_MIN = 0.005
+LEAN_ML_MIN_WIN_PROB = 0.400
+
+# Legacy aliases
 EV_EDGE_ML_MIN = PROB_EDGE_ML_MIN
 EV_EDGE_PL_MIN = PROB_EDGE_PL_MIN
 EV_EDGE_TOTAL_MIN = PROB_EDGE_TOTAL_MIN
 SWEET_SPOT_EV_MIN = SWEET_SPOT_TRUE_EV_MIN
 
-# Injury & Starting Goalie adjustment limits
+# =============================================================================
+# INSTITUTIONAL BANKROLL & FRACTIONAL KELLY SIZING (1.00u = 1% OF BANKROLL)
+# =============================================================================
+KELLY_FRACTION = 0.15            # 0.15x full Kelly (conservative under estimation noise)
+KELLY_MIN_RISK_UNITS = 0.25      # Minimum actionable ticket size
+KELLY_MAX_RISK_UNITS = 1.50      # Hard per-play risk ceiling (eliminates -395 blowup risk)
+KELLY_STEP_UNITS = 0.05          # Clean mobile rounding increment
+MAX_DAILY_EXPOSURE_UNITS = 8.00  # Daily slate portfolio heat cap (proportional scaling)
+
+# =============================================================================
+# INJURY & STARTING GOALIE ADJUSTMENT LIMITS
+# =============================================================================
 PLAYER_IMPACT_WINDOW = 15
 GHOST_PLAYER_DAYS = 14
 MIN_DISPLAY_INJURY_IMPACT = 0.10
