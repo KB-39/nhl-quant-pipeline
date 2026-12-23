@@ -2,7 +2,7 @@
 
 ![Engine](https://img.shields.io/badge/Engine-v19%20Kelly-16a34a?style=flat-square) ![Slate ET](https://img.shields.io/badge/Slate%20ET-2026--12--23-0284c7?style=flat-square) ![All-Time P&L](https://img.shields.io/badge/All--Time%20P%26L-%2B10.05u-brightgreen?style=flat-square) ![OOF ML Acc](https://img.shields.io/badge/OOF%20ML%20Acc-57.0%25-7c3aed?style=flat-square) ![Sample](https://img.shields.io/badge/Sample-3%2C395%20Games-334155?style=flat-square)
 
-**Last Sync:** Dec 23, 2026 · 10:20 AM CT | **Risk:** 0.15× Kelly (`0.25u–1.50u`, 8.0u cap) | **Shrink:** Side 50% / Tot 55% Mkt Prior
+**Last Sync:** Dec 23, 2026 · 10:23 AM CT | **Risk:** 0.15× Kelly (`0.25u–1.50u`, 8.0u cap) | **Shrink:** Side 50% / Tot 55% Mkt Prior
 
 ⚡ **Slate Pulse:** 0 Games (0 Open) · 🎯 **0 Open +EV Plays** (0 ⭐) · 👀 0 Leans · ⚠️ 0 B2B
 
