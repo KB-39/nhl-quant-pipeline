@@ -7,7 +7,6 @@ import config
 
 EXPORT_PATH = config.REPORTS_DIR / "CODEBASE_EXPORT.md"
 
-# Complete list of all repo source code & workflow files (data and binary .pkl files excluded)
 SOURCE_FILES: List[Path] = [
     config.BASE_DIR / ".github" / "workflows" / "nhl_pipeline.yml",
     config.BASE_DIR / "requirements.txt",
@@ -16,6 +15,7 @@ SOURCE_FILES: List[Path] = [
     config.BASE_DIR / "espn_client.py",
     config.BASE_DIR / "ingest.py",
     config.BASE_DIR / "moneypuck_client.py",
+    config.BASE_DIR / "exchanges.py",
     config.BASE_DIR / "goalies.py",
     config.BASE_DIR / "injuries.py",
     config.BASE_DIR / "features.py",
@@ -27,42 +27,22 @@ SOURCE_FILES: List[Path] = [
     config.BASE_DIR / "main.py",
 ]
 
-MASTER_PROMPT_HEADER = """# 🏒 NHL QUANTITATIVE BETTING PIPELINE — MASTER CODEBASE DOSSIER
+MASTER_PROMPT_HEADER = """# 🏒 NHL QUANTITATIVE TRADING PIPELINE — MASTER CODEBASE DOSSIER
 
-Act as an elite Sports Data Scientist, Quantitative Hedge Fund Risk Manager, and Senior Python Engineer. We are developing an institutional-grade, fully automated, cloud-hosted machine learning pipeline that predicts NHL Moneyline Winners (+EV), Puck Line Spreads (-1.5 / +1.5), and Game Totals (Over/Under 5.5, 6.0, 6.5).
+Act as an elite Sports Data Scientist, Quantitative Hedge Fund Risk Manager, and Senior Python Engineer. We run a fully automated, cloud-hosted machine learning pipeline trading NHL Moneyline, Puck Line (-1.5/+1.5), and Totals (5.5/6.5) across Kalshi and Polymarket US (100% free, keyless), with ESPN DraftKings retained as a silent benchmark/fallback.
 
 === STRICT MOBILE (IPHONE) ENGINEERING RULES ===
-1. I work entirely from my iPhone. You MUST ALWAYS provide full, complete files as plain text in the chat whenever we write or update code. NEVER output partial diffs, "replace lines X-Y", or incomplete snippets.
-2. Guide me step-by-step, 1–2 files at a time so responses never exceed copy limits on GitHub Mobile Safari.
-3. 100% Free, Unblocked Cloud-Safe Data Only: Never use blocked scrapers or paid APIs. Use ESPN's public NHL APIs (scoreboard, summary, injuries, probables) + MoneyPuck public daily CSVs (gameByGame xG/HD-xG/Corsi + season goalie GSAx/60) + DailyFaceoff starting goalies (with ESPN fallback).
+1. I work entirely from my iPhone. Always provide full, complete files as plain text in code blocks whenever editing code — never partial diffs or snippets.
+2. Guide me 1 file per message (max 2 small files under ~18KB total).
+3. 100% free, unblocked, keyless cloud-safe data only: ESPN public NHL APIs + MoneyPuck public CSVs + DailyFaceoff (__NEXT_DATA__) + Kalshi (external-api.kalshi.com/trade-api/v2, Mar 2026 fixed-point dollar fields) + Polymarket US (gateway.polymarket.us).
 
-=== CURRENT SYSTEM ARCHITECTURE & MATHEMATICAL ENGINE ===
-1. Data Lineage & Normalization (espn_client.py, ingest.py, forward_log.py):
-   - Covers 2023–present NHL regular season & Stanley Cup playoff games (~4,700+ total games). Arizona Coyotes (ARI) lineage maps cleanly to Utah (UTA).
-   - Preserves summary-verified Shootout (SO) normalization across lookback refreshes.
-   - Odds Integrity: abs(val) >= 100 enforced; Spreads and Totals merged atomically per line; live "in" odds never pollute odds_cache.csv; neutral-site home/away swaps auto-flip odds & grading scores by team identity.
-2. Feature Engineering (features.py):
-   - Strictly causal .shift(1) within-season rolling windows (zero lookahead or Week-1 cross-season contamination).
-   - MoneyPuck Flurry/Score/Venue-Adjusted xG, High-Danger xG, 5v5 xG%, 5v5 Corsi%, Two-Pass SOS Goals & Shots.
-   - Side composite: 60% Season + 40% 10G. Totals composite: 50% Season + 35% 10G + 15% 5G.
-3. Machine Learning & Calibration (model.py - cal_version = 18):
-   - Trains on modern era (season >= 2025) with exponential time-decay (scale=1,600 games) and CV-fold-scaled regularization.
-   - Unified Symmetric Team-Goal Ridge (2*N team-games with is_home flag) + deduplicated Moneyline LogisticRegression (ML_DIFF_COLS removes exact -1x mirror features).
-   - Totals blend weight (tot_w_sum) optimizes 1xN Totals Ridge vs 2xN Unified Goal sum with Negative Binomial over-dispersion (tot_disp) and Platt scaling across 5.5, 6.0 (non-push), and 6.5.
-4. Starting Goalies & Injuries (goalies.py & injuries.py):
-   - 3-tier resolution: DailyFaceoff (date-filtered) -> ESPN probables -> player_gamelogs healthy #1 starter or B2B #2 backup.
-   - Responsive multi-season Bayesian pooling (K=25 starts, weights {1.00, 0.40, 0.15}) with replacement-level prior (-0.10 GSAx/60, 0.896 SV%) transitioning smoothly to league-average for veterans (>=15 starts).
-   - Dynamically cancels the exact def_is_b2b goal coefficient learned by Unified Goal Ridge on sides while passing pure raw goalie delta to Totals.
-   - Strictly causal injury GAR using team games missed (immune to Olympic/All-Star breaks) with 60/40 bake-in decay + unpenalized DTD watch drawer.
-5. Bayesian No-Vig Market Prior & Betting Mechanics (project.py & forward_log.py):
-   - Exact multiplicative de-vigging of two-way book lines with Bayesian log-odds shrinkage (w_mkt_side = 0.25, w_mkt_total = 0.45) to naturally eliminate phantom shelf traps and extreme EV inflation without arbitrary cutoffs.
-   - True Expected ROI gating (push-discounted on integer lines) + Single-Best-Side rule (no correlated ML+PL double-bets on the same team).
-   - Strict pre-tip closing-line freeze in forward_log.csv.
-6. Dashboard & Reporting (signals.py & README.md):
-   - iPhone portrait executive dashboard: Active Action Card (Risk->Win units), compact P&L table, 3-column Slate Board, Previous Slate Results, and collapsible drawers for Injuries/DTD, Tomorrow, Math, Validation/P&L curve, and System Health & Quant Audit.
+=== CURRENT ARCHITECTURE (v19 DUAL-VENUE EXCHANGE EDITION) ===
+- Model (model.py, CAL_VERSION = 19): Strictly causal within-season .shift(1) MoneyPuck xG/HD-xG/5v5 Corsi + Two-Pass SOS features; time-decayed Unified Symmetric Team-Goal Ridge (2xN) + deduplicated ML Logistic + Totals Ridge; coherent 11x11 Poisson grid + Negative Binomial Totals with faster scalar tot_mean_shift recency (scale=450).
+- Goalies & Injuries (goalies.py, injuries.py): K=25 multi-season Bayesian pooling, smooth replacement-level rookie prior, dynamic learned def_is_b2b cancellation on sides, team-games-missed injury decay + unpenalized DTD watch.
+- Execution & Risk (exchanges.py, project.py): Keyless Kalshi + Polymarket US live order-book shopping with exact quadratic Maker vs. Taker fee math (QUICK_OK vs LIMIT_ONLY), Max Buy c solver, tight-midpoint Bayesian priors (W_MKT_SIDE=0.50, W_MKT_TOTAL=0.55; DK fallback), Single-Best-Side rule, 0.15x capped Fractional Kelly (0.25u-1.50u, 1.75u game cap, 8.00u daily cap), outlier-EV CHECK NEWS flag (>=10%).
+- Blotter & Self-Contained README (forward_log.py, signals.py): Exact net-of-fee exchange grading, frozen entry_* vs close CLV, data/odds_snapshots.csv & data/exchange_quotes.csv archives, live Optimal W_MKT LogLoss solver, Real-Money Readiness Gate, compact off-days, and a full self-contained Calibration & Audit Dossier inside README.md.
 
-Below is the complete, full-text source code for every file in the repository.
-Confirm that you understand all domain rules, mathematical frameworks, and the iPhone full-file plain-text requirement. Await my instructions for what we are reviewing or updating next.
+Confirm you understand all rules and architecture, then await my next instruction.
 
 ================================================================================
 """
@@ -79,12 +59,10 @@ def export_codebase() -> None:
         rel_path = path.relative_to(config.BASE_DIR)
         ext = path.suffix.lower().lstrip(".")
         syntax = "yaml" if ext in ("yml", "yaml") else ("python" if ext == "py" else "text")
-
         try:
             content = path.read_text(encoding="utf-8")
         except Exception:
             continue
-
         lines.append(f"\n{'=' * 80}")
         lines.append(f"FILE: {rel_path}")
         lines.append(f"{'=' * 80}\n")
