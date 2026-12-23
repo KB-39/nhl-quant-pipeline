@@ -33,30 +33,23 @@ def _badge(label: str, message: str, color: str) -> str:
     return f"![{label}](https://img.shields.io/badge/{l_enc}-{m_enc}-{color}?style=flat-square)"
 
 
-def _clean_opt_str(val: Any) -> str:
+def _cs(val: Any) -> str:
     return espn_client.clean_str(val)
 
 
 def _goalie_last(short_name: Any) -> str:
-    s = _clean_opt_str(short_name)
-    if not s:
-        return "TBD"
-    parts = s.split()
-    return parts[-1] if parts else s
+    s = _cs(short_name)
+    return s.split()[-1] if s else "TBD"
 
 
 def _fmt_record(s: Dict[str, Any]) -> str:
-    return f"**{s['w']}W – {s['l']}L ({s['p']}P)**"
+    return f"**{s['w']}W–{s['l']}L ({s['p']}P)**"
 
 
-def _fmt_pnl_and_roi(pnl: float, roi: float) -> str:
-    pnl_str = "0.00u" if abs(pnl) < 0.005 else (f"+{pnl:.2f}u" if pnl > 0 else f"{pnl:.2f}u")
-    roi_str = "0.0%" if abs(roi) < 0.05 else (f"+{roi:.1f}%" if roi > 0 else f"{roi:.1f}%")
-    return f"**{pnl_str}** ({roi_str})"
-
-
-def _fmt_pct(val: float) -> str:
-    return f"**{val:.1f}%**"
+def _fmt_pnl_roi(pnl: float, roi: float) -> str:
+    ps = "0.00u" if abs(pnl) < 0.005 else (f"+{pnl:.2f}u" if pnl > 0 else f"{pnl:.2f}u")
+    rs = "0.0%" if abs(roi) < 0.05 else (f"+{roi:.1f}%" if roi > 0 else f"{roi:.1f}%")
+    return f"**{ps}** ({rs})"
 
 
 def _fmt_ev(ev: Any) -> str:
@@ -67,15 +60,21 @@ def _fmt_ev(ev: Any) -> str:
     return f"+{pct:.1f}% EV" if pct >= 0 else f"{pct:.1f}% EV"
 
 
-def _fmt_lean_ev(ev: Any) -> str:
+def _fmt_pct_signed(ev: Any) -> str:
     v = espn_client.safe_float(ev)
     if v is None:
-        return ""
-    pct = v * 100.0
-    return f"+{pct:.1f}%" if pct >= 0 else f"{pct:.1f}%"
+        return "—"
+    return f"{v * 100.0:+.1f}%"
 
 
-def _ev_tier_icon(ev: float) -> str:
+def _fmt_c(px: Any) -> str:
+    v = espn_client.safe_float(px)
+    return f"{int(round(v * 100))}¢" if v is not None else "—"
+
+
+def _ev_tier_icon(ev: float, outlier: int = 0) -> str:
+    if outlier == 1:
+        return "⚠️ CHECK NEWS"
     if ev >= project.DIAMOND_TRUE_EV_MIN:
         return "💎"
     if ev >= project.SWEET_SPOT_TRUE_EV_MIN:
@@ -85,105 +84,90 @@ def _ev_tier_icon(ev: float) -> str:
     return ""
 
 
-def _ticket_risk_win(odds: Optional[int], stake: Any = None) -> Tuple[float, float]:
-    parsed = espn_client.parse_american_odds(odds)
-    b = (100.0 / abs(parsed)) if (parsed is not None and parsed < 0) else ((parsed / 100.0) if parsed is not None else (100.0 / 110.0))
-    st_val = espn_client.safe_float(stake)
-    if st_val is not None and st_val > 0.0:
-        return (round(st_val, 2), round(st_val * b, 2))
-    if parsed is None:
-        return (1.10, 1.00)
-    if parsed < 0:
-        return (round(abs(parsed) / 100.0, 2), 1.00)
-    return (1.00, round(parsed / 100.0, 2))
+def _ticket_risk_win_and_qty(r: pd.Series, prefix: str) -> Tuple[float, float, int]:
+    venue = _cs(r.get(f"{prefix}_venue")).upper()
+    st_val = espn_client.safe_float(r.get(f"{prefix}_stake"))
+    eff_c = espn_client.safe_float(r.get(f"{prefix}_imp_prob"))
+    px = espn_client.safe_float(r.get(f"{prefix}_price"))
+    odds = espn_client.parse_american_odds(r.get(f"{prefix}_odds"))
+    bankroll_u = config.DISPLAY_BANKROLL_USD / 100.0
+
+    if venue in ("KAL", "PMUS") and eff_c is not None and 0.01 < eff_c < 0.99:
+        risk_u = st_val if (st_val is not None and st_val > 0.0) else 1.0
+        win_u = risk_u * ((1.0 - eff_c) / eff_c)
+        qty = int(round((risk_u * bankroll_u) / eff_c)) if (px is None or px <= 0) else int(round((risk_u * bankroll_u) / px))
+        return (round(risk_u, 2), round(win_u, 2), max(qty, 1))
+
+    if st_val is not None and st_val > 0.0 and odds is not None:
+        b = (100.0 / abs(odds)) if odds < 0 else (odds / 100.0)
+        return (round(st_val, 2), round(st_val * b, 2), 0)
+    if odds is None:
+        return (1.10, 1.00, 0)
+    return (round(abs(odds) / 100.0, 2), 1.00, 0) if odds < 0 else (1.00, round(odds / 100.0, 2), 0)
+
+
+def _format_exec_line(r: pd.Series, prefix: str, risk_u: float, win_u: float, qty: int) -> str:
+    venue = _cs(r.get(f"{prefix}_venue")).upper() or "DK"
+    mode = _cs(r.get(f"{prefix}_exec_mode")).upper()
+    contract = _cs(r.get(f"{prefix}_contract")).upper() or "YES"
+    px_c = _fmt_c(r.get(f"{prefix}_price"))
+    max_c = _fmt_c(r.get(f"{prefix}_max_price"))
+    fee_c = espn_client.safe_float(r.get(f"{prefix}_fee_c")) or 0.0
+    fee_lbl = "$0 fee" if fee_c < 0.05 else f"{fee_c:.1f}¢ fee"
+    mk_v, mk_px, mk_ev = _cs(r.get(f"{prefix}_maker_venue")), _fmt_c(r.get(f"{prefix}_maker_price")), _fmt_pct_signed(r.get(f"{prefix}_maker_ev"))
+    tk_v, tk_px, tk_ev = _cs(r.get(f"{prefix}_taker_venue")), _fmt_c(r.get(f"{prefix}_taker_price")), _fmt_pct_signed(r.get(f"{prefix}_taker_ev"))
+    qty_s = f" · `~{qty} sh/${int(config.DISPLAY_BANKROLL_USD)}`" if qty > 0 else ""
+
+    if mode == "QUICK_OK":
+        return f"`Buy {contract} @ {px_c} {venue} (Max {max_c} | Limit {mk_px} {mk_v}: {mk_ev})` · `Risk {risk_u:.2f}u → +{win_u:.2f}u`{qty_s}"
+    if mode == "LIMIT_ONLY":
+        return f"`Bid {contract} @ {px_c} {venue} (Max {max_c} · {fee_lbl} | Skip {tk_v} {tk_px}: {tk_ev})` · `Risk {risk_u:.2f}u → +{win_u:.2f}u`{qty_s}"
+    min_o = project.format_american(espn_client.parse_american_odds(r.get(f"{prefix}_min_odds")))
+    return f"`Min {min_o}` · `Risk {risk_u:.2f}u → +{win_u:.2f}u`"
 
 
 def _build_log_lookup(log_df: Optional[pd.DataFrame]) -> Dict[str, Dict[str, Any]]:
-    lookup: Dict[str, Dict[str, Any]] = {}
     if log_df is None or log_df.empty:
-        return lookup
-    for _, r in log_df.iterrows():
-        gid = _clean_opt_str(r.get("game_id"))
-        if gid:
-            lookup[gid] = r.to_dict()
-    return lookup
+        return {}
+    return {_cs(r.get("game_id")): r.to_dict() for _, r in log_df.iterrows() if _cs(r.get("game_id"))}
 
 
 def _count_slate_signals(proj_df: pd.DataFrame) -> Dict[str, int]:
     if proj_df is None or proj_df.empty:
         return {"games": 0, "pre": 0, "live": 0, "final": 0, "open_plays": 0, "open_sweet": 0, "open_leans": 0, "b2b": 0}
     states = proj_df["game_state"].astype(str).str.lower()
-    pre_df = proj_df[states == "pre"]
+    pre = proj_df[states == "pre"]
     open_plays = open_sweet = open_leans = 0
-    if not pre_df.empty:
-        open_plays = int(
-            (pre_df["ml_pick"].astype(str) != "PASS").sum()
-            + (pre_df["pl_pick"].astype(str) != "PASS").sum()
-            + (pre_df["total_pick"].astype(str) != "PASS").sum()
-        )
-        open_sweet = int(
-            (pd.to_numeric(pre_df["ml_sweet"], errors="coerce").fillna(0) == 1).sum()
-            + (pd.to_numeric(pre_df["pl_sweet"], errors="coerce").fillna(0) == 1).sum()
-            + (pd.to_numeric(pre_df["total_sweet"], errors="coerce").fillna(0) == 1).sum()
-        )
-        for col in ("ml_lean", "pl_lean", "total_lean"):
-            if col in pre_df.columns:
-                open_leans += int(pre_df[col].apply(lambda x: bool(_clean_opt_str(x))).sum())
-    b2b_n = int(
-        (pd.to_numeric(proj_df["home_is_b2b"], errors="coerce").fillna(0) == 1).sum()
-        + (pd.to_numeric(proj_df["away_is_b2b"], errors="coerce").fillna(0) == 1).sum()
-    )
-    return {
-        "games": len(proj_df),
-        "pre": int(len(pre_df)),
-        "live": int((states == "in").sum()),
-        "final": int((states == "post").sum()),
-        "open_plays": open_plays,
-        "open_sweet": open_sweet,
-        "open_leans": open_leans,
-        "b2b": b2b_n,
-    }
+    if not pre.empty:
+        open_plays = int((pre["ml_pick"].astype(str) != "PASS").sum() + (pre["pl_pick"].astype(str) != "PASS").sum() + (pre["total_pick"].astype(str) != "PASS").sum())
+        open_sweet = int(sum((pd.to_numeric(pre[c], errors="coerce").fillna(0) == 1).sum() for c in ("ml_sweet", "pl_sweet", "total_sweet")))
+        open_leans = int(sum(pre[c].apply(lambda x: bool(_cs(x))).sum() for c in ("ml_lean", "pl_lean", "total_lean") if c in pre.columns))
+    b2b = int((pd.to_numeric(proj_df["home_is_b2b"], errors="coerce").fillna(0) == 1).sum() + (pd.to_numeric(proj_df["away_is_b2b"], errors="coerce").fillna(0) == 1).sum())
+    return {"games": len(proj_df), "pre": int(len(pre)), "live": int((states == "in").sum()), "final": int((states == "post").sum()), "open_plays": open_plays, "open_sweet": open_sweet, "open_leans": open_leans, "b2b": b2b}
 
 
 def _compute_outright_winners(log_df: pd.DataFrame) -> Tuple[int, int, float]:
     if log_df is None or log_df.empty:
         return (0, 0, 0.0)
-    graded = log_df[
-        (log_df["logged_game_state"].astype(str).str.lower() == "pre")
-        & (log_df["final_state"] == "post")
-    ].copy()
-    if graded.empty:
-        return (0, 0, 0.0)
+    graded = log_df[(log_df["logged_game_state"].astype(str).str.lower() == "pre") & (log_df["final_state"] == "post")]
     w = l = 0
     for _, r in graded.iterrows():
-        h_s = espn_client.safe_int(r.get("home_score"))
-        a_s = espn_client.safe_int(r.get("away_score"))
-        h_p = espn_client.safe_float(r.get("home_win_prob"))
-        if h_s is None or a_s is None or h_p is None or h_s == a_s:
+        hs, as_, hp = espn_client.safe_int(r.get("home_score")), espn_client.safe_int(r.get("away_score")), espn_client.safe_float(r.get("home_win_prob"))
+        if hs is None or as_ is None or hp is None or hs == as_:
             continue
-        if (h_p >= 0.50) == (h_s > a_s):
+        if (hp >= 0.50) == (hs > as_):
             w += 1
         else:
             l += 1
-    dec = w + l
-    return (w, l, round((100.0 * w / dec) if dec > 0 else 0.0, 1))
+    return (w, l, round((100.0 * w / (w + l)) if (w + l) > 0 else 0.0, 1))
 
 
-def _active_plays_summary(
-    proj_df: pd.DataFrame,
-    tomorrow_df: Optional[pd.DataFrame] = None,
-) -> List[str]:
-    has_today_pre = (
-        proj_df is not None
-        and not proj_df.empty
-        and (proj_df["game_state"].astype(str).str.lower() == "pre").any()
-    )
-    if has_today_pre:
-        pool = proj_df[proj_df["game_state"].astype(str).str.lower() == "pre"]
-        prefix_note = ""
+def _active_plays_summary(proj_df: pd.DataFrame, tomorrow_df: Optional[pd.DataFrame] = None) -> List[str]:
+    has_pre = proj_df is not None and not proj_df.empty and (proj_df["game_state"].astype(str).str.lower() == "pre").any()
+    if has_pre:
+        pool, prefix_note = proj_df[proj_df["game_state"].astype(str).str.lower() == "pre"], ""
     elif tomorrow_df is not None and not tomorrow_df.empty:
-        pool = tomorrow_df
-        prefix_note = "*(Today's games have started — showing **Tomorrow's Early Preview** edges)*\n"
+        pool, prefix_note = tomorrow_df, "*(Today's slate is complete/off — showing **Tomorrow's Early Preview**)*\n"
     else:
         return ["- No open pre-game +EV plays remaining today."]
 
@@ -191,522 +175,442 @@ def _active_plays_summary(
     for _, r in pool.iterrows():
         matchup = f"{r['away_team']} @ {r['home_team']}"
         tip = str(r.get("commence_time_ct") or "TBD CT")
-        ag_nm = _goalie_last(r.get("away_goalie"))
-        hg_nm = _goalie_last(r.get("home_goalie"))
-        ag_ic = _clean_opt_str(r.get("away_goalie_icon"))
-        hg_ic = _clean_opt_str(r.get("home_goalie_icon"))
-        goalie_ctx = f"{ag_ic}{ag_nm}/{hg_ic}{hg_nm}"
+        g_ctx = f"{_cs(r.get('away_goalie_icon'))}{_goalie_last(r.get('away_goalie'))}/{_cs(r.get('home_goalie_icon'))}{_goalie_last(r.get('home_goalie'))}"
         g_ready = int(espn_client.safe_int(r.get("goalies_ready")) or 0)
-        exec_tag = "🟢 Ready" if g_ready == 1 else "🟡 Wait Goalie"
+        g_tag = "🟢 Goalies OK" if g_ready == 1 else "🟡 Wait Goalie"
 
-        ml_pick = _clean_opt_str(r.get("ml_pick")) or "PASS"
-        pl_pick = _clean_opt_str(r.get("pl_pick")) or "PASS"
-        tot_pick = _clean_opt_str(r.get("total_pick")) or "PASS"
-
-        if pl_pick != "PASS":
-            ev = float(r.get("pl_ev") or 0.0)
-            cov_icon = "🛡️" if float(r.get("pl_line") or 0.0) > 0 else "⚔️"
-            risk_u, win_u = _ticket_risk_win(espn_client.parse_american_odds(r.get("pl_odds")), r.get("pl_stake"))
+        for prefix, icon_fn, lbl_fn in (
+            ("pl", lambda rr: "🛡️" if (espn_client.safe_float(rr.get("pl_line")) or 0) > 0 else "⚔️", lambda rr: _cs(rr.get("pl_pick"))),
+            ("total", lambda rr: "🔺" if _cs(rr.get("total_side")).upper() == "OVER" else "🔻", lambda rr: f"{rr['away_team']}/{rr['home_team']} {_cs(rr.get('total_pick'))}"),
+            ("ml", lambda rr: "🐶" if (espn_client.parse_american_odds(rr.get("ml_odds")) or 0) > 0 else "👑", lambda rr: _cs(rr.get("ml_pick"))),
+        ):
+            pick = _cs(r.get(f"{prefix}_pick")) or "PASS"
+            if pick == "PASS":
+                continue
+            ev = float(r.get(f"{prefix}_ev") or 0.0)
+            outlier = int(espn_client.safe_int(r.get(f"{prefix}_outlier")) or 0)
+            mode = _cs(r.get(f"{prefix}_exec_mode")).upper()
+            mode_badge = "🟢 QUICK OK" if mode == "QUICK_OK" else ("🟡 LIMIT ONLY" if mode == "LIMIT_ONLY" else "📘 DK Fallback")
+            risk_u, win_u, qty = _ticket_risk_win_and_qty(r, prefix)
+            exec_line = _format_exec_line(r, prefix, risk_u, win_u, qty)
             plays.append((
                 ev, risk_u, g_ready,
-                f"- {cov_icon} **{pl_pick}** · **{_fmt_ev(ev)}** {_ev_tier_icon(ev)} · {exec_tag}<br>"
-                f"  *{matchup} ({tip})* · 🥅 {goalie_ctx} · `Risk {risk_u:.2f}u → +{win_u:.2f}u`",
-            ))
-
-        if tot_pick != "PASS":
-            ev = float(r.get("total_ev") or 0.0)
-            dir_icon = "🔺" if str(r.get("total_side") or "").upper() == "OVER" else "🔻"
-            risk_u, win_u = _ticket_risk_win(espn_client.parse_american_odds(r.get("total_odds")), r.get("total_stake"))
-            plays.append((
-                ev, risk_u, g_ready,
-                f"- {dir_icon} **{r['away_team']}/{r['home_team']} {tot_pick}** · **{_fmt_ev(ev)}** {_ev_tier_icon(ev)} · {exec_tag}<br>"
-                f"  *{matchup} ({tip})* · 🥅 {goalie_ctx} · `Risk {risk_u:.2f}u → +{win_u:.2f}u`",
-            ))
-
-        if ml_pick != "PASS":
-            ev = float(r.get("ml_ev") or 0.0)
-            odds_val = espn_client.parse_american_odds(r.get("ml_odds")) or 0
-            ml_icon = "🐶" if odds_val > 0 else "👑"
-            risk_u, win_u = _ticket_risk_win(odds_val, r.get("ml_stake"))
-            plays.append((
-                ev, risk_u, g_ready,
-                f"- {ml_icon} **{ml_pick}** · **{_fmt_ev(ev)}** {_ev_tier_icon(ev)} · {exec_tag}<br>"
-                f"  *{matchup} ({tip})* · 🥅 {goalie_ctx} · `Risk {risk_u:.2f}u → +{win_u:.2f}u`",
+                f"- {icon_fn(r)} **{lbl_fn(r)}** · **{_fmt_ev(ev)}** {_ev_tier_icon(ev, outlier)} · **{mode_badge}** · {g_tag}<br>"
+                f"  *{matchup} ({tip})* · 🥅 {g_ctx}<br>"
+                f"  {exec_line}",
             ))
 
     if not plays:
-        if has_today_pre:
-            return ["- No open pre-game bets cleared v19 Bayesian-shrunk +EV gates — remaining slate is **PASS**."]
-        return ["- All scheduled games today have started; no qualifying early plays for tomorrow yet."]
+        return ["- No open pre-game plays cleared fee-adjusted `v19` +EV gates — remaining slate is **PASS**."]
 
     plays.sort(key=lambda x: x[0], reverse=True)
-    total_risk = sum(p[1] for p in plays)
-    ready_risk = sum(p[1] for p in plays if p[2] == 1)
-    wait_risk = total_risk - ready_risk
+    tot_r = sum(p[1] for p in plays)
+    ready_r = sum(p[1] for p in plays if p[2] == 1)
     out = [prefix_note] if prefix_note else []
     out.extend(p[3] for p in plays)
-    out.append(
-        f"\n*Slate Kelly Heat: **{total_risk:.2f}u / {config.MAX_DAILY_EXPOSURE_UNITS:.2f}u** cap "
-        f"(🟢 {ready_risk:.2f}u Ready · 🟡 {wait_risk:.2f}u Wait Goalie) across **{len(plays)}** play(s)*"
-    )
+    out.append(f"\n*Kelly Heat: **{tot_r:.2f}u / {config.MAX_DAILY_EXPOSURE_UNITS:.2f}u** daily cap (Game cap: `{config.MAX_GAME_EXPOSURE_UNITS:.2f}u` · 🟢 {ready_r:.2f}u Ready · 🟡 {tot_r - ready_r:.2f}u Wait Goalie)*")
     return out
+
+
+def _readiness_gate(perf_v19: Dict[str, Any], cl_audit: Dict[str, Any]) -> List[str]:
+    n_g = perf_v19["n_graded_games"]
+    t_g = config.READINESS_TARGET_GAMES
+    g_ic = "🟢" if n_g >= t_g else "🟡"
+
+    ml_ll, dk_ml = cl_audit["ml_posted_ll"], cl_audit["ml_market_ll"]
+    raw_ml = cl_audit["ml_raw_ll"]
+    ll_ic = "🟢" if (ml_ll is not None and dk_ml is not None and ml_ll < dk_ml) else "🟡"
+    ll_txt = f"ML `{ml_ll}` vs Mkt `{dk_ml}`" + (f" (Raw `{raw_ml}`)" if raw_ml is not None else "") if (ml_ll is not None and dk_ml is not None) else "Pending"
+
+    clv_n, avg_clv, beat_p = cl_audit["clv_n"], cl_audit["avg_clv_pp"], cl_audit["beat_close_pct"]
+    t_clv = config.READINESS_TARGET_CLV_BETS
+    c_ic = "🟢" if (clv_n >= t_clv and avg_clv is not None and avg_clv > 0.5) else "🟡"
+    clv_txt = f"`{clv_n} / {t_clv}` · `{avg_clv:+.2f}pp` ({beat_p:.0f}% beat)" if (clv_n > 0 and avg_clv is not None and beat_p is not None) else f"`0 / {t_clv}` *(arms next active slate)*"
+
+    return [
+        "### 🚦 Real-Money Readiness Gate",
+        "",
+        "| Gate | Progress | Status |",
+        "| :--- | :--- | :---: |",
+        f"| **v19 Sample Size** | `{n_g} / {t_g}` graded games | {g_ic} |",
+        f"| **Closing-Line LogLoss** | {ll_txt} *(all-time n={cl_audit['ml_n']})* | {ll_ic} |",
+        f"| **Entry-vs-Close CLV** | {clv_txt} | {c_ic} |",
+    ]
 
 
 def _format_locked_picks_cell(logged_row: Optional[Dict[str, Any]], state: str) -> str:
     if logged_row is None:
         return "🔒 *Started (Unlogged)*"
-    parts: List[str] = []
-    for pick_c, res_c, ev_c, st_c in (
-        ("pl_pick", "pl_result", "pl_ev", "pl_stake"),
-        ("total_pick", "total_result", "total_ev", "total_stake"),
-        ("ml_pick", "ml_result", "ml_ev", "ml_stake"),
-    ):
-        pick = _clean_opt_str(logged_row.get(pick_c)) or "PASS"
-        if pick == "PASS":
+    parts = []
+    for pick_c, res_c, st_c in (("pl_pick", "pl_result", "pl_stake"), ("total_pick", "total_result", "total_stake"), ("ml_pick", "ml_result", "ml_stake")):
+        pk = _cs(logged_row.get(pick_c)) or "PASS"
+        if pk == "PASS":
             continue
-        ev = espn_client.safe_float(logged_row.get(ev_c))
         st = espn_client.safe_float(logged_row.get(st_c))
-        tag = f" `{st:.2f}u`" if (st is not None and st > 0.0) else (f" `{_fmt_ev(ev)}`" if ev is not None else "")
+        tag = f" `{st:.2f}u`" if (st is not None and st > 0.0) else ""
         if state == "post":
-            res = _clean_opt_str(logged_row.get(res_c))
-            icon = "✅" if res == "W" else ("❌" if res == "L" else ("➖" if res == "P" else "🔒"))
-            parts.append(f"{icon} **{pick}**{tag}")
+            rs = _cs(logged_row.get(res_c))
+            ic = "✅" if rs == "W" else ("❌" if rs == "L" else ("➖" if rs == "P" else "🔒"))
+            parts.append(f"{ic} **{pk}**{tag}")
         else:
-            parts.append(f"🔒 **{pick}**{tag}")
+            parts.append(f"🔒 **{pk}**{tag}")
     return "<br>".join(parts) if parts else "🔒 *Pass (Locked)*"
 
 
-def _mobile_slate_rows(
-    proj_df: pd.DataFrame,
-    log_lookup: Optional[Dict[str, Dict[str, Any]]] = None,
-) -> List[str]:
-    if proj_df is None or proj_df.empty:
-        return ["| No games scheduled | — | — |"]
+def _mobile_slate_rows(proj_df: pd.DataFrame, log_lookup: Optional[Dict[str, Dict[str, Any]]] = None) -> List[str]:
     log_map = log_lookup or {}
     rows: List[str] = []
-
     for _, r in proj_df.iterrows():
-        gid = _clean_opt_str(r.get("game_id"))
-        state = str(r.get("game_state") or "pre").lower()
-        is_locked = state in ("in", "post")
-        logged = log_map.get(gid)
-
+        gid, state = _cs(r.get("game_id")), str(r.get("game_state") or "pre").lower()
         if state == "post":
-            a_sc = espn_client.safe_int(r.get("away_score"))
-            h_sc = espn_client.safe_int(r.get("home_score"))
-            ot_str = " SO" if (espn_client.safe_int(r.get("is_so")) or 0) == 1 else (" OT" if (espn_client.safe_int(r.get("is_ot_so")) or 0) == 1 else "")
-            status_str = f"🏁 {a_sc}–{h_sc}{ot_str}"
+            ot_s = " SO" if (espn_client.safe_int(r.get("is_so")) or 0) == 1 else (" OT" if (espn_client.safe_int(r.get("is_ot_so")) or 0) == 1 else "")
+            status_s = f"🏁 {espn_client.safe_int(r.get('away_score'))}–{espn_client.safe_int(r.get('home_score'))}{ot_s}"
         elif state == "in":
-            status_str = f"🔴 {r.get('status_desc') or 'LIVE'}"
+            status_s = f"🔴 {r.get('status_desc') or 'LIVE'}"
         else:
-            status_str = str(r.get("commence_time_ct") or "TBD CT")
+            status_s = str(r.get("commence_time_ct") or "TBD CT")
 
-        b2b_parts = []
-        if int(r.get("away_is_b2b", 0)) == 1:
-            b2b_parts.append(f"⚠️{r['away_team']}")
-        if int(r.get("home_is_b2b", 0)) == 1:
-            b2b_parts.append(f"⚠️{r['home_team']}")
-        b2b_tag = f" · {' '.join(b2b_parts)} B2B" if b2b_parts else ""
-
-        matchup_cell = (
-            f"**{r['away_team']} @ {r['home_team']}**<br>"
-            f"*{status_str}*{b2b_tag}<br>"
-            f"🥅 {_clean_opt_str(r.get('away_goalie_icon'))}{_goalie_last(r.get('away_goalie'))} / "
-            f"{_clean_opt_str(r.get('home_goalie_icon'))}{_goalie_last(r.get('home_goalie'))}"
+        b2b = " ".join([f"⚠️{r[f'{s}_team']}" for s in ("away", "home") if int(r.get(f"{s}_is_b2b", 0)) == 1])
+        m_cell = (
+            f"**{r['away_team']} @ {r['home_team']}**<br>*{status_s}*{f' · {b2b} B2B' if b2b else ''}<br>"
+            f"🥅 {_cs(r.get('away_goalie_icon'))}{_goalie_last(r.get('away_goalie'))} / {_cs(r.get('home_goalie_icon'))}{_goalie_last(r.get('home_goalie'))}"
         )
+        hp, ap = float(r.get("home_win_prob") or 0.5), float(r.get("away_win_prob") or 0.5)
+        pt, pp = (str(r["home_team"]), round(hp * 100)) if hp >= 0.5 else (str(r["away_team"]), round(ap * 100))
+        src_ml = _cs(r.get("mkt_source_ml")) or "DK"
+        lt, bt = float(r.get("lambda_total") or 6.0), espn_client.safe_float(r.get("total_line"))
+        mod_cell = f"🏒 **{pt} {pp}%** *({src_ml})*<br>Tot **{lt:.1f}**" + (f" vs {bt:g}" if bt is not None else "")
 
-        h_win_p = float(r.get("home_win_prob") or 0.50)
-        a_win_p = float(r.get("away_win_prob") or 0.50)
-        if h_win_p >= 0.50:
-            proj_team, proj_pct, proj_odds = str(r["home_team"]), round(h_win_p * 100), espn_client.parse_american_odds(r.get("home_ml"))
+        if state in ("in", "post"):
+            act_cell = _format_locked_picks_cell(log_map.get(gid), state)
         else:
-            proj_team, proj_pct, proj_odds = str(r["away_team"]), round(a_win_p * 100), espn_client.parse_american_odds(r.get("away_ml"))
-
-        proj_odds_str = project.format_american(proj_odds) if proj_odds is not None else "N/A"
-        proj_icon = "🏒" if proj_odds is None else ("👑" if proj_odds < 0 else "🐶")
-        lam_t = float(r.get("lambda_total") or 6.0)
-        book_tot = espn_client.safe_float(r.get("total_line"))
-        tot_line_str = f"Tot **{lam_t:.1f}** vs {book_tot:g}" if book_tot is not None else f"Tot **{lam_t:.1f}**"
-        model_cell = f"{proj_icon} **{proj_team} {proj_pct}%** ({proj_odds_str})<br>{tot_line_str}"
-
-        if is_locked:
-            action_cell = _format_locked_picks_cell(logged, state)
-        else:
-            lines_col: List[str] = []
-            for pick_c, lean_c, ev_c, lean_ev_c, st_c, kind in (
-                ("pl_pick", "pl_lean", "pl_ev", "pl_lean_ev", "pl_stake", "pl"),
-                ("total_pick", "total_lean", "total_ev", "total_lean_ev", "total_stake", "tot"),
-                ("ml_pick", "ml_lean", "ml_ev", "ml_lean_ev", "ml_stake", "ml"),
-            ):
-                pick = _clean_opt_str(r.get(pick_c)) or "PASS"
-                lean = _clean_opt_str(r.get(lean_c))
-                if pick != "PASS":
-                    ev = float(r.get(ev_c) or 0.0)
-                    st = espn_client.safe_float(r.get(st_c)) or 0.0
-                    if kind == "pl":
-                        ic = "🛡️" if float(r.get("pl_line") or 0.0) > 0 else "⚔️"
-                    elif kind == "tot":
-                        ic = "🔺" if str(r.get("total_side") or "").upper() == "OVER" else "🔻"
-                    else:
-                        ic = "🐶" if (espn_client.parse_american_odds(r.get("ml_odds")) or 0) > 0 else "👑"
-                    st_str = f" `{st:.2f}u`" if st > 0.0 else ""
-                    lines_col.append(f"{ic} **{pick}**{st_str} · `{_fmt_ev(ev)}` {_ev_tier_icon(ev)}".strip())
-                elif lean:
-                    lines_col.append(f"👀 *{lean}* · `{_fmt_lean_ev(r.get(lean_ev_c))}`")
-            action_cell = "<br>".join(lines_col) if lines_col else "— *(Pass)*"
-
-        rows.append(f"| {matchup_cell} | {model_cell} | {action_cell} |")
+            parts = []
+            for pfx, kind in (("pl", "pl"), ("total", "tot"), ("ml", "ml")):
+                pk, ln = _cs(r.get(f"{pfx}_pick")) or "PASS", _cs(r.get(f"{pfx}_lean"))
+                if pk != "PASS":
+                    ev, st = float(r.get(f"{pfx}_ev") or 0.0), espn_client.safe_float(r.get(f"{pfx}_stake")) or 0.0
+                    md = "Q" if _cs(r.get(f"{pfx}_exec_mode")) == "QUICK_OK" else ("L" if _cs(r.get(f"{pfx}_exec_mode")) == "LIMIT_ONLY" else "B")
+                    ic = ("🛡️" if (espn_client.safe_float(r.get("pl_line")) or 0) > 0 else "⚔️") if kind == "pl" else (("🔺" if _cs(r.get("total_side")).upper() == "OVER" else "🔻") if kind == "tot" else ("🐶" if (espn_client.parse_american_odds(r.get("ml_odds")) or 0) > 0 else "👑"))
+                    ol = int(espn_client.safe_int(r.get(f"{pfx}_outlier")) or 0)
+                    parts.append(f"{ic} **{pk}** `[{md} {st:.2f}u]` · `{_fmt_ev(ev)}` {_ev_tier_icon(ev, ol)}".strip())
+                elif ln:
+                    parts.append(f"👀 *{ln}* · `{_fmt_pct_signed(r.get(f'{pfx}_lean_ev'))}`")
+            act_cell = "<br>".join(parts) if parts else "— *(Pass)*"
+        rows.append(f"| {m_cell} | {mod_cell} | {act_cell} |")
     return rows
 
 
 def _previous_slate_mobile(log_df: pd.DataFrame, today_et: str) -> List[str]:
-    lines: List[str] = []
     if log_df is None or log_df.empty:
         return ["### 📅 Previous Slate Results", "", "No completed prior logged slate yet."]
-    prev = log_df[
-        (log_df["game_date_et"].astype(str) < str(today_et))
-        & (log_df["logged_game_state"].astype(str).str.lower() == "pre")
-        & (log_df["final_state"] == "post")
-    ].copy()
+    prev = log_df[(log_df["game_date_et"].astype(str) < str(today_et)) & (log_df["logged_game_state"].astype(str).str.lower() == "pre") & (log_df["final_state"] == "post")]
     if prev.empty:
         return ["### 📅 Previous Slate Results", "", "No completed prior logged slate yet."]
-
-    last_date = str(prev["game_date_et"].max())
-    slate = prev[prev["game_date_et"].astype(str) == last_date].copy()
-    lines.extend([
-        f"### 📅 Previous Slate Results ({last_date})",
-        "",
-        "| Matchup | Final (Tot) | Graded Bets | Winner |",
-        "| :--- | :---: | :--- | :---: |",
-    ])
-
-    slate_pnl = 0.0
-    bw = bl = bp = 0
+    last_d = str(prev["game_date_et"].max())
+    slate = prev[prev["game_date_et"].astype(str) == last_d]
+    lines = [f"### 📅 Previous Slate Results ({last_d})", "", "| Matchup | Final (Tot) | Graded Bets | Winner |", "| :--- | :---: | :--- | :---: |"]
+    pnl_tot, bw, bl, bp = 0.0, 0, 0, 0
     for _, r in slate.iterrows():
-        h_s = espn_client.safe_int(r.get("home_score")) or 0
-        a_s = espn_client.safe_int(r.get("away_score")) or 0
-        ot_str = " OT/SO" if (espn_client.safe_int(r.get("is_ot_so")) or 0) == 1 else ""
-        score_str = f"{a_s}–{h_s}{ot_str} *({h_s + a_s})*"
-
-        bet_parts: List[str] = []
-        for pick_c, res_c in (("pl_pick", "pl_result"), ("total_pick", "total_result"), ("ml_pick", "ml_result")):
-            pk = _clean_opt_str(r.get(pick_c)) or "PASS"
-            rs = _clean_opt_str(r.get(res_c))
+        hs, as_ = espn_client.safe_int(r.get("home_score")) or 0, espn_client.safe_int(r.get("away_score")) or 0
+        ot = " OT/SO" if (espn_client.safe_int(r.get("is_ot_so")) or 0) == 1 else ""
+        b_parts = []
+        for pc, rc in (("pl_pick", "pl_result"), ("total_pick", "total_result"), ("ml_pick", "ml_result")):
+            pk, rs = _cs(r.get(pc)) or "PASS", _cs(r.get(rc))
             if pk != "PASS" and rs in ("W", "L", "P"):
-                icon = "✅" if rs == "W" else ("❌" if rs == "L" else "➖")
-                bet_parts.append(f"{icon} **{pk}**")
-                if rs == "W":
-                    bw += 1
-                elif rs == "L":
-                    bl += 1
-                else:
-                    bp += 1
-        bets_cell = "<br>".join(bet_parts) if bet_parts else "—"
-
-        h_p = espn_client.safe_float(r.get("home_win_prob"))
-        if h_p is not None and h_s != a_s:
-            mod_w = str(r["home_team"]) if h_p >= 0.50 else str(r["away_team"])
-            act_w = str(r["home_team"]) if h_s > a_s else str(r["away_team"])
-            win_cell = f"{'✅' if mod_w == act_w else '❌'} {mod_w}"
-        else:
-            win_cell = "—"
-
-        slate_pnl += (
-            (espn_client.safe_float(r.get("ml_pnl")) or 0.0)
-            + (espn_client.safe_float(r.get("pl_pnl")) or 0.0)
-            + (espn_client.safe_float(r.get("total_pnl")) or 0.0)
-        )
-        lines.append(f"| **{r['away_team']} @ {r['home_team']}** | {score_str} | {bets_cell} | {win_cell} |")
-
-    pnl_sign = f"+{slate_pnl:.2f}u" if slate_pnl > 0 else f"{slate_pnl:.2f}u"
-    rec_str = f"{bw}W–{bl}L" + (f"–{bp}P" if bp > 0 else "")
-    lines.extend(["", f"*(Slate Bets: **{rec_str} · {pnl_sign}** • Winner column tracks outright model picks across all games)*"])
+                b_parts.append(f"{'✅' if rs == 'W' else ('❌' if rs == 'L' else '➖')} **{pk}**")
+                if rs == "W": bw += 1
+                elif rs == "L": bl += 1
+                else: bp += 1
+        hp = espn_client.safe_float(r.get("home_win_prob"))
+        wc = f"{'✅' if ((hp >= 0.5) == (hs > as_)) else '❌'} {r['home_team'] if hp >= 0.5 else r['away_team']}" if (hp is not None and hs != as_) else "—"
+        pnl_tot += sum(espn_client.safe_float(r.get(c)) or 0.0 for c in ("ml_pnl", "pl_pnl", "total_pnl"))
+        lines.append(f"| **{r['away_team']} @ {r['home_team']}** | {as_}–{hs}{ot} *({hs + as_})* | {'<br>'.join(b_parts) if b_parts else '—'} | {wc} |")
+    lines.extend(["", f"*(Slate Bets: **{bw}W–{bl}L" + (f"–{bp}P" if bp else "") + f" · {pnl_tot:+.2f}u**)*"])
     return lines
 
 
 def _format_team_injuries(team: str, rep: Dict[str, Any]) -> Optional[str]:
     items = [x for x in (rep or {}).get("display_items", []) if float(x.get("total_impact", 0.0)) >= INJURY_DISPLAY_MIN]
-    dtd_items = (rep or {}).get("dtd_items", [])
+    dtds = (rep or {}).get("dtd_items", [])
     off_l, def_l = float((rep or {}).get("off_loss", 0.0)), float((rep or {}).get("def_loss", 0.0))
-    if not items and not dtd_items and off_l <= 0.0 and def_l <= 0.0:
+    if not items and not dtds and off_l <= 0 and def_l <= 0:
         return None
-    parts = [
-        f"{x['player_name']} (-{x['total_impact']:.2f}{' G' if str(x.get('position') or '').upper() == 'G' else ''})"
-        + (f" ({x['games_missed']}GP)" if isinstance(x.get("games_missed"), int) and x["games_missed"] < 100 else "")
-        for x in items
-    ]
-    dtd_parts = [
-        f"{d['player_name']}" + (f" ({d['games_missed']}GP)" if isinstance(d.get("games_missed"), int) and d["games_missed"] < 100 else "")
-        for d in dtd_items
-    ]
-    cap_bits = ([f"-{off_l:.2f} Off"] if off_l > 0 else []) + ([f"-{def_l:.2f} Def"] if def_l > 0 else [])
-    cap_hdr = f" **[{', '.join(cap_bits)}]**" if cap_bits else ""
-    segs = ([", ".join(parts)] if parts else []) + ([f"⚠️ *DTD Watch (unpenalized): {', '.join(dtd_parts)}*"] if dtd_parts else [])
-    return f"**{team}**{cap_hdr}: {' · '.join(segs)}" if segs else f"**{team}**{cap_hdr}"
+    parts = [f"{x['player_name']} (-{x['total_impact']:.2f}{' G' if str(x.get('position') or '').upper() == 'G' else ''})" + (f" ({x['games_missed']}GP)" if isinstance(x.get("games_missed"), int) and x["games_missed"] < 100 else "") for x in items]
+    dtd_p = [f"{d['player_name']}" + (f" ({d['games_missed']}GP)" if isinstance(d.get("games_missed"), int) and d["games_missed"] < 100 else "") for d in dtds]
+    cap = ([f"-{off_l:.2f} Off"] if off_l > 0 else []) + ([f"-{def_l:.2f} Def"] if def_l > 0 else [])
+    segs = ([", ".join(parts)] if parts else []) + ([f"⚠️ *DTD: {', '.join(dtd_p)}*"] if dtd_p else [])
+    return f"**{team}**" + (f" **[{', '.join(cap)}]**" if cap else "") + (f": {' · '.join(segs)}" if segs else "")
 
 
-def _injury_drawer(proj_df: pd.DataFrame, inj_report: Dict[str, Dict[str, Any]]) -> List[str]:
-    lines = ["<details>", "<summary><b>🚨 Active Line-Moving Injuries & DTD Watch</b></summary>", ""]
-    if proj_df is None or proj_df.empty or not inj_report:
-        return lines + ["No active lineup impacts.", "", "</details>"]
-    lines.extend(["| Matchup | Active Sidelined Impact |", "| :--- | :--- |"])
-    for _, r in proj_df.iterrows():
-        a_t, h_t = str(r["away_team"]), str(r["home_team"])
-        imp = [x for x in (_format_team_injuries(a_t, inj_report.get(a_t) or {}), _format_team_injuries(h_t, inj_report.get(h_t) or {})) if x]
-        lines.append(f"| **{a_t} @ {h_t}** | {'<br>'.join(imp) if imp else 'No Fresh Lineup Impacts'} |")
-    return lines + ["", "</details>"]
-
-
-def _math_drawer(proj_df: pd.DataFrame) -> List[str]:
-    lines = ["<details>", "<summary><b>🔬 Full Model Math, Projections & Real Book Odds</b></summary>", ""]
-    if proj_df is None or proj_df.empty:
-        return lines + ["No matchups scheduled.", "", "</details>"]
-    lines.extend([
-        "| Matchup | Proj Score (Reg) | Model Total | Book Total | Total Edge | Raw→Shrunk Home% | Book PL | Book ML (A/H) | Goalies |",
-        "| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |",
-    ])
-    for _, r in proj_df.iterrows():
-        a_t, h_t = str(r["away_team"]), str(r["home_team"])
-        lam_a, lam_h, lam_t = float(r["lambda_away"]), float(r["lambda_home"]), float(r["lambda_total"])
-        book_tot = espn_client.safe_float(r.get("total_line"))
-        t_edge_str = f"**{'Over' if lam_t >= book_tot else 'Under'} {lam_t - book_tot:+.1f}**" if book_tot is not None else "—"
-        raw_h = espn_client.safe_float(r.get("raw_home_win_prob"))
-        shr_h = float(r["home_win_prob"]) * 100.0
-        hp_str = f"{raw_h * 100:.1f}%→**{shr_h:.1f}%**" if raw_h is not None else f"**{shr_h:.1f}%**"
-        book_sp = espn_client.safe_float(r.get("home_spread"))
-        book_pl = f"{h_t} {book_sp:+g}" if book_sp is not None else "—"
-        ml_str = f"`{a_t} {project.format_american(espn_client.parse_american_odds(r.get('away_ml')))} / {h_t} {project.format_american(espn_client.parse_american_odds(r.get('home_ml')))}`"
-        g_col = f"{_clean_opt_str(r.get('away_goalie_icon'))}{_clean_opt_str(r.get('away_goalie'))} vs {_clean_opt_str(r.get('home_goalie_icon'))}{_clean_opt_str(r.get('home_goalie'))}"
-        lines.append(f"| **{a_t} @ {h_t}** | {lam_a:.1f}–{lam_h:.1f} | {lam_t:.1f} | {f'{book_tot:g}' if book_tot is not None else 'N/A'} | {t_edge_str} | {hp_str} | {book_pl} | {ml_str} | {g_col} |")
-    return lines + ["", "</details>"]
-
-
-def _validation_drawer(meta: Dict[str, Any], log_df: pd.DataFrame) -> List[str]:
-    lines = ["<details>", "<summary><b>🧪 Model Validation, Calibration Audit & P&L Curve</b></summary>", ""]
-    val, cal = meta.get("validation") or {}, meta.get("calibration") or {}
-    if val:
-        lines.extend([
-            "### Unseen Out-of-Sample Walk-Forward Backtest (Real Historical NHL Games)",
-            "",
-            "| Validation Metric | Result |",
-            "| :--- | :--- |",
-            f"| Unseen Holdout Sample | {val.get('oof_games', 0):,} Games ({meta.get('date_min', '')} to {meta.get('date_max', '')}) |",
-            f"| Moneyline Acc / Brier / LogLoss | **{val.get('ml_accuracy_pct', 0.0)}%** · Brier {val.get('ml_brier', 0.0)} · LogLoss {val.get('ml_log_loss', 0.0)} |",
-            f"| OOS Bias (Home / Total) | Home `{val.get('home_bias_pp', 0.0):+.2f}pp` · Total `{val.get('total_bias_goals', 0.0):+.3f}g` |",
-            f"| Totals (O/U 5.5) Accuracy | **{val.get('ou55_accuracy_pct', 0.0)}%** |",
-            f"| Goalie-Pull Cal (τ={cal.get('tau_tie_pull', 0.0)}, ε={cal.get('eps_empty_net', 0.0)}) | OT/SO: {cal.get('cal_ot_so_pct', 0.0)}% vs {cal.get('obs_ot_so_pct', 0.0)}% · 2+: {cal.get('cal_2plus_margin_pct', 0.0)}% vs {cal.get('obs_2plus_margin_pct', 0.0)}% |",
-            "",
-        ])
-        if val.get("ml_buckets"):
-            lines.extend(["**Home Win Probability Calibration (Unseen OOF):**", "", "| Pred Bucket | Games | Model% | Actual% |", "| :--- | :---: | :---: | :---: |"])
-            for b in val["ml_buckets"]:
-                lines.append(f"| {b['bucket']} | {b['n']} | {b['pred_win_pct']}% | {b['actual_win_pct']}% |")
-            lines.append("")
-        if val.get("ou_calibration"):
-            lines.extend(["**Totals O/U Calibration (Unseen OOF):**", "", "| Line | Model Over% | Actual Over% | Acc% |", "| :--- | :---: | :---: | :---: |"])
-            for o in val["ou_calibration"]:
-                lines.append(f"| {o['line']} | {o['pred_over_pct']}% | {o['actual_over_pct']}% | {o['acc_pct']}% |")
-            lines.append("")
-
-    pnl_series = forward_log.compute_daily_pnl_series(log_df)
-    if len(pnl_series) >= 2:
-        x_labels = ", ".join(f'"{p["date_et"][5:]}"' for p in pnl_series[-20:])
-        y_vals = ", ".join(f"{p['cum_pnl']:.2f}" for p in pnl_series[-20:])
-        lines.extend(["### Cumulative Live Unit P&L Curve", "", "```mermaid", "xychart-beta", '    title "Cumulative Net Units (Pre-Game Logged Plays)"', f"    x-axis [{x_labels}]", '    y-axis "Units"', f"    line [{y_vals}]", "```", ""])
-    lines.append("</details>")
-    return lines
-
-
-def _system_audit_drawer(
-    meta: Dict[str, Any],
-    proj_df: pd.DataFrame,
-    log_df: pd.DataFrame,
-    cl_audit: Dict[str, Any],
-    today_et: str,
+def _calibration_dossier_drawer(
+    meta: Dict[str, Any], proj_df: pd.DataFrame, log_df: pd.DataFrame,
+    cl_audit: Dict[str, Any], today_et: str,
 ) -> List[str]:
-    lines = ["<details>", "<summary><b>🛠️ System Health & Quant Audit (CLV, Market LogLoss & Goalies)</b></summary>", ""]
-    cal, hm, mlm, tm = meta.get("calibration") or {}, meta.get("home_model") or {}, meta.get("ml_model") or {}, meta.get("total_model") or {}
+    """Self-contained Calibration & Model Audit Dossier (paste README.md alone to audit everything)."""
+    cal, hm, am, mlm, tm, val = meta.get("calibration") or {}, meta.get("home_model") or {}, meta.get("away_model") or {}, meta.get("ml_model") or {}, meta.get("total_model") or {}, meta.get("validation") or {}
+    lines = ["<details>", "<summary><b>🛠️ Full Calibration, Weights & Quant Audit (Self-Contained)</b></summary>", ""]
+
+    # Bound-hit detector
+    pins = []
+    checks = [
+        ("margin_intercept", cal.get("margin_intercept"), -0.06, 0.06),
+        ("margin_slope", cal.get("margin_slope"), 0.95, 1.35),
+        ("temp_a", cal.get("temp_a"), -0.06, 0.06),
+        ("temp_b", cal.get("temp_b"), 0.80, 1.15),
+        ("tot_w_sum", cal.get("tot_w_sum"), 0.0, 1.0),
+        ("tot_disp", cal.get("tot_disp"), 1.0, 2.20),
+    ]
+    for nm, v, lo, hi in checks:
+        fv = espn_client.safe_float(v)
+        if fv is not None and (abs(fv - lo) <= 1e-4 or abs(fv - hi) <= 1e-4):
+            pins.append(f"{nm}={fv}")
 
     lines.extend([
-        "### 1. Model, Shrinkage & Risk Telemetry",
+        "### 1. Model & Calibration Parameters (`model_meta.json` Snapshot)",
         "",
         "| Parameter | Value |",
         "| :--- | :--- |",
         f"| Regime / Cal / Trained UTC | `{config.REGIME_VERSION}` · `v{cal.get('cal_version', '?')}` · `{meta.get('trained_utc', 'N/A')[:19]}Z` |",
-        f"| Training Window | `{meta.get('date_min', '?')}` → `{meta.get('date_max', '?')}` ({meta.get('n_games', 0):,} games) |",
-        f"| Market Shrinkage Priors | `W_MKT_SIDE={config.W_MKT_SIDE:.2f}` · `W_MKT_TOTAL={config.W_MKT_TOTAL:.2f}` |",
-        f"| Kelly Risk Controls | `{config.KELLY_FRACTION:.2f}× Kelly` · `[{config.KELLY_MIN_RISK_UNITS:.2f}u, {config.KELLY_MAX_RISK_UNITS:.2f}u]` · Cap `{config.MAX_DAILY_EXPOSURE_UNITS:.2f}u` |",
-        f"| Reg Hyperparams & CV MAE | Goal α=`{hm.get('alpha', '?')}` ({hm.get('cv_mae', '?')}) · ML C=`{mlm.get('c', '?')}` · Tot α=`{tm.get('alpha', '?')}` ({tm.get('cv_mae', '?')}) |",
-        f"| Calibration Params | `w_logit={cal.get('w_logit_ml', '?')}` · `margin=({cal.get('margin_intercept', '?')},{cal.get('margin_slope', '?')})` · `temp=({cal.get('temp_a', '?')},{cal.get('temp_b', '?')})` |",
-        f"| Totals NB Params | `w_sum={cal.get('tot_w_sum', 0.0)}` · `shift={cal.get('tot_mean_shift', '?')}` · `disp={cal.get('tot_disp', 1.0)}` · `platt=({cal.get('tot_platt_a', '?')},{cal.get('tot_platt_b', '?')})` |",
-        "",
-        "### 2. Closing-Line Benchmark & CLV (Lower LogLoss = Better)",
-        "",
-        "| Market | Graded | DK No-Vig LL | Posted Shrunk LL | Raw Model LL (n) |",
-        "| :--- | :---: | :---: | :---: | :---: |",
-        f"| Moneyline | {cl_audit['ml_n']} | `{cl_audit['ml_market_ll'] if cl_audit['ml_market_ll'] is not None else '—'}` | `{cl_audit['ml_posted_ll'] if cl_audit['ml_posted_ll'] is not None else '—'}` | `{cl_audit['ml_raw_ll'] if cl_audit['ml_raw_ll'] is not None else '—'}` ({cl_audit['ml_raw_n']}) |",
-        f"| Totals (O/U) | {cl_audit['tot_n']} | `{cl_audit['tot_market_ll'] if cl_audit['tot_market_ll'] is not None else '—'}` | `{cl_audit['tot_posted_ll'] if cl_audit['tot_posted_ll'] is not None else '—'}` | `{cl_audit['tot_raw_ll'] if cl_audit['tot_raw_ll'] is not None else '—'}` ({cl_audit['tot_raw_n']}) |",
+        f"| Train Window & Games | `{meta.get('date_min', '?')}` → `{meta.get('date_max', '?')}` ({meta.get('n_games', 0):,} games) |",
+        f"| Shrinkage & Exchange Fees | `W_SIDE={config.W_MKT_SIDE:.2f}` · `W_TOT={config.W_MKT_TOTAL:.2f}` · KAL `{config.KALSHI_TAKER_COEF}/{config.KALSHI_ML_MAKER_COEF}` · PMUS `{config.PMUS_TAKER_COEF}/{config.PMUS_MAKER_COEF}` |",
+        f"| Risk Controls | `{config.KELLY_FRACTION:.2f}× Kelly [{config.KELLY_MIN_RISK_UNITS:.2f}–{config.KELLY_MAX_RISK_UNITS:.2f}u]` · Game `{config.MAX_GAME_EXPOSURE_UNITS:.2f}u` · Day `{config.MAX_DAILY_EXPOSURE_UNITS:.2f}u` |",
+        f"| Goal Ridge (2×N Unified) | α=`{hm.get('alpha', '?')}` · H tgt/pred `{hm.get('train_mean_target', '?')}/{hm.get('train_mean_pred', '?')}` · A tgt/pred `{am.get('train_mean_target', '?')}/{am.get('train_mean_pred', '?')}` · CV MAE `{hm.get('cv_mae', '?')}/{am.get('cv_mae', '?')}` RMSE `{hm.get('cv_rmse', '?')}/{am.get('cv_rmse', '?')}` |",
+        f"| ML Logit & Totals Ridge | C=`{mlm.get('c', '?')}` (win `{mlm.get('train_win_rate', '?')}`) · Tot α=`{tm.get('alpha', '?')}` tgt/pred `{tm.get('train_mean_target', '?')}/{tm.get('train_mean_pred', '?')}` · CV MAE `{tm.get('cv_mae', '?')}` RMSE `{tm.get('cv_rmse', '?')}` |",
+        f"| Grid & ML Calibration | `w_logit={cal.get('w_logit_ml', '?')}` · `margin=({cal.get('margin_intercept', '?')},{cal.get('margin_slope', '?')})` · `temp=({cal.get('temp_a', '?')},{cal.get('temp_b', '?')})` · `tau={cal.get('tau_tie_pull', '?')}` · `eps={cal.get('eps_empty_net', '?')}` |",
+        f"| Totals NB Calibration | `w_sum={cal.get('tot_w_sum', '?')}` · `shift={cal.get('tot_mean_shift', '?')}` · `disp={cal.get('tot_disp', '?')}` · `platt=({cal.get('tot_platt_a', '?')},{cal.get('tot_platt_b', '?')})` |",
+        f"| Margin & Bias Checks | OT/SO `{cal.get('cal_ot_so_pct', '?')}% vs {cal.get('obs_ot_so_pct', '?')}%` · 2+ `{cal.get('cal_2plus_margin_pct', '?')}% vs {cal.get('obs_2plus_margin_pct', '?')}%` · Home `{val.get('home_bias_pp', 0.0):+.2f}pp` · Tot `{val.get('total_bias_goals', 0.0):+.3f}g` |",
+        f"| Pinned Bounds | `{', '.join(pins) if pins else 'None'}` |",
         "",
     ])
 
-    if cl_audit["clv_n"] > 0:
-        lines.append(f"**Entry-vs-Close CLV:** `{cl_audit['clv_n']}` tracked tickets · Avg CLV **`{cl_audit['avg_clv_pp']:+.2f}pp`** · Beat Close **`{cl_audit['beat_close_pct']:.1f}%`**")
-    else:
-        lines.append("**Entry-vs-Close CLV:** *Collecting v19 intraday snapshots — populates automatically after tonight's locks.*")
-    lines.append("")
+    def _fmt_w(wdict: Dict[str, Any], top_n: int = 10) -> str:
+        items = list((wdict or {}).items())[:top_n]
+        return ", ".join(f"`{k}:{v:+.4f}`" for k, v in items) if items else "—"
 
+    lines.extend([
+        "### 2. Top Feature Weights",
+        f"- **Goal Ridge:** {_fmt_w(hm.get('weights') or {}, 12)}",
+        f"- **ML Logit:** {_fmt_w(mlm.get('weights') or {}, 10)}",
+        f"- **Totals Ridge:** {_fmt_w(tm.get('weights') or {}, 10)}",
+        "",
+        "### 3. Closing-Line Benchmark, CLV & Live Optimal `W_MKT` Solver",
+        "",
+        "| Market | All-Time n | Mkt No-Vig LL | Posted LL | Raw LL (n) | Optimal `w*` (LL) | Current `w` LL |",
+        "| :--- | :---: | :---: | :---: | :---: | :---: | :---: |",
+    ])
+    for lbl, m_n, m_ll, p_ll, r_ll, r_n, opt in (
+        ("Moneyline", cl_audit["ml_n"], cl_audit["ml_market_ll"], cl_audit["ml_posted_ll"], cl_audit["ml_raw_ll"], cl_audit["ml_raw_n"], cl_audit["opt_ml"]),
+        ("Totals", cl_audit["tot_n"], cl_audit["tot_market_ll"], cl_audit["tot_posted_ll"], cl_audit["tot_raw_ll"], cl_audit["tot_raw_n"], cl_audit["opt_tot"]),
+    ):
+        opt_s = f"`{opt['best_w']}` (`{opt['best_ll']}`)" if opt["n"] > 0 else "—"
+        cur_s = f"`{opt['cur_ll']}`" if opt["n"] > 0 else "—"
+        lines.append(f"| {lbl} | {m_n} | `{m_ll if m_ll is not None else '—'}` | `{p_ll if p_ll is not None else '—'}` | `{r_ll if r_ll is not None else '—'}` ({r_n}) | {opt_s} | {cur_s} |")
+
+    clv_s = f"`{cl_audit['clv_n']}` tickets · Avg **`{cl_audit['avg_clv_pp']:+.2f}pp`** · Beat **`{cl_audit['beat_close_pct']:.1f}%`**" if cl_audit["clv_n"] > 0 else "Awaiting next active slate."
+    lines.extend(["", f"**Entry-vs-Close CLV:** {clv_s}"])
+
+    # Forward log integrity + venue mix
     if log_df is not None and not log_df.empty:
-        total_rows = int(len(log_df))
-        open_pre = int((log_df["final_state"].astype(str).str.lower() == "pre").sum())
-        graded_post = int((log_df["final_state"].astype(str).str.lower() == "post").sum())
-        stale_past = int(((log_df["game_date_et"].astype(str) < str(today_et)) & (log_df["final_state"].astype(str).str.lower() != "post")).sum())
+        tot_r = int(len(log_df))
+        pend = int((log_df["final_state"].astype(str).str.lower() == "pre").sum())
+        grad = int((log_df["final_state"].astype(str).str.lower() == "post").sum())
+        stale = int(((log_df["game_date_et"].astype(str) < str(today_et)) & (log_df["final_state"].astype(str).str.lower() != "post")).sum())
+        v19_n = int((log_df["regime"].astype(str) == config.REGIME_VERSION).sum()) if "regime" in log_df.columns else 0
     else:
-        total_rows = open_pre = graded_post = stale_past = 0
-    lines.extend([f"**Forward Log Integrity:** `{total_rows}` pre-tip rows (`{open_pre}` pending · `{graded_post}` graded · `{stale_past}` stale ungraded)", ""])
+        tot_r = pend = grad = stale = v19_n = 0
+    ex_mix = "—"
+    if proj_df is not None and not proj_df.empty and "mkt_source_ml" in proj_df.columns:
+        vc = proj_df["mkt_source_ml"].fillna("DK").astype(str).value_counts().to_dict()
+        ex_mix = ", ".join(f"{k}:{v}" for k, v in vc.items())
+    lines.extend([f"**Forward Log Integrity:** `{tot_r}` rows (`{v19_n}` v19 · `{pend}` pending · `{grad}` graded · `{stale}` stale) · **Today Prior Mix:** `{ex_mix}`", ""])
+
+    # Last 10 graded v19 tickets for quick phone audit
+    if log_df is not None and not log_df.empty:
+        v19g = log_df[(log_df["regime"].astype(str) == config.REGIME_VERSION) & (log_df["final_state"] == "post")].sort_values("game_date_et", ascending=False)
+        t_rows = []
+        for _, r in v19g.iterrows():
+            for pfx, res_c, risk_c, pnl_c, clv_c in (("pl", "pl_result", "pl_risk", "pl_pnl", "pl_clv_prob"), ("total", "total_result", "total_risk", "total_pnl", "total_clv_prob"), ("ml", "ml_result", "ml_risk", "ml_pnl", "ml_clv_prob")):
+                rs = _cs(r.get(res_c))
+                if rs in ("W", "L", "P"):
+                    cv = espn_client.safe_float(r.get(clv_c))
+                    t_rows.append(f"| {str(r['game_date_et'])[5:]} | {r['away_team']}@{r['home_team']} | {_cs(r.get(f'{pfx}_pick'))} | {rs} | `{float(r.get(risk_c) or 0):.2f}u` / `{float(r.get(pnl_c) or 0):+.2f}u` | `{f'{cv*100:+.1f}pp' if cv is not None else '—'}` |")
+        if t_rows:
+            lines.extend(["### 4. Recent Graded `v19` Tickets (Last 12)", "", "| Date | Game | Pick | Res | Risk / P&L | CLV |", "| :---: | :---: | :--- | :---: | :---: | :---: |", *t_rows[:12], ""])
 
     if proj_df is not None and not proj_df.empty:
-        lines.extend(["### 3. Per-Game Feature, Goalie & Injury Attribution", "", "| Matchup | Book | 5v5 xG% (A/H) | Goalie SV% / GSAx / Adj (A vs H) | Inj Off/Def (A vs H) | Raw λ → Final λ |", "| :--- | :---: | :---: | :--- | :---: | :---: |"])
+        lines.extend(["### 5. Per-Game Feature, Goalie & Injury Attribution", "", "| Matchup | Prior | 5v5 xG% (A/H) | Goalies (SV%, GSAx, Adj) | Inj O/D | Raw λ → Final λ |", "| :--- | :---: | :---: | :--- | :---: | :---: |"])
         for _, r in proj_df.iterrows():
-            g_cell = (
-                f"{_goalie_last(r.get('away_goalie'))} ({float(r.get('away_goalie_sv', 0.902)):.3f}, {float(r.get('away_goalie_gsax', 0.0)):+.2f}, {float(r.get('away_goalie_adj', 0.0)):+.2f}) vs "
-                f"{_goalie_last(r.get('home_goalie'))} ({float(r.get('home_goalie_sv', 0.902)):.3f}, {float(r.get('home_goalie_gsax', 0.0)):+.2f}, {float(r.get('home_goalie_adj', 0.0)):+.2f})"
-            )
-            inj_cell = f"`-{float(r.get('away_inj_off', 0.0)):.2f}/-{float(r.get('away_inj_def', 0.0)):.2f}` vs `-{float(r.get('home_inj_off', 0.0)):.2f}/-{float(r.get('home_inj_def', 0.0)):.2f}`"
-            lam_cell = f"`{float(r.get('raw_lambda_away', r['lambda_away'])):.1f}-{float(r.get('raw_lambda_home', r['lambda_home'])):.1f}` ({float(r.get('raw_lambda_total', r['lambda_total'])):.1f}) → `{float(r['lambda_away']):.1f}-{float(r['lambda_home']):.1f}` ({float(r['lambda_total']):.1f})"
-            lines.append(f"| **{r['away_team']} @ {r['home_team']}** | {_clean_opt_str(r.get('odds_provider')) or 'N/A'} | {float(r.get('away_xg_pct_5v5', 0.5))*100:.1f}% / {float(r.get('home_xg_pct_5v5', 0.5))*100:.1f}% | {g_cell} | {inj_cell} | {lam_cell} |")
+            gc = f"{_goalie_last(r.get('away_goalie'))} ({float(r.get('away_goalie_sv',0.902)):.3f},{float(r.get('away_goalie_gsax',0)):+.2f},{float(r.get('away_goalie_adj',0)):+.2f}) vs {_goalie_last(r.get('home_goalie'))} ({float(r.get('home_goalie_sv',0.902)):.3f},{float(r.get('home_goalie_gsax',0)):+.2f},{float(r.get('home_goalie_adj',0)):+.2f})"
+            ic = f"`-{float(r.get('away_inj_off',0)):.2f}/-{float(r.get('away_inj_def',0)):.2f}` vs `-{float(r.get('home_inj_off',0)):.2f}/-{float(r.get('home_inj_def',0)):.2f}`"
+            lc = f"`{float(r.get('raw_lambda_away',r['lambda_away'])):.1f}-{float(r.get('raw_lambda_home',r['lambda_home'])):.1f}`({float(r.get('raw_lambda_total',r['lambda_total'])):.1f})→`{float(r['lambda_away']):.1f}-{float(r['lambda_home']):.1f}`({float(r['lambda_total']):.1f})"
+            lines.append(f"| **{r['away_team']}@{r['home_team']}** | {_cs(r.get('mkt_source_ml')) or 'DK'} | {float(r.get('away_xg_pct_5v5',0.5))*100:.1f}/{float(r.get('home_xg_pct_5v5',0.5))*100:.1f}% | {gc} | {ic} | {lc} |")
         lines.append("")
 
     return lines + ["</details>"]
 
 
+def _validation_drawer(meta: Dict[str, Any], log_df: pd.DataFrame) -> List[str]:
+    val, cal = meta.get("validation") or {}, meta.get("calibration") or {}
+    lines = ["<details>", "<summary><b>🧪 Out-of-Sample Validation & P&L Curves</b></summary>", ""]
+    if val:
+        lines.extend([
+            "| OOS Holdout Metric | Result |",
+            "| :--- | :--- |",
+            f"| Sample | {val.get('oof_games', 0):,} Games ({meta.get('date_min', '')} → {meta.get('date_max', '')}) |",
+            f"| ML Acc / Brier / LogLoss | **{val.get('ml_accuracy_pct', 0.0)}%** · Brier `{val.get('ml_brier', 0.0)}` · LL `{val.get('ml_log_loss', 0.0)}` |",
+            f"| PL -1.5 Brier (H/A) | `{val.get('pl_home_m15_brier', 0.0)}` / `{val.get('pl_away_m15_brier', 0.0)}` |",
+            f"| O/U 5.5 Acc / Bias | **{val.get('ou55_accuracy_pct', 0.0)}%** · Home `{val.get('home_bias_pp', 0.0):+.2f}pp` · Tot `{val.get('total_bias_goals', 0.0):+.3f}g` |",
+            f"| Goalie-Pull Fit | OT/SO `{cal.get('cal_ot_so_pct', 0.0)}%` vs `{cal.get('obs_ot_so_pct', 0.0)}%` · 2+ `{cal.get('cal_2plus_margin_pct', 0.0)}%` vs `{cal.get('obs_2plus_margin_pct', 0.0)}%` |",
+            "",
+        ])
+        if val.get("ml_buckets"):
+            lines.extend(["| Home Win Bucket | n | Model% | Actual% |", "| :--- | :---: | :---: | :---: |"])
+            lines.extend(f"| {b['bucket']} | {b['n']} | {b['pred_win_pct']}% | {b['actual_win_pct']}% |" for b in val["ml_buckets"])
+            lines.append("")
+        if val.get("ou_calibration"):
+            lines.extend(["| Book Line | Model Over% | Actual Over% | Acc% |", "| :--- | :---: | :---: | :---: |"])
+            lines.extend(f"| {o['line']} | {o['pred_over_pct']}% | {o['actual_over_pct']}% | {o['acc_pct']}% |" for o in val["ou_calibration"])
+            lines.append("")
+
+    v19_s = forward_log.compute_daily_pnl_series(log_df, regime=config.REGIME_VERSION)
+    all_s = forward_log.compute_daily_pnl_series(log_df)
+    if len(v19_s) >= 2:
+        lines.extend(["```mermaid", "xychart-beta", '    title "v19 Live Cohort Cumulative Units"', f'    x-axis [{", ".join(chr(34)+p["date_et"][5:]+chr(34) for p in v19_s[-20:])}]', '    y-axis "Units"', f'    line [{", ".join(f"{p["cum_pnl"]:.2f}" for p in v19_s[-20:])}]', "```", ""])
+    if len(all_s) >= 2:
+        lines.extend(["```mermaid", "xychart-beta", '    title "All-Time Pre-Tip Cumulative Units (incl. Legacy)"', f'    x-axis [{", ".join(chr(34)+p["date_et"][5:]+chr(34) for p in all_s[-20:])}]', '    y-axis "Units"', f'    line [{", ".join(f"{p["cum_pnl"]:.2f}" for p in all_s[-20:])}]', "```", ""])
+    return lines + ["</details>"]
+
+
 def render_dashboard(
-    proj_df: pd.DataFrame,
-    log_df: pd.DataFrame,
-    inj_report: Dict[str, Dict[str, Any]],
-    today_et: str,
-    tomorrow_df: Optional[pd.DataFrame] = None,
-    tomorrow_et: Optional[str] = None,
+    proj_df: pd.DataFrame, log_df: pd.DataFrame, inj_report: Dict[str, Dict[str, Any]], today_et: str,
+    tomorrow_df: Optional[pd.DataFrame] = None, tomorrow_et: Optional[str] = None,
     tomorrow_inj: Optional[Dict[str, Dict[str, Any]]] = None,
 ) -> str:
     _ = tomorrow_inj
     config.ensure_directories()
     time_str = datetime.now(CT_ZONE).strftime("%b %d, %Y · %I:%M %p CT").replace(" 0", " ")
     meta = _load_model_meta()
-    perf = forward_log.compute_performance_summary(log_df)
     perf_v19 = forward_log.compute_performance_summary(log_df, regime=config.REGIME_VERSION)
+    perf_all = forward_log.compute_performance_summary(log_df)
     cl_audit = forward_log.compute_closing_line_audit(log_df)
     pulse = _count_slate_signals(proj_df)
     log_lookup = _build_log_lookup(log_df)
-
-    n_train = meta.get("n_games", 0)
-    oof_ml_acc = float((meta.get("validation") or {}).get("ml_accuracy_pct", 0.0))
-    net_u = perf["combined"]["pnl"]
-    pnl_color = "brightgreen" if net_u > 0.01 else ("red" if net_u < -0.01 else "475569")
     ow_w, ow_l, ow_pct = _compute_outright_winners(log_df)
-    side_mae_str = f"{perf['live_side_mae']:.2f}" if perf["live_side_mae"] is not None else "—"
-    tot_mae_str = f"{perf['live_total_mae']:.2f}" if perf["live_total_mae"] is not None else "—"
 
-    badges_row = " ".join([
-        _badge("Engine", f"{config.REGIME_VERSION} Kelly", "16a34a"),
-        _badge("Slate ET", today_et, "0284c7"),
-        _badge("All-Time P&L", f"{net_u:+.2f}u" if abs(net_u) >= 0.005 else "0.00u", pnl_color),
-        _badge("OOF ML Acc", f"{oof_ml_acc:.1f}%" if oof_ml_acc > 0 else "Pending", "7c3aed"),
-        _badge("Sample", f"{n_train:,} Games", "334155"),
+    v19_net = perf_v19["combined"]["pnl"]
+    v19_col = "brightgreen" if v19_net > 0.01 else ("red" if v19_net < -0.01 else "475569")
+    oof_acc = float((meta.get("validation") or {}).get("ml_accuracy_pct", 0.0))
+
+    badges = " ".join([
+        _badge("Engine", f"{config.REGIME_VERSION} KAL+PMUS", "0284c7"),
+        _badge("Slate ET", today_et, "334155"),
+        _badge("v19 P&L", f"{v19_net:+.2f}u" if abs(v19_net) >= 0.005 else "0.00u", v19_col),
+        _badge("OOF ML", f"{oof_acc:.1f}%" if oof_acc > 0 else "Pending", "7c3aed"),
+        _badge("Sample", f"{meta.get('n_games', 0):,}g", "475569"),
     ])
-
-    state_parts = [f"{pulse['pre']} Open"]
-    if pulse["live"] > 0:
-        state_parts.append(f"{pulse['live']} Live")
-    if pulse["final"] > 0:
-        state_parts.append(f"{pulse['final']} Final")
-
-    v19_note = (
-        f"v19 Kelly Cohort: **{perf_v19['combined']['w']}W–{perf_v19['combined']['l']}L ({perf_v19['combined']['p']}P)** · "
-        f"{_fmt_pnl_and_roi(perf_v19['combined']['pnl'], perf_v19['combined']['roi'])} ({perf_v19['n_graded_games']} games)"
-    )
-    ll_note = (
-        f"ML LogLoss vs DK No-Vig: `{cl_audit['ml_posted_ll']}` vs `{cl_audit['ml_market_ll']}` ({cl_audit['ml_n']}g)"
-        if cl_audit["ml_posted_ll"] is not None and cl_audit["ml_market_ll"] is not None
-        else "ML LogLoss Benchmark: pending"
-    )
-    clv_note = (
-        f"CLV: **`{cl_audit['avg_clv_pp']:+.2f}pp`** ({cl_audit['beat_close_pct']:.0f}% beat close, n={cl_audit['clv_n']})"
-        if cl_audit["clv_n"] > 0
-        else "CLV: tracking live"
-    )
 
     lines: List[str] = [
-        "# 🏒 NHL Quantitative Betting Dashboard",
+        "# 🏒 NHL Quant Trading Desk (Kalshi · Polymarket US)",
         "",
-        badges_row,
+        badges,
         "",
-        f"**Last Sync:** {time_str} | **Risk:** {config.KELLY_FRACTION:.2f}× Kelly (`{config.KELLY_MIN_RISK_UNITS:.2f}u–{config.KELLY_MAX_RISK_UNITS:.2f}u`, {config.MAX_DAILY_EXPOSURE_UNITS:.1f}u cap) | **Shrink:** Side {int(config.W_MKT_SIDE*100)}% / Tot {int(config.W_MKT_TOTAL*100)}% Mkt Prior",
+        f"**Last Sync:** {time_str} | **Execution:** Limit-First Maker/Taker Fee Math | **Risk:** {config.KELLY_FRACTION:.2f}× Kelly (`{config.KELLY_MIN_RISK_UNITS:.2f}–{config.KELLY_MAX_RISK_UNITS:.2f}u`, Game `{config.MAX_GAME_EXPOSURE_UNITS:.2f}u`, Day `{config.MAX_DAILY_EXPOSURE_UNITS:.1f}u`)",
         "",
-        f"⚡ **Slate Pulse:** {pulse['games']} Games ({' · '.join(state_parts)}) · 🎯 **{pulse['open_plays']} Open +EV Plays** ({pulse['open_sweet']} ⭐) · 👀 {pulse['open_leans']} Leans · ⚠️ {pulse['b2b']} B2B",
-        "",
-        "---",
-        "",
-        "### 🎯 Active +EV Action Card (Open Pre-Game · Capped Kelly)",
     ]
-    lines.extend(_active_plays_summary(proj_df, tomorrow_df=tomorrow_df))
 
+    if pulse["games"] == 0:
+        lines.extend([
+            "💤 **Off-Day / Holiday Break** — 0 NHL games scheduled today. Pipeline stays armed; next slate auto-loads when games resume.",
+            "",
+        ])
+    else:
+        sp = [f"{pulse['pre']} Open"] + ([f"{pulse['live']} Live"] if pulse["live"] else []) + ([f"{pulse['final']} Final"] if pulse["final"] else [])
+        lines.extend([
+            f"⚡ **Slate Pulse:** {pulse['games']} Games ({' · '.join(sp)}) · 🎯 **{pulse['open_plays']} +EV Plays** ({pulse['open_sweet']} ⭐) · 👀 {pulse['open_leans']} Leans · ⚠️ {pulse['b2b']} B2B",
+            "",
+            "---",
+            "",
+            "### 🎯 Active +EV Action Card (Exchange-First · Fee-Adjusted)",
+        ])
+        lines.extend(_active_plays_summary(proj_df, tomorrow_df=tomorrow_df))
+        lines.append("")
+
+    if pulse["games"] == 0 and tomorrow_df is not None and not tomorrow_df.empty:
+        lines.extend(["---", "", "### 🎯 Tomorrow's Early Action Card"])
+        lines.extend(_active_plays_summary(proj_df, tomorrow_df=tomorrow_df))
+        lines.append("")
+
+    lines.extend(["---", ""])
+    lines.extend(_readiness_gate(perf_v19, cl_audit))
     lines.extend([
         "",
         "---",
         "",
-        "### 📈 Live Model Performance & P&L (All-Time Pre-Tip)",
+        "### 📈 Performance: `v19` Live Cohort (Active Strategy)",
         "",
-        "| Model Segment | Record | Win % | Profit (ROI) |",
+        "| Segment | Record | Win % | Profit (ROI) |",
         "| :--- | :---: | :---: | :---: |",
-        f"| ⭐ **Sweet Spot (EV ≥ {int(config.SWEET_SPOT_TRUE_EV_MIN*100)}%)** | {_fmt_record(perf['sweet'])} | {_fmt_pct(perf['sweet']['win_pct'])} | {_fmt_pnl_and_roi(perf['sweet']['pnl'], perf['sweet']['roi'])} |",
-        f"| 🛡️ **Puck Lines (-1.5/+1.5)** | {_fmt_record(perf['pl'])} | {_fmt_pct(perf['pl']['win_pct'])} | {_fmt_pnl_and_roi(perf['pl']['pnl'], perf['pl']['roi'])} |",
-        f"| 🔺 **Totals (Over/Under)** | {_fmt_record(perf['total'])} | {_fmt_pct(perf['total']['win_pct'])} | {_fmt_pnl_and_roi(perf['total']['pnl'], perf['total']['roi'])} |",
-        f"| 🐶 **+EV Moneylines** | {_fmt_record(perf['ml'])} | {_fmt_pct(perf['ml']['win_pct'])} | {_fmt_pnl_and_roi(perf['ml']['pnl'], perf['ml']['roi'])} |",
-        f"| 🏆 **All Pre-Tip Combined** | {_fmt_record(perf['combined'])} | {_fmt_pct(perf['combined']['win_pct'])} | {_fmt_pnl_and_roi(perf['combined']['pnl'], perf['combined']['roi'])} |",
+        f"| ⭐ **Sweet Spot (≥{int(config.SWEET_SPOT_TRUE_EV_MIN*100)}%)** | {_fmt_record(perf_v19['sweet'])} | **{perf_v19['sweet']['win_pct']:.1f}%** | {_fmt_pnl_roi(perf_v19['sweet']['pnl'], perf_v19['sweet']['roi'])} |",
+        f"| 🛡️ **Puck Lines** | {_fmt_record(perf_v19['pl'])} | **{perf_v19['pl']['win_pct']:.1f}%** | {_fmt_pnl_roi(perf_v19['pl']['pnl'], perf_v19['pl']['roi'])} |",
+        f"| 🔺 **Totals** | {_fmt_record(perf_v19['total'])} | **{perf_v19['total']['win_pct']:.1f}%** | {_fmt_pnl_roi(perf_v19['total']['pnl'], perf_v19['total']['roi'])} |",
+        f"| 🐶 **Moneylines** | {_fmt_record(perf_v19['ml'])} | **{perf_v19['ml']['win_pct']:.1f}%** | {_fmt_pnl_roi(perf_v19['ml']['pnl'], perf_v19['ml']['roi'])} |",
+        f"| 🏆 **v19 Combined** | {_fmt_record(perf_v19['combined'])} | **{perf_v19['combined']['win_pct']:.1f}%** | {_fmt_pnl_roi(perf_v19['combined']['pnl'], perf_v19['combined']['roi'])} |",
         "",
-        f"*{v19_note}*",
-        f"*(Audited: {ow_w + ow_l}g · Outright: {ow_w}W–{ow_l}L [{ow_pct:.1f}%] · MAE: Side {side_mae_str} / Tot {tot_mae_str} · {ll_note} · {clv_note})*",
-        "",
-        "---",
-        "",
-        "### 📋 Today's Slate Board",
-        "",
-        "| Matchup (CT) | Model vs Book | Plays & Leans |",
-        "| :--- | :---: | :--- |",
-    ])
-    lines.extend(_mobile_slate_rows(proj_df, log_lookup=log_lookup))
-    lines.extend([
-        "",
-        "> **Legend:** 💎 ≥8.5% EV • ⭐ ≥6.0% EV • 🔥 ≥4.0% EV • 🟢 Ready (Goalies Conf/Likely) • 🟡 Wait Goalie • 👀 Lean • 🔒 Locked • 🛡️ Dog Cover • ⚔️ Fav Cover • 🔺 Over • 🔻 Under • 👑 Fav • 🐶 Dog • 🥅 (✅Conf 🟡Prob 🔄Proj)",
+        f"*(All-Time incl. legacy Dec 10–21: **{perf_all['combined']['w']}W–{perf_all['combined']['l']}L ({perf_all['combined']['p']}P)** · {_fmt_pnl_roi(perf_all['combined']['pnl'], perf_all['combined']['roi'])} · Outright: {ow_w}W–{ow_l}L [{ow_pct:.1f}%] · MAE: {perf_all['live_side_mae'] or '—'}/{perf_all['live_total_mae'] or '—'})*",
         "",
         "---",
         "",
     ])
+
+    if pulse["games"] > 0:
+        lines.extend(["### 📋 Today's Slate Board", "", "| Matchup (CT) | Model (Prior) | Plays & Leans |", "| :--- | :---: | :--- |"])
+        lines.extend(_mobile_slate_rows(proj_df, log_lookup=log_lookup))
+        lines.extend([
+            "",
+            "> **Key:** `Q`=Quick OK (Taker clears +3%) · `L`=Limit Only (resting Maker) · `B`=DK Fallback · 💎 ≥8.5% · ⭐ ≥6% · 🔥 ≥4% · ⚠️ CHECK NEWS (≥10% outlier) · 🥅 (✅Conf 🟡Prob 🔄Proj)",
+            "",
+            "---",
+            "",
+        ])
+
     lines.extend(_previous_slate_mobile(log_df, today_et))
     lines.extend(["", "---", ""])
-    lines.extend(_injury_drawer(proj_df, inj_report))
-    lines.append("")
+
+    if pulse["games"] > 0:
+        inj_lines = ["<details>", "<summary><b>🚨 Active Line-Moving Injuries & DTD Watch</b></summary>", "", "| Matchup | Impact |", "| :--- | :--- |"]
+        for _, r in proj_df.iterrows():
+            a_t, h_t = str(r["away_team"]), str(r["home_team"])
+            imp = [x for x in (_format_team_injuries(a_t, inj_report.get(a_t) or {}), _format_team_injuries(h_t, inj_report.get(h_t) or {})) if x]
+            inj_lines.append(f"| **{a_t}@{h_t}** | {'<br>'.join(imp) if imp else 'No Fresh Impacts'} |")
+        lines.extend(inj_lines + ["", "</details>", ""])
+
+        m_lines = ["<details>", "<summary><b>🔬 Full Model Math & Exchange vs. Book Prices</b></summary>", "", "| Matchup | Proj Reg | Tot vs Line | Raw→Shrunk H% | Prior | DK ML (A/H) | Goalies |", "| :--- | :---: | :---: | :---: | :---: | :---: | :---: |"]
+        for _, r in proj_df.iterrows():
+            bt = espn_client.safe_float(r.get("total_line"))
+            rh = espn_client.safe_float(r.get("raw_home_win_prob"))
+            hp_s = f"{rh*100:.1f}%→**{float(r['home_win_prob'])*100:.1f}%**" if rh is not None else f"**{float(r['home_win_prob'])*100:.1f}%**"
+            ml_s = f"`{r['away_team']} {project.format_american(espn_client.parse_american_odds(r.get('away_ml')))} / {r['home_team']} {project.format_american(espn_client.parse_american_odds(r.get('home_ml')))}`"
+            m_lines.append(f"| **{r['away_team']}@{r['home_team']}** | {float(r['lambda_away']):.1f}–{float(r['lambda_home']):.1f} | {float(r['lambda_total']):.1f} vs {f'{bt:g}' if bt is not None else '—'} | {hp_s} | {_cs(r.get('mkt_source_ml')) or 'DK'} | {ml_s} | {_cs(r.get('away_goalie_icon'))}{_goalie_last(r.get('away_goalie'))}/{_cs(r.get('home_goalie_icon'))}{_goalie_last(r.get('home_goalie'))} |")
+        lines.extend(m_lines + ["", "</details>", ""])
 
     if tomorrow_df is not None and not tomorrow_df.empty:
         lines.extend([
             "<details>",
-            f"<summary><b>📅 Tomorrow's Early Look ({tomorrow_et or 'Tomorrow'} · Preview Only) — {len(tomorrow_df)} Games</b></summary>",
+            f"<summary><b>📅 Tomorrow's Early Look ({tomorrow_et or 'Tomorrow'}) — {len(tomorrow_df)} Games</b></summary>",
             "",
-            "| Matchup (CT) | Model vs Book | Plays & Leans |",
+            "| Matchup (CT) | Model (Prior) | Plays & Leans |",
             "| :--- | :---: | :--- |",
         ])
         lines.extend(_mobile_slate_rows(tomorrow_df))
         lines.extend(["", "</details>", ""])
 
-    lines.extend(_math_drawer(proj_df))
-    lines.append("")
     lines.extend(_validation_drawer(meta, log_df))
     lines.append("")
-    lines.extend(_system_audit_drawer(meta, proj_df, log_df, cl_audit, today_et))
+    lines.extend(_calibration_dossier_drawer(meta, proj_df, log_df, cl_audit, today_et))
     lines.append("")
 
     markdown = "\n".join(lines)
     config.SIGNALS_MD.write_text(markdown, encoding="utf-8")
     config.README_MD.write_text(markdown, encoding="utf-8")
-    print(f"[signals] Synced v19 dashboard to {config.SIGNALS_MD} and {config.README_MD}.")
+    print(f"[signals] Synced Exchange-First v19 dashboard to {config.SIGNALS_MD} and {config.README_MD}.")
     return markdown
