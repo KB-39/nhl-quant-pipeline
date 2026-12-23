@@ -189,6 +189,7 @@ MONEYPUCK_GAMES_CSV = DATA_DIR / "moneypuck_games.csv"
 MONEYPUCK_GOALIES_CSV = DATA_DIR / "moneypuck_goalies.csv"
 ODDS_CACHE_CSV = DATA_DIR / "odds_cache.csv"
 ODDS_SNAPSHOTS_CSV = DATA_DIR / "odds_snapshots.csv"
+EXCHANGE_QUOTES_CSV = DATA_DIR / "exchange_quotes.csv"
 FORWARD_LOG_CSV = DATA_DIR / "forward_log.csv"
 
 MODEL_HOME_PKL = MODELS_DIR / "model_home.pkl"
@@ -226,7 +227,7 @@ INGEST_REFRESH_LOOKBACK_DAYS = 3
 REGIME_VERSION = "v19"
 
 # =============================================================================
-# PUBLIC DATA ENDPOINTS & HTTP SETTINGS
+# PUBLIC DATA ENDPOINTS & HTTP SETTINGS (100% FREE, KEYLESS)
 # =============================================================================
 ESPN_SCOREBOARD_URL = "https://site.api.espn.com/apis/site/v2/sports/hockey/nhl/scoreboard"
 ESPN_SUMMARY_URL = "https://site.api.espn.com/apis/site/v2/sports/hockey/nhl/summary"
@@ -236,6 +237,25 @@ ESPN_TEAMS_URL = "https://site.api.espn.com/apis/site/v2/sports/hockey/nhl/teams
 MONEYPUCK_ALL_TEAMS_URL = "https://moneypuck.com/moneypuck/playerData/careers/gameByGame/all_teams.csv"
 MONEYPUCK_GOALIES_URL_TMPL = "https://moneypuck.com/moneypuck/playerData/seasonSummary/{season}/regular/goalies.csv"
 DAILYFACEOFF_GOALIES_URL = "https://www.dailyfaceoff.com/starting-goalies"
+
+# Kalshi public keyless REST API (fixed-point dollar fields since Mar 12, 2026)
+KALSHI_API_BASE = "https://external-api.kalshi.com/trade-api/v2"
+KALSHI_SERIES_ML = "KXNHLGAME"
+KALSHI_SERIES_SPREAD = "KXNHLSPREAD"
+KALSHI_SERIES_TOTAL = "KXNHLTOTAL"
+KALSHI_TAKER_COEF = 0.07         # 0.07 * P * (1 - P) per contract
+KALSHI_ML_MAKER_COEF = 0.0175    # Max resting limit fee on KXNHLGAME
+KALSHI_PROP_MAKER_COEF = 0.00    # Spreads & totals: $0 maker fee
+
+# Polymarket US CFTC-regulated public keyless REST API (25 req/s)
+PMUS_API_BASE = "https://gateway.polymarket.us"
+PMUS_TAKER_COEF = 0.11           # Base Tier-1 (<$10k/mo) app Market order fallback
+PMUS_MAKER_COEF = 0.00           # Single-game NHL resting Limit orders: $0 fee
+
+# Ignore ultra-thin early exchange books (>8c wide) for midpoint prior & auto-betting
+EXCHANGE_MAX_SPREAD_PRIOR = 0.08
+EXCHANGE_MIN_PRICE = 0.02
+EXCHANGE_MAX_PRICE = 0.98
 
 MAX_WORKERS = 16
 REQUEST_TIMEOUT = 15
@@ -403,26 +423,26 @@ OT_SKILL_TILT = 0.25
 # Odds parsing guard
 MIN_AMERICAN_ODDS_ABS = 100
 
-# Bayesian No-Vig Market-Prior Log-Odds Shrinkage Weights
-# (Until 200+ closing-line snapshots optimize these empirically via log-loss)
+# Bayesian No-Vig Market-Prior Log-Odds Shrinkage Weights (frozen for v19)
 W_MKT_SIDE = 0.50                # 50% no-vig market prior / 50% calibrated model (sides)
 W_MKT_TOTAL = 0.55               # 55% no-vig market prior / 45% calibrated model (totals)
 
-# Post-Shrink True Expected ROI & Probability Edge Gates
-TRUE_EV_ML_MIN = 0.030           # >= +3.0% post-shrink Expected ROI on Moneyline
-PROB_EDGE_ML_MIN = 0.015         # >= +1.5% post-shrink probability edge (~3.0%+ raw)
+# Post-Shrink True Expected ROI & Probability Edge Gates (fee-adjusted on exchanges)
+TRUE_EV_ML_MIN = 0.030           # >= +3.0% fee-adjusted Expected ROI on Moneyline
+PROB_EDGE_ML_MIN = 0.015         # >= +1.5% edge vs effective cost (incl. fee)
 ML_MIN_WIN_PROB = 0.420          # >= 42.0% post-shrink win prob (variance guard vs longshots)
 
-TRUE_EV_PL_MIN = 0.030           # >= +3.0% post-shrink Expected ROI on Puck Line
-PROB_EDGE_PL_MIN = 0.015         # >= +1.5% post-shrink probability edge
+TRUE_EV_PL_MIN = 0.030           # >= +3.0% fee-adjusted Expected ROI on Puck Line
+PROB_EDGE_PL_MIN = 0.015         # >= +1.5% edge vs effective cost
 
-TRUE_EV_TOTAL_MIN = 0.030        # >= +3.0% post-shrink Expected ROI on Totals (push-discounted)
-PROB_EDGE_TOTAL_MIN = 0.015      # >= +1.5% post-shrink conditional edge
+TRUE_EV_TOTAL_MIN = 0.030        # >= +3.0% fee-adjusted Expected ROI on Totals
+PROB_EDGE_TOTAL_MIN = 0.015      # >= +1.5% edge vs effective cost
 
-# Conviction tiers (post-shrink True EV %; calibrated for W_MKT 0.50/0.55)
-STRONG_TRUE_EV_MIN = 0.040       # >= +4.0% post-shrink EV
-SWEET_SPOT_TRUE_EV_MIN = 0.060   # >= +6.0% post-shrink EV (~9-11%+ raw)
-DIAMOND_TRUE_EV_MIN = 0.085      # >= +8.5% post-shrink EV
+# Conviction tiers & execution alerts
+STRONG_TRUE_EV_MIN = 0.040       # >= +4.0% EV
+SWEET_SPOT_TRUE_EV_MIN = 0.060   # >= +6.0% EV
+DIAMOND_TRUE_EV_MIN = 0.085      # >= +8.5% EV
+OUTLIER_EV_ALERT_MIN = 0.100     # >= +10.0% EV triggers CHECK NEWS flag
 
 # Watchlist Leans (display-only; never logged as official bets)
 LEAN_TRUE_EV_MIN = 0.010
@@ -436,13 +456,18 @@ EV_EDGE_TOTAL_MIN = PROB_EDGE_TOTAL_MIN
 SWEET_SPOT_EV_MIN = SWEET_SPOT_TRUE_EV_MIN
 
 # =============================================================================
-# INSTITUTIONAL BANKROLL & FRACTIONAL KELLY SIZING (1.00u = 1% OF BANKROLL)
+# INSTITUTIONAL BANKROLL, FRACTIONAL KELLY & READINESS GATES
 # =============================================================================
 KELLY_FRACTION = 0.15            # 0.15x full Kelly (conservative under estimation noise)
-KELLY_MIN_RISK_UNITS = 0.25      # Minimum actionable ticket size
-KELLY_MAX_RISK_UNITS = 1.50      # Hard per-play risk ceiling (eliminates -395 blowup risk)
+KELLY_MIN_RISK_UNITS = 0.25      # Minimum actionable ticket size (1.00u = 1% bankroll)
+KELLY_MAX_RISK_UNITS = 1.50      # Hard per-play risk ceiling
 KELLY_STEP_UNITS = 0.05          # Clean mobile rounding increment
+MAX_GAME_EXPOSURE_UNITS = 1.75   # Hard combined per-game risk cap (e.g., ML/PL + Total)
 MAX_DAILY_EXPOSURE_UNITS = 8.00  # Daily slate portfolio heat cap (proportional scaling)
+DISPLAY_BANKROLL_USD = 1000.0    # Reference bankroll for example contract counts
+
+READINESS_TARGET_GAMES = 200     # Graded v19 games before sizing up / optimizing W_MKT
+READINESS_TARGET_CLV_BETS = 100  # Tracked entry-vs-close CLV tickets target
 
 # =============================================================================
 # INJURY & STARTING GOALIE ADJUSTMENT LIMITS
