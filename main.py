@@ -7,6 +7,7 @@ import pandas as pd
 
 import bundle_code
 import config
+import exchanges
 import features
 import forward_log
 import ingest
@@ -34,7 +35,6 @@ def _needs_training(feat_df: pd.DataFrame, force_retrain: bool = False) -> bool:
         if cal.get("cal_version") != model.CAL_VERSION or "temp_b" not in cal:
             return True
 
-        # Exact parity with model.py training row filter (prevents infinite retrains on NaN rows)
         train_valid = feat_df[
             (feat_df["game_state"] == "post")
             & (pd.to_numeric(feat_df["season"], errors="coerce") >= 2025)
@@ -63,9 +63,9 @@ def run_pipeline(
     slate_date_et = target_date_et or today_et
     tomorrow_et = ingest.tomorrow_et_str(slate_date_et)
     is_historical_override = bool(target_date_et and target_date_et < today_et)
-    print(f"[main] Starting NHL Quant Pipeline for ET slate date: {slate_date_et}")
+    print(f"[main] Starting NHL Quant Pipeline ({config.REGIME_VERSION}) for ET slate date: {slate_date_et}")
 
-    # 1. Ingest real ESPN historical (2023-present) + live games, boxscores, player/goalie logs, & odds
+    # 1. Ingest real ESPN historical (2023-present) + live games, boxscores, player/goalie logs, & DK ref odds
     games_df, _ = ingest.run_ingest(force_full=force_full_ingest)
 
     # 2. Sync MoneyPuck game-by-game xG/Corsi + multi-season goalie GSAx/60
@@ -85,9 +85,25 @@ def run_pipeline(
     else:
         print("[main] Models up-to-date; loading persisted artifacts.")
 
-    # 5. Run live Poisson Score Grid + Logistic ML projections with live starting goalies & injuries
-    proj_df, inj_report = project.project_slate(feat_df, slate_date_et, use_dailyfaceoff=(not is_historical_override))
-    tomorrow_df, tomorrow_inj = project.project_slate(feat_df, tomorrow_et, use_dailyfaceoff=False)
+    # 5. Fetch live keyless Kalshi & Polymarket US order books (skip on empty/historical slates)
+    has_today = bool((feat_df["game_date_et"].astype(str) == str(slate_date_et)).any())
+    has_tomorrow = bool((feat_df["game_date_et"].astype(str) == str(tomorrow_et)).any())
+    today_ex = exchanges.fetch_exchange_quotes(slate_date_et) if (has_today and not is_historical_override) else {}
+    tmrw_ex = exchanges.fetch_exchange_quotes(tomorrow_et) if (has_tomorrow and not is_historical_override) else {}
+
+    # 6. Run calibrated v19 projections priced across Kalshi & Polymarket US (DK silent fallback)
+    proj_df, inj_report = project.project_slate(
+        feat_df,
+        slate_date_et,
+        use_dailyfaceoff=(not is_historical_override),
+        exchange_quotes=today_ex,
+    )
+    tomorrow_df, tomorrow_inj = project.project_slate(
+        feat_df,
+        tomorrow_et,
+        use_dailyfaceoff=False,
+        exchange_quotes=tmrw_ex,
+    )
     print(
         f"[main] Projected {len(proj_df)} game(s) for {slate_date_et} "
         f"(+{len(tomorrow_df)} early-look games for {tomorrow_et})."
@@ -97,10 +113,10 @@ def run_pipeline(
         print(f"[main] Historical --date ({slate_date_et}) run complete; skipping live forward_log & README overwrite.")
         return
 
-    # 6. Update forward_log.csv (strict pre-tip logging & overwrite) + grade finished games
+    # 7. Update forward_log.csv (frozen entry_*, exchange CLV, snapshots) + grade finished games
     log_df = forward_log.update_forward_log(proj_df, games_df)
 
-    # 7. Sync visual executive dashboard to reports/nhl_signals.md & README.md
+    # 8. Sync revamped Exchange-First self-contained dashboard to reports/nhl_signals.md & README.md
     signals.render_dashboard(
         proj_df,
         log_df,
@@ -111,7 +127,7 @@ def run_pipeline(
         tomorrow_inj=tomorrow_inj,
     )
 
-    # 8. Export complete, zero-bloat source codebase dossier to reports/CODEBASE_EXPORT.md
+    # 9. Export complete source codebase dossier to reports/CODEBASE_EXPORT.md
     bundle_code.export_codebase()
 
     print("[main] Pipeline finished successfully.")
