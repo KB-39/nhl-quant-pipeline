@@ -50,7 +50,7 @@ SEASON_WINDOWS = {
 
 CURRENT_SEASON = 2027
 INGEST_REFRESH_LOOKBACK_DAYS = 3
-REGIME_VERSION = "v19"
+REGIME_VERSION = "v20"
 
 # =============================================================================
 # PUBLIC DATA ENDPOINTS & HTTP SETTINGS (100% FREE, KEYLESS)
@@ -238,7 +238,7 @@ def normalize_team(abbr=None, team_id=None, name=None) -> str:
 
 
 # =============================================================================
-# POISSON MODELING, BAYESIAN MARKET SHRINKAGE & SINGLE-SOURCE-OF-TRUTH EV GATES
+# POISSON MODELING, EMPIRICAL v20 PER-MARKET SHRINKAGE & EV GATES
 # =============================================================================
 POISSON_MAX_GOALS = 10
 LEAGUE_AVG_GOALS_PER_TEAM = 3.00
@@ -249,9 +249,12 @@ OT_SKILL_TILT = 0.25
 # Odds parsing guard
 MIN_AMERICAN_ODDS_ABS = 100
 
-# Bayesian No-Vig Market-Prior Log-Odds Shrinkage Weights (frozen for v19)
-W_MKT_SIDE = 0.50                # 50% no-vig market prior / 50% calibrated model (sides)
-W_MKT_TOTAL = 0.55               # 55% no-vig market prior / 45% calibrated model (totals)
+# Empirically optimal Bayesian No-Vig Market-Prior Log-Odds Shrinkage (v20)
+# Verified on 1,618 clean 2026+2027 pre-game closing-odds games (Round-2 Audit)
+W_MKT_ML = 0.55                  # Optimal ML blend (beats DK LL in both 2026 & 2027)
+W_MKT_PL = 0.85                  # Optimal ±1.5 blend (eliminates high-variance PL bleed)
+W_MKT_TOTAL = 0.90               # Respects w*=1.00 on totals; allows huge stale/goalie edges
+W_MKT_SIDE = W_MKT_ML            # Backward-compatibility alias for diagnostics
 
 # Post-Shrink True Expected ROI & Probability Edge Gates (fee-adjusted on exchanges)
 TRUE_EV_ML_MIN = 0.030           # >= +3.0% fee-adjusted Expected ROI on Moneyline
@@ -292,7 +295,7 @@ MAX_GAME_EXPOSURE_UNITS = 1.75   # Hard combined per-game risk cap (e.g., ML/PL 
 MAX_DAILY_EXPOSURE_UNITS = 8.00  # Daily slate portfolio heat cap (proportional scaling)
 DISPLAY_BANKROLL_USD = 1000.0    # Reference bankroll for example contract counts
 
-READINESS_TARGET_GAMES = 200     # Graded v19 games before sizing up / optimizing W_MKT
+READINESS_TARGET_GAMES = 200     # Graded v20 games before sizing up / re-fitting W_MKT
 READINESS_TARGET_CLV_BETS = 100  # Tracked entry-vs-close CLV tickets target
 
 # =============================================================================
