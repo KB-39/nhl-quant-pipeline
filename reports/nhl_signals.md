@@ -2,7 +2,7 @@
 
 ![Engine](https://img.shields.io/badge/Engine-v20%20KAL%2BPMUS-0284c7?style=flat-square) ![Slate ET](https://img.shields.io/badge/Slate%20ET-2026--12--24-334155?style=flat-square) ![v19 P&L](https://img.shields.io/badge/v19%20P%26L-0.00u-475569?style=flat-square) ![OOF ML](https://img.shields.io/badge/OOF%20ML-57.0%25-7c3aed?style=flat-square) ![Sample](https://img.shields.io/badge/Sample-3%2C395g-475569?style=flat-square)
 
-**Last Sync:** Dec 24, 2026 · 9:36 AM CT | **Execution:** Limit-First Maker/Taker Fee Math | **Risk:** 0.15× Kelly (`0.25–1.50u`, Game `1.75u`, Day `8.0u`)
+**Last Sync:** Dec 24, 2026 · 9:38 AM CT | **Execution:** Limit-First Maker/Taker Fee Math | **Risk:** 0.15× Kelly (`0.25–1.50u`, Game `1.75u`, Day `8.0u`)
 
 💤 **Off-Day / Holiday Break** — 0 NHL games scheduled today. Pipeline stays armed; next slate auto-loads when games resume.
 
@@ -58,23 +58,23 @@
 | OOS Holdout Metric | Result |
 | :--- | :--- |
 | Sample | 1,413 Games (2024-10-04 → 2026-12-22) |
-| ML Acc / Brier / LogLoss | **57.0%** · Brier `0.2389` · LL `0.6703` |
-| PL -1.5 Brier (H/A) | `0.2055` / `0.1922` |
-| O/U 5.5 Acc / Bias | **59.0%** · Home `+1.47pp` · Tot `-0.081g` |
-| Goalie-Pull Fit | OT/SO `24.1%` vs `23.5%` · 2+ `58.0%` vs `58.2%` |
+| ML Acc / Brier / LogLoss | **57.0%** · Brier `0.2387` · LL `0.67` |
+| PL -1.5 Brier (H/A) | `0.2055` / `0.1916` |
+| O/U 5.5 Acc / Bias | **59.1%** · Home `+1.34pp` · Tot `-0.097g` |
+| Goalie-Pull Fit | OT/SO `24.0%` vs `23.5%` · 2+ `58.1%` vs `58.2%` |
 
 | Home Win Bucket | n | Model% | Actual% |
 | :--- | :---: | :---: | :---: |
-| <42% | 123 | 37.9% | 31.7% |
-| 42–50% | 334 | 46.8% | 46.1% |
-| 50–58% | 555 | 54.0% | 49.4% |
-| 58%+ | 401 | 63.1% | 66.8% |
+| <42% | 129 | 37.5% | 32.6% |
+| 42–50% | 337 | 46.7% | 46.3% |
+| 50–58% | 544 | 54.0% | 49.3% |
+| 58%+ | 403 | 63.2% | 66.7% |
 
 | Book Line | Model Over% | Actual Over% | Acc% |
 | :--- | :---: | :---: | :---: |
-| O/U 5.5 | 55.4% | 59.0% | 59.0% |
-| O/U 6.0 | 50.6% | 53.5% | 53.4% |
-| O/U 6.5 | 46.3% | 47.3% | 52.5% |
+| O/U 5.5 | 57.2% | 59.0% | 59.1% |
+| O/U 6.0 | 51.0% | 53.5% | 53.7% |
+| O/U 6.5 | 44.6% | 47.3% | 52.5% |
 
 ```mermaid
 xychart-beta
@@ -93,21 +93,21 @@ xychart-beta
 
 | Parameter | Value |
 | :--- | :--- |
-| Regime / Cal / Trained UTC | `v20` · `v19` · `2026-12-23T10:47:09Z` |
+| Regime / Cal / Trained UTC | `v20` · `v20` · `2026-12-24T15:38:15Z` |
 | Train Window & Games | `2024-10-04` → `2026-12-22` (3,395 games) |
 | Shrinkage & Exchange Fees | `W_SIDE=0.55` · `W_TOT=0.90` · KAL `0.07/0.0175` · PMUS `0.11/0.0` |
 | Risk Controls | `0.15× Kelly [0.25–1.50u]` · Game `1.75u` · Day `8.00u` |
-| Goal Ridge (2×N Unified) | α=`2448.4367` · H tgt/pred `3.0728/3.0533` · A tgt/pred `2.8869/2.9456` · CV MAE `1.4025/1.333` RMSE `1.7525/1.6725` |
+| Goal Ridge (2×N Unified) | α=`2448.4367` · H tgt/pred `3.0728/3.0669` · A tgt/pred `2.8869/2.932` · CV MAE `1.4058/1.3328` RMSE `1.7523/1.6726` |
 | ML Logit & Totals Ridge | C=`0.00276` (win `0.5378`) · Tot α=`2448.4367` tgt/pred `6.1891/6.2303` · CV MAE `1.8592` RMSE `2.3176` |
-| Grid & ML Calibration | `w_logit=0.5686` · `margin=(-0.06,1.35)` · `temp=(-0.06,1.15)` · `tau=0.2473` · `eps=0.1237` |
-| Totals NB Calibration | `w_sum=1.0` · `shift=0.3428` · `disp=1.2751` · `platt=(0.0924,0.8648)` |
-| Margin & Bias Checks | OT/SO `24.1% vs 23.5%` · 2+ `58.0% vs 58.2%` · Home `+1.47pp` · Tot `-0.081g` |
-| Pinned Bounds | `margin_intercept=-0.06, margin_slope=1.35, temp_a=-0.06, temp_b=1.15, tot_w_sum=1.0` |
+| Grid & ML Calibration | `w_logit=0.6153` · `margin=(-0.06,1.3178)` · `temp=(-0.06,1.15)` · `tau=0.2481` · `eps=0.1224` |
+| Totals NB Calibration | `w_sum=1.0` · `shift=0.3451` · `disp=1.0` · `platt=(0.0,1.0)` |
+| Margin & Bias Checks | OT/SO `24.0% vs 23.5%` · 2+ `58.1% vs 58.2%` · Home `+1.34pp` · Tot `-0.097g` |
+| Pinned Bounds | `margin_intercept=-0.06, temp_a=-0.06, temp_b=1.15, tot_w_sum=1.0, tot_disp=1.0` |
 
 ### 2. Top Feature Weights
-- **Goal Ridge:** `def_sos_xga_side:+0.0922`, `att_sos_xgf_side:+0.0813`, `def_xg_pct_5v5_side:-0.0660`, `att_is_b2b:-0.0597`, `def_corsi_5v5_side:-0.0526`, `att_corsi_5v5_side:+0.0496`, `att_xg_pct_5v5_side:+0.0453`, `is_home:+0.0398`, `att_ppo_f_side:+0.0367`, `def_sos_ga_side:+0.0353`, `att_sos_gf_side:+0.0327`, `compression_diff:-0.0234`
-- **ML Logit:** `att_sos_xgf_side:+0.1054`, `att_xg_pct_5v5_side:+0.1016`, `att_corsi_5v5_side:+0.0956`, `def_sos_xga_side:+0.0861`, `att_is_b2b:-0.0837`, `def_sv_pct_10g:+0.0496`, `rest_diff:+0.0400`, `att_sos_gf_side:+0.0372`, `def_sos_ga_side:+0.0356`, `att_ppo_f_side:+0.0349`
-- **Totals Ridge:** `tot_sos_xga_combined:+0.0766`, `tot_sos_xgf_combined:+0.0641`, `tot_sos_ga_combined:+0.0455`, `home_is_b2b:-0.0433`, `tot_sos_sog_f_combined:+0.0399`, `tot_hd_xg_combined:-0.0343`, `is_playoff_game:-0.0320`, `tot_away_pp_vs_home_pk:-0.0257`, `away_is_b2b:-0.0232`, `tot_ppo_combined:+0.0231`
+- **Goal Ridge:** `def_sos_xga_side:+0.0921`, `att_sos_xgf_side:+0.0813`, `def_xg_pct_5v5_side:-0.0662`, `att_is_b2b:-0.0586`, `is_home:+0.0540`, `def_corsi_5v5_side:-0.0526`, `att_corsi_5v5_side:+0.0496`, `att_xg_pct_5v5_side:+0.0452`, `att_ppo_f_side:+0.0369`, `def_sos_ga_side:+0.0353`, `att_sos_gf_side:+0.0327`, `compression_diff:-0.0234`
+- **ML Logit:** `att_sos_xgf_side:+0.1054`, `att_xg_pct_5v5_side:+0.1017`, `att_corsi_5v5_side:+0.0956`, `def_sos_xga_side:+0.0862`, `att_is_b2b:-0.0837`, `def_sv_pct_10g:+0.0496`, `rest_diff:+0.0400`, `att_sos_gf_side:+0.0372`, `def_sos_ga_side:+0.0356`, `att_ppo_f_side:+0.0348`
+- **Totals Ridge:** `tot_sos_xga_combined:+0.0768`, `tot_sos_xgf_combined:+0.0641`, `tot_sos_ga_combined:+0.0455`, `home_is_b2b:-0.0433`, `tot_sos_sog_f_combined:+0.0399`, `tot_hd_xg_combined:-0.0342`, `is_playoff_game:-0.0320`, `tot_away_pp_vs_home_pk:-0.0257`, `away_is_b2b:-0.0232`, `tot_ppo_combined:+0.0231`
 
 ### 3. Closing-Line Benchmark, CLV & Live Optimal `W_MKT` Solver
 
