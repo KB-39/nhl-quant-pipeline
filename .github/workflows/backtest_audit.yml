@@ -1,0 +1,48 @@
+name: Backtest & Calibration Audit
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: nhl-backtest-audit-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  run-audit:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          cache: 'pip'
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+
+      - name: Run Read-Only Calibration & Backtest Audit
+        run: python backtest_audit.py
+
+      - name: Commit Calibration Audit report only
+        run: |
+          git config --local user.email "github-actions[bot]@users.noreply.github.com"
+          git config --local user.name "github-actions[bot]"
+          mkdir -p reports
+          git add reports/CALIBRATION_AUDIT.md
+          if git diff --staged --quiet; then
+            echo "No changes to CALIBRATION_AUDIT.md."
+          else
+            git commit -m "chore(audit): update calibration & backtest report [skip ci]"
+            git push
+          fi
