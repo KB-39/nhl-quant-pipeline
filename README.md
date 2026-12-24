@@ -2,7 +2,7 @@
 
 ![Engine](https://img.shields.io/badge/Engine-v19%20KAL%2BPMUS-0284c7?style=flat-square) ![Slate ET](https://img.shields.io/badge/Slate%20ET-2026--12--24-334155?style=flat-square) ![v19 P&L](https://img.shields.io/badge/v19%20P%26L---0.97u-red?style=flat-square) ![OOF ML](https://img.shields.io/badge/OOF%20ML-57.0%25-7c3aed?style=flat-square) ![Sample](https://img.shields.io/badge/Sample-3%2C395g-475569?style=flat-square)
 
-**Last Sync:** Dec 24, 2026 · 9:21 AM CT | **Execution:** Limit-First Maker/Taker Fee Math | **Risk:** 0.15× Kelly (`0.25–1.50u`, Game `1.75u`, Day `8.0u`)
+**Last Sync:** Dec 24, 2026 · 9:30 AM CT | **Execution:** Limit-First Maker/Taker Fee Math | **Risk:** 0.15× Kelly (`0.25–1.50u`, Game `1.75u`, Day `8.0u`)
 
 💤 **Off-Day / Holiday Break** — 0 NHL games scheduled today. Pipeline stays armed; next slate auto-loads when games resume.
 
