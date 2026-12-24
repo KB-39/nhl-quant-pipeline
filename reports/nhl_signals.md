@@ -1,8 +1,8 @@
 # 🏒 NHL Quant Trading Desk (Kalshi · Polymarket US)
 
-![Engine](https://img.shields.io/badge/Engine-v19%20KAL%2BPMUS-0284c7?style=flat-square) ![Slate ET](https://img.shields.io/badge/Slate%20ET-2026--12--24-334155?style=flat-square) ![v19 P&L](https://img.shields.io/badge/v19%20P%26L---0.97u-red?style=flat-square) ![OOF ML](https://img.shields.io/badge/OOF%20ML-57.0%25-7c3aed?style=flat-square) ![Sample](https://img.shields.io/badge/Sample-3%2C395g-475569?style=flat-square)
+![Engine](https://img.shields.io/badge/Engine-v20%20KAL%2BPMUS-0284c7?style=flat-square) ![Slate ET](https://img.shields.io/badge/Slate%20ET-2026--12--24-334155?style=flat-square) ![v19 P&L](https://img.shields.io/badge/v19%20P%26L-0.00u-475569?style=flat-square) ![OOF ML](https://img.shields.io/badge/OOF%20ML-57.0%25-7c3aed?style=flat-square) ![Sample](https://img.shields.io/badge/Sample-3%2C395g-475569?style=flat-square)
 
-**Last Sync:** Dec 24, 2026 · 9:30 AM CT | **Execution:** Limit-First Maker/Taker Fee Math | **Risk:** 0.15× Kelly (`0.25–1.50u`, Game `1.75u`, Day `8.0u`)
+**Last Sync:** Dec 24, 2026 · 9:36 AM CT | **Execution:** Limit-First Maker/Taker Fee Math | **Risk:** 0.15× Kelly (`0.25–1.50u`, Game `1.75u`, Day `8.0u`)
 
 💤 **Off-Day / Holiday Break** — 0 NHL games scheduled today. Pipeline stays armed; next slate auto-loads when games resume.
 
@@ -12,7 +12,7 @@
 
 | Gate | Progress | Status |
 | :--- | :--- | :---: |
-| **v19 Sample Size** | `11 / 200` graded games | 🟡 |
+| **v19 Sample Size** | `0 / 200` graded games | 🟡 |
 | **Closing-Line LogLoss** | ML `0.6728` vs Mkt `0.6882` (Raw `0.806`) *(all-time n=102)* | 🟢 |
 | **Entry-vs-Close CLV** | `4 / 100` · `+0.00pp` (0% beat) | 🟡 |
 
@@ -22,11 +22,11 @@
 
 | Segment | Record | Win % | Profit (ROI) |
 | :--- | :---: | :---: | :---: |
-| ⭐ **Sweet Spot (≥6%)** | **1W–1L (0P)** | **50.0%** | **+0.18u** (+9.2%) |
-| 🛡️ **Puck Lines** | **0W–2L (0P)** | **0.0%** | **-1.30u** (-100.0%) |
-| 🔺 **Totals** | **0W–1L (0P)** | **0.0%** | **-0.65u** (-100.0%) |
-| 🐶 **Moneylines** | **1W–0L (0P)** | **100.0%** | **+0.98u** (+82.0%) |
-| 🏆 **v19 Combined** | **1W–3L (0P)** | **25.0%** | **-0.97u** (-30.8%) |
+| ⭐ **Sweet Spot (≥6%)** | **0W–0L (0P)** | **0.0%** | **0.00u** (0.0%) |
+| 🛡️ **Puck Lines** | **0W–0L (0P)** | **0.0%** | **0.00u** (0.0%) |
+| 🔺 **Totals** | **0W–0L (0P)** | **0.0%** | **0.00u** (0.0%) |
+| 🐶 **Moneylines** | **0W–0L (0P)** | **0.0%** | **0.00u** (0.0%) |
+| 🏆 **v19 Combined** | **0W–0L (0P)** | **0.0%** | **0.00u** (0.0%) |
 
 *(All-Time incl. legacy Dec 10–21: **34W–25L (0P)** · **+10.05u** (+12.3%) · Outright: 57W–45L [55.9%] · MAE: 1.289/1.769)*
 
@@ -93,9 +93,9 @@ xychart-beta
 
 | Parameter | Value |
 | :--- | :--- |
-| Regime / Cal / Trained UTC | `v19` · `v19` · `2026-12-23T10:47:09Z` |
+| Regime / Cal / Trained UTC | `v20` · `v19` · `2026-12-23T10:47:09Z` |
 | Train Window & Games | `2024-10-04` → `2026-12-22` (3,395 games) |
-| Shrinkage & Exchange Fees | `W_SIDE=0.50` · `W_TOT=0.55` · KAL `0.07/0.0175` · PMUS `0.11/0.0` |
+| Shrinkage & Exchange Fees | `W_SIDE=0.55` · `W_TOT=0.90` · KAL `0.07/0.0175` · PMUS `0.11/0.0` |
 | Risk Controls | `0.15× Kelly [0.25–1.50u]` · Game `1.75u` · Day `8.00u` |
 | Goal Ridge (2×N Unified) | α=`2448.4367` · H tgt/pred `3.0728/3.0533` · A tgt/pred `2.8869/2.9456` · CV MAE `1.4025/1.333` RMSE `1.7525/1.6725` |
 | ML Logit & Totals Ridge | C=`0.00276` (win `0.5378`) · Tot α=`2448.4367` tgt/pred `6.1891/6.2303` · CV MAE `1.8592` RMSE `2.3176` |
@@ -113,19 +113,10 @@ xychart-beta
 
 | Market | All-Time n | Mkt No-Vig LL | Posted LL | Raw LL (n) | Optimal `w*` (LL) | Current `w` LL |
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: |
-| Moneyline | 102 | `0.6882` | `0.6728` | `0.806` (11) | `1.0` (`0.7751`) | `0.7883` |
-| Totals | 102 | `0.6751` | `0.6735` | `0.7116` (11) | `1.0` (`0.7019`) | `0.7052` |
+| Moneyline | 102 | `0.6882` | `0.6728` | `0.806` (11) | `1.0` (`0.7751`) | `0.7868` |
+| Totals | 102 | `0.6751` | `0.6735` | `0.7116` (11) | `1.0` (`0.7019`) | `0.7025` |
 
 **Entry-vs-Close CLV:** `4` tickets · Avg **`+0.00pp`** · Beat **`0.0%`**
-**Forward Log Integrity:** `102` rows (`11` v19 · `0` pending · `102` graded · `0` stale) · **Today Prior Mix:** `—`
-
-### 4. Recent Graded `v19` Tickets (Last 12)
-
-| Date | Game | Pick | Res | Risk / P&L | CLV |
-| :---: | :---: | :--- | :---: | :---: | :---: |
-| 12-22 | MTL@CBJ | MTL -1.5 (+154) | L | `0.80u` / `-0.80u` | `+0.0pp` |
-| 12-22 | WPG@NSH | NSH -1.5 (+160) | L | `0.50u` / `-0.50u` | `+0.0pp` |
-| 12-22 | SJS@SEA | UNDER 6.5 (+120) | L | `0.65u` / `-0.65u` | `+0.0pp` |
-| 12-22 | SJS@SEA | SJS ML (-122) | W | `1.20u` / `+0.98u` | `+0.0pp` |
+**Forward Log Integrity:** `102` rows (`0` v19 · `0` pending · `102` graded · `0` stale) · **Today Prior Mix:** `—`
 
 </details>
