@@ -7408,7 +7408,7 @@ def _active_plays_summary(proj_df: pd.DataFrame, tomorrow_df: Optional[pd.DataFr
             ))
 
     if not plays:
-        return ["- No open pre-game plays cleared fee-adjusted `v19` +EV gates — remaining slate is **PASS**."]
+        return [f"- No open pre-game plays cleared fee-adjusted `{config.REGIME_VERSION}` +EV gates — remaining slate is **PASS**."]
 
     plays.sort(key=lambda x: x[0], reverse=True)
     tot_r = sum(p[1] for p in plays)
@@ -7419,8 +7419,8 @@ def _active_plays_summary(proj_df: pd.DataFrame, tomorrow_df: Optional[pd.DataFr
     return out
 
 
-def _readiness_gate(perf_v19: Dict[str, Any], cl_audit: Dict[str, Any]) -> List[str]:
-    n_g = perf_v19["n_graded_games"]
+def _readiness_gate(perf_cur: Dict[str, Any], cl_audit: Dict[str, Any]) -> List[str]:
+    n_g = perf_cur["n_graded_games"]
     t_g = config.READINESS_TARGET_GAMES
     g_ic = "🟢" if n_g >= t_g else "🟡"
 
@@ -7446,7 +7446,7 @@ def _readiness_gate(perf_v19: Dict[str, Any], cl_audit: Dict[str, Any]) -> List[
         "",
         "| Gate | Progress | Status |",
         "| :--- | :--- | :---: |",
-        f"| **v19 Sample Size** | `{n_g} / {t_g}` graded games | {g_ic} |",
+        f"| **`{config.REGIME_VERSION}` Sample Size** | `{n_g} / {t_g}` graded games | {g_ic} |",
         f"| **Closing-Line LogLoss** | {ll_txt} *(all-time n={cl_audit['ml_n']})* | {ll_ic} |",
         f"| **Entry-vs-Close CLV** | {clv_txt} | {c_ic} |",
     ]
@@ -7620,8 +7620,7 @@ def _calibration_dossier_drawer(
         ("margin_slope", cal.get("margin_slope"), 0.95, 1.35),
         ("temp_a", cal.get("temp_a"), -0.06, 0.06),
         ("temp_b", cal.get("temp_b"), 0.80, 1.15),
-        ("tot_w_sum", cal.get("tot_w_sum"), 0.0, 1.0),
-        ("tot_disp", cal.get("tot_disp"), 1.0, 2.20),
+        ("tot_grid_scale", cal.get("tot_grid_scale"), 0.92, 1.12),
     ]
     for nm, v, lo, hi in checks:
         fv = espn_client.safe_float(v)
@@ -7637,12 +7636,13 @@ def _calibration_dossier_drawer(
         "| :--- | :--- |",
         f"| Regime / Cal / Trained UTC | `{config.REGIME_VERSION}` · `v{cal.get('cal_version', '?')}` · `{trained_s}Z` |",
         f"| Train Window & Games | `{meta.get('date_min', '?')}` → `{meta.get('date_max', '?')}` ({meta.get('n_games', 0):,} games) |",
-        f"| Shrinkage & Exchange Fees | `W_SIDE={config.W_MKT_SIDE:.2f}` · `W_TOT={config.W_MKT_TOTAL:.2f}` · KAL `{config.KALSHI_TAKER_COEF}/{config.KALSHI_ML_MAKER_COEF}` · PMUS `{config.PMUS_TAKER_COEF}/{config.PMUS_MAKER_COEF}` |",
+        f"| Per-Market Shrinkage | `W_ML={config.W_MKT_ML:.2f}` · `W_PL={config.W_MKT_PL:.2f}` · `W_TOT={config.W_MKT_TOTAL:.2f}` |",
+        f"| Exchange Fees | KAL `{config.KALSHI_TAKER_COEF}/{config.KALSHI_ML_MAKER_COEF}` · PMUS `{config.PMUS_TAKER_COEF}/{config.PMUS_MAKER_COEF}` |",
         f"| Risk Controls | `{config.KELLY_FRACTION:.2f}× Kelly [{config.KELLY_MIN_RISK_UNITS:.2f}–{config.KELLY_MAX_RISK_UNITS:.2f}u]` · Game `{config.MAX_GAME_EXPOSURE_UNITS:.2f}u` · Day `{config.MAX_DAILY_EXPOSURE_UNITS:.2f}u` |",
-        f"| Goal Ridge (2×N Unified) | α=`{hm.get('alpha', '?')}` · H tgt/pred `{hm.get('train_mean_target', '?')}/{hm.get('train_mean_pred', '?')}` · A tgt/pred `{am.get('train_mean_target', '?')}/{am.get('train_mean_pred', '?')}` · CV MAE `{hm.get('cv_mae', '?')}/{am.get('cv_mae', '?')}` RMSE `{hm.get('cv_rmse', '?')}/{am.get('cv_rmse', '?')}` |",
-        f"| ML Logit & Totals Ridge | C=`{mlm.get('c', '?')}` (win `{mlm.get('train_win_rate', '?')}`) · Tot α=`{tm.get('alpha', '?')}` tgt/pred `{tm.get('train_mean_target', '?')}/{tm.get('train_mean_pred', '?')}` · CV MAE `{tm.get('cv_mae', '?')}` RMSE `{tm.get('cv_rmse', '?')}` |",
+        f"| Goal Ridge (Unpen `is_home`) | α=`{hm.get('alpha', '?')}` · H `{hm.get('train_mean_target', '?')}/{hm.get('train_mean_pred', '?')}` · A `{am.get('train_mean_target', '?')}/{am.get('train_mean_pred', '?')}` · CV MAE `{hm.get('cv_mae', '?')}/{am.get('cv_mae', '?')}` |",
+        f"| ML Logit | C=`{mlm.get('c', '?')}` (win `{mlm.get('train_win_rate', '?')}`) · Diag Tot Ridge α=`{tm.get('alpha', '?')}` CV MAE `{tm.get('cv_mae', '?')}` |",
         f"| Grid & ML Calibration | `w_logit={cal.get('w_logit_ml', '?')}` · `margin=({cal.get('margin_intercept', '?')},{cal.get('margin_slope', '?')})` · `temp=({cal.get('temp_a', '?')},{cal.get('temp_b', '?')})` · `tau={cal.get('tau_tie_pull', '?')}` · `eps={cal.get('eps_empty_net', '?')}` |",
-        f"| Totals NB Calibration | `w_sum={cal.get('tot_w_sum', '?')}` · `shift={cal.get('tot_mean_shift', '?')}` · `disp={cal.get('tot_disp', '?')}` · `platt=({cal.get('tot_platt_a', '?')},{cal.get('tot_platt_b', '?')})` |",
+        f"| Totals Physical OT Grid | `tot_grid_scale={cal.get('tot_grid_scale', '?')}` · implied shift `{cal.get('tot_mean_shift', '?')}g` |",
         f"| Margin & Bias Checks | OT/SO `{cal.get('cal_ot_so_pct', '?')}% vs {cal.get('obs_ot_so_pct', '?')}%` · 2+ `{cal.get('cal_2plus_margin_pct', '?')}% vs {cal.get('obs_2plus_margin_pct', '?')}%` · Home `{val.get('home_bias_pp', 0.0):+.2f}pp` · Tot `{val.get('total_bias_goals', 0.0):+.3f}g` |",
         f"| Pinned Bounds | `{pins_s}` |",
         "",
@@ -7656,7 +7656,6 @@ def _calibration_dossier_drawer(
         "### 2. Top Feature Weights",
         f"- **Goal Ridge:** {_fmt_w(hm.get('weights') or {}, 12)}",
         f"- **ML Logit:** {_fmt_w(mlm.get('weights') or {}, 10)}",
-        f"- **Totals Ridge:** {_fmt_w(tm.get('weights') or {}, 10)}",
         "",
         "### 3. Closing-Line Benchmark, CLV & Live Optimal `W_MKT` Solver",
         "",
@@ -7685,20 +7684,20 @@ def _calibration_dossier_drawer(
         pend = int((log_df["final_state"].astype(str).str.lower() == "pre").sum())
         grad = int((log_df["final_state"].astype(str).str.lower() == "post").sum())
         stale = int(((log_df["game_date_et"].astype(str) < str(today_et)) & (log_df["final_state"].astype(str).str.lower() != "post")).sum())
-        v19_n = int((log_df["regime"].astype(str) == config.REGIME_VERSION).sum()) if "regime" in log_df.columns else 0
+        cur_n = int((log_df["regime"].astype(str) == config.REGIME_VERSION).sum()) if "regime" in log_df.columns else 0
     else:
-        tot_r = pend = grad = stale = v19_n = 0
+        tot_r = pend = grad = stale = cur_n = 0
 
     ex_mix = "—"
     if proj_df is not None and not proj_df.empty and "mkt_source_ml" in proj_df.columns:
         vc = proj_df["mkt_source_ml"].fillna("DK").astype(str).value_counts().to_dict()
         ex_mix = ", ".join(f"{k}:{v}" for k, v in vc.items())
-    lines.extend([f"**Forward Log Integrity:** `{tot_r}` rows (`{v19_n}` v19 · `{pend}` pending · `{grad}` graded · `{stale}` stale) · **Today Prior Mix:** `{ex_mix}`", ""])
+    lines.extend([f"**Forward Log Integrity:** `{tot_r}` rows (`{cur_n}` {config.REGIME_VERSION} · `{pend}` pending · `{grad}` graded · `{stale}` stale) · **Today Prior Mix:** `{ex_mix}`", ""])
 
     if log_df is not None and not log_df.empty:
-        v19g = log_df[(log_df["regime"].astype(str) == config.REGIME_VERSION) & (log_df["final_state"] == "post")].sort_values("game_date_et", ascending=False)
+        cur_g = log_df[(log_df["regime"].astype(str) == config.REGIME_VERSION) & (log_df["final_state"] == "post")].sort_values("game_date_et", ascending=False)
         t_rows = []
-        for _, r in v19g.iterrows():
+        for _, r in cur_g.iterrows():
             for pfx, res_c, risk_c, pnl_c, clv_c in (("pl", "pl_result", "pl_risk", "pl_pnl", "pl_clv_prob"), ("total", "total_result", "total_risk", "total_pnl", "total_clv_prob"), ("ml", "ml_result", "ml_risk", "ml_pnl", "ml_clv_prob")):
                 rs = _cs(r.get(res_c))
                 if rs in ("W", "L", "P"):
@@ -7710,7 +7709,7 @@ def _calibration_dossier_drawer(
                     pn_v = float(r.get(pnl_c) or 0)
                     t_rows.append(f"| {d_short} | {r['away_team']}@{r['home_team']} | {pk_s} | {rs} | `{rk_v:.2f}u` / `{pn_v:+.2f}u` | `{clv_cell}` |")
         if t_rows:
-            lines.extend(["### 4. Recent Graded `v19` Tickets (Last 12)", "", "| Date | Game | Pick | Res | Risk / P&L | CLV |", "| :---: | :---: | :--- | :---: | :---: | :---: |", *t_rows[:12], ""])
+            lines.extend([f"### 4. Recent Graded `{config.REGIME_VERSION}` Tickets (Last 12)", "", "| Date | Game | Pick | Res | Risk / P&L | CLV |", "| :---: | :---: | :--- | :---: | :---: | :---: |", *t_rows[:12], ""])
 
     if proj_df is not None and not proj_df.empty:
         lines.extend(["### 5. Per-Game Feature, Goalie & Injury Attribution", "", "| Matchup | Prior | 5v5 xG% (A/H) | Goalies (SV%, GSAx, Adj) | Inj O/D | Raw λ → Final λ |", "| :--- | :---: | :---: | :--- | :---: | :---: |"])
@@ -7763,17 +7762,17 @@ def _validation_drawer(meta: Dict[str, Any], log_df: pd.DataFrame) -> List[str]:
                 lines.append(f"| {o['line']} | {o['pred_over_pct']}% | {o['actual_over_pct']}% | {o['acc_pct']}% |")
             lines.append("")
 
-    v19_s = forward_log.compute_daily_pnl_series(log_df, regime=config.REGIME_VERSION)
-    if len(v19_s) >= 2:
-        v19_x = ", ".join('"' + p["date_et"][5:] + '"' for p in v19_s[-20:])
-        v19_y = ", ".join(f"{p['cum_pnl']:.2f}" for p in v19_s[-20:])
+    cur_s = forward_log.compute_daily_pnl_series(log_df, regime=config.REGIME_VERSION)
+    if len(cur_s) >= 2:
+        cur_x = ", ".join('"' + p["date_et"][5:] + '"' for p in cur_s[-20:])
+        cur_y = ", ".join(f"{p['cum_pnl']:.2f}" for p in cur_s[-20:])
         lines.extend([
             "```mermaid",
             "xychart-beta",
-            '    title "v19 Live Cohort Cumulative Units"',
-            f"    x-axis [{v19_x}]",
+            f'    title "{config.REGIME_VERSION} Live Cohort Cumulative Units"',
+            f"    x-axis [{cur_x}]",
             '    y-axis "Units"',
-            f"    line [{v19_y}]",
+            f"    line [{cur_y}]",
             "```",
             "",
         ])
@@ -7804,21 +7803,21 @@ def render_dashboard(
     config.ensure_directories()
     time_str = datetime.now(CT_ZONE).strftime("%b %d, %Y · %I:%M %p CT").replace(" 0", " ")
     meta = _load_model_meta()
-    perf_v19 = forward_log.compute_performance_summary(log_df, regime=config.REGIME_VERSION)
+    perf_cur = forward_log.compute_performance_summary(log_df, regime=config.REGIME_VERSION)
     perf_all = forward_log.compute_performance_summary(log_df)
     cl_audit = forward_log.compute_closing_line_audit(log_df)
     pulse = _count_slate_signals(proj_df)
     log_lookup = _build_log_lookup(log_df)
     ow_w, ow_l, ow_pct = _compute_outright_winners(log_df)
 
-    v19_net = perf_v19["combined"]["pnl"]
-    v19_col = "brightgreen" if v19_net > 0.01 else ("red" if v19_net < -0.01 else "475569")
+    cur_net = perf_cur["combined"]["pnl"]
+    cur_col = "brightgreen" if cur_net > 0.01 else ("red" if cur_net < -0.01 else "475569")
     oof_acc = float((meta.get("validation") or {}).get("ml_accuracy_pct", 0.0))
 
     badges = " ".join([
         _badge("Engine", f"{config.REGIME_VERSION} KAL+PMUS", "0284c7"),
         _badge("Slate ET", today_et, "334155"),
-        _badge("v19 P&L", f"{v19_net:+.2f}u" if abs(v19_net) >= 0.005 else "0.00u", v19_col),
+        _badge(f"{config.REGIME_VERSION} P&L", f"{cur_net:+.2f}u" if abs(cur_net) >= 0.005 else "0.00u", cur_col),
         _badge("OOF ML", f"{oof_acc:.1f}%" if oof_acc > 0 else "Pending", "7c3aed"),
         _badge("Sample", f"{meta.get('n_games', 0):,}g", "475569"),
     ])
@@ -7828,7 +7827,7 @@ def render_dashboard(
         "",
         badges,
         "",
-        f"**Last Sync:** {time_str} | **Execution:** Limit-First Maker/Taker Fee Math | **Risk:** {config.KELLY_FRACTION:.2f}× Kelly (`{config.KELLY_MIN_RISK_UNITS:.2f}–{config.KELLY_MAX_RISK_UNITS:.2f}u`, Game `{config.MAX_GAME_EXPOSURE_UNITS:.2f}u`, Day `{config.MAX_DAILY_EXPOSURE_UNITS:.1f}u`)",
+        f"**Last Sync:** {time_str} | **Shrink:** `ML {int(config.W_MKT_ML*100)}% / PL {int(config.W_MKT_PL*100)}% / Tot {int(config.W_MKT_TOTAL*100)}%` | **Risk:** {config.KELLY_FRACTION:.2f}× Kelly (`{config.KELLY_MIN_RISK_UNITS:.2f}–{config.KELLY_MAX_RISK_UNITS:.2f}u`, Game `{config.MAX_GAME_EXPOSURE_UNITS:.2f}u`, Day `{config.MAX_DAILY_EXPOSURE_UNITS:.1f}u`)",
         "",
     ]
 
@@ -7859,24 +7858,24 @@ def render_dashboard(
         lines.append("")
 
     lines.extend(["---", ""])
-    lines.extend(_readiness_gate(perf_v19, cl_audit))
+    lines.extend(_readiness_gate(perf_cur, cl_audit))
     all_side_mae = perf_all["live_side_mae"] if perf_all["live_side_mae"] is not None else "—"
     all_tot_mae = perf_all["live_total_mae"] if perf_all["live_total_mae"] is not None else "—"
     lines.extend([
         "",
         "---",
         "",
-        "### 📈 Performance: `v19` Live Cohort (Active Strategy)",
+        f"### 📈 Performance: `{config.REGIME_VERSION}` Live Cohort (Active Strategy)",
         "",
         "| Segment | Record | Win % | Profit (ROI) |",
         "| :--- | :---: | :---: | :---: |",
-        f"| ⭐ **Sweet Spot (≥{int(config.SWEET_SPOT_TRUE_EV_MIN * 100)}%)** | {_fmt_record(perf_v19['sweet'])} | **{perf_v19['sweet']['win_pct']:.1f}%** | {_fmt_pnl_roi(perf_v19['sweet']['pnl'], perf_v19['sweet']['roi'])} |",
-        f"| 🛡️ **Puck Lines** | {_fmt_record(perf_v19['pl'])} | **{perf_v19['pl']['win_pct']:.1f}%** | {_fmt_pnl_roi(perf_v19['pl']['pnl'], perf_v19['pl']['roi'])} |",
-        f"| 🔺 **Totals** | {_fmt_record(perf_v19['total'])} | **{perf_v19['total']['win_pct']:.1f}%** | {_fmt_pnl_roi(perf_v19['total']['pnl'], perf_v19['total']['roi'])} |",
-        f"| 🐶 **Moneylines** | {_fmt_record(perf_v19['ml'])} | **{perf_v19['ml']['win_pct']:.1f}%** | {_fmt_pnl_roi(perf_v19['ml']['pnl'], perf_v19['ml']['roi'])} |",
-        f"| 🏆 **v19 Combined** | {_fmt_record(perf_v19['combined'])} | **{perf_v19['combined']['win_pct']:.1f}%** | {_fmt_pnl_roi(perf_v19['combined']['pnl'], perf_v19['combined']['roi'])} |",
+        f"| ⭐ **Sweet Spot (≥{int(config.SWEET_SPOT_TRUE_EV_MIN * 100)}%)** | {_fmt_record(perf_cur['sweet'])} | **{perf_cur['sweet']['win_pct']:.1f}%** | {_fmt_pnl_roi(perf_cur['sweet']['pnl'], perf_cur['sweet']['roi'])} |",
+        f"| 🛡️ **Puck Lines** | {_fmt_record(perf_cur['pl'])} | **{perf_cur['pl']['win_pct']:.1f}%** | {_fmt_pnl_roi(perf_cur['pl']['pnl'], perf_cur['pl']['roi'])} |",
+        f"| 🔺 **Totals** | {_fmt_record(perf_cur['total'])} | **{perf_cur['total']['win_pct']:.1f}%** | {_fmt_pnl_roi(perf_cur['total']['pnl'], perf_cur['total']['roi'])} |",
+        f"| 🐶 **Moneylines** | {_fmt_record(perf_cur['ml'])} | **{perf_cur['ml']['win_pct']:.1f}%** | {_fmt_pnl_roi(perf_cur['ml']['pnl'], perf_cur['ml']['roi'])} |",
+        f"| 🏆 **{config.REGIME_VERSION} Combined** | {_fmt_record(perf_cur['combined'])} | **{perf_cur['combined']['win_pct']:.1f}%** | {_fmt_pnl_roi(perf_cur['combined']['pnl'], perf_cur['combined']['roi'])} |",
         "",
-        f"*(All-Time incl. legacy Dec 10–21: **{perf_all['combined']['w']}W–{perf_all['combined']['l']}L ({perf_all['combined']['p']}P)** · {_fmt_pnl_roi(perf_all['combined']['pnl'], perf_all['combined']['roi'])} · Outright: {ow_w}W–{ow_l}L [{ow_pct:.1f}%] · MAE: {all_side_mae}/{all_tot_mae})*",
+        f"*(All-Time incl. legacy/v19: **{perf_all['combined']['w']}W–{perf_all['combined']['l']}L ({perf_all['combined']['p']}P)** · {_fmt_pnl_roi(perf_all['combined']['pnl'], perf_all['combined']['roi'])} · Outright: {ow_w}W–{ow_l}L [{ow_pct:.1f}%] · MAE: {all_side_mae}/{all_tot_mae})*",
         "",
         "---",
         "",
@@ -7937,7 +7936,7 @@ def render_dashboard(
     markdown = "\n".join(lines)
     config.SIGNALS_MD.write_text(markdown, encoding="utf-8")
     config.README_MD.write_text(markdown, encoding="utf-8")
-    print(f"[signals] Synced Exchange-First v19 dashboard to {config.SIGNALS_MD} and {config.README_MD}.")
+    print(f"[signals] Synced {config.REGIME_VERSION} dashboard to {config.SIGNALS_MD} and {config.README_MD}.")
     return markdown
 ```
 

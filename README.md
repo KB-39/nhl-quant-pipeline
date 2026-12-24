@@ -1,8 +1,8 @@
 # 🏒 NHL Quant Trading Desk (Kalshi · Polymarket US)
 
-![Engine](https://img.shields.io/badge/Engine-v20%20KAL%2BPMUS-0284c7?style=flat-square) ![Slate ET](https://img.shields.io/badge/Slate%20ET-2026--12--24-334155?style=flat-square) ![v19 P&L](https://img.shields.io/badge/v19%20P%26L-0.00u-475569?style=flat-square) ![OOF ML](https://img.shields.io/badge/OOF%20ML-57.0%25-7c3aed?style=flat-square) ![Sample](https://img.shields.io/badge/Sample-3%2C395g-475569?style=flat-square)
+![Engine](https://img.shields.io/badge/Engine-v20%20KAL%2BPMUS-0284c7?style=flat-square) ![Slate ET](https://img.shields.io/badge/Slate%20ET-2026--12--24-334155?style=flat-square) ![v20 P&L](https://img.shields.io/badge/v20%20P%26L-0.00u-475569?style=flat-square) ![OOF ML](https://img.shields.io/badge/OOF%20ML-57.0%25-7c3aed?style=flat-square) ![Sample](https://img.shields.io/badge/Sample-3%2C395g-475569?style=flat-square)
 
-**Last Sync:** Dec 24, 2026 · 9:39 AM CT | **Execution:** Limit-First Maker/Taker Fee Math | **Risk:** 0.15× Kelly (`0.25–1.50u`, Game `1.75u`, Day `8.0u`)
+**Last Sync:** Dec 24, 2026 · 9:42 AM CT | **Shrink:** `ML 55% / PL 85% / Tot 90%` | **Risk:** 0.15× Kelly (`0.25–1.50u`, Game `1.75u`, Day `8.0u`)
 
 💤 **Off-Day / Holiday Break** — 0 NHL games scheduled today. Pipeline stays armed; next slate auto-loads when games resume.
 
@@ -12,13 +12,13 @@
 
 | Gate | Progress | Status |
 | :--- | :--- | :---: |
-| **v19 Sample Size** | `0 / 200` graded games | 🟡 |
+| **`v20` Sample Size** | `0 / 200` graded games | 🟡 |
 | **Closing-Line LogLoss** | ML `0.6728` vs Mkt `0.6882` (Raw `0.806`) *(all-time n=102)* | 🟢 |
 | **Entry-vs-Close CLV** | `4 / 100` · `+0.00pp` (0% beat) | 🟡 |
 
 ---
 
-### 📈 Performance: `v19` Live Cohort (Active Strategy)
+### 📈 Performance: `v20` Live Cohort (Active Strategy)
 
 | Segment | Record | Win % | Profit (ROI) |
 | :--- | :---: | :---: | :---: |
@@ -26,9 +26,9 @@
 | 🛡️ **Puck Lines** | **0W–0L (0P)** | **0.0%** | **0.00u** (0.0%) |
 | 🔺 **Totals** | **0W–0L (0P)** | **0.0%** | **0.00u** (0.0%) |
 | 🐶 **Moneylines** | **0W–0L (0P)** | **0.0%** | **0.00u** (0.0%) |
-| 🏆 **v19 Combined** | **0W–0L (0P)** | **0.0%** | **0.00u** (0.0%) |
+| 🏆 **v20 Combined** | **0W–0L (0P)** | **0.0%** | **0.00u** (0.0%) |
 
-*(All-Time incl. legacy Dec 10–21: **34W–25L (0P)** · **+10.05u** (+12.3%) · Outright: 57W–45L [55.9%] · MAE: 1.289/1.769)*
+*(All-Time incl. legacy/v19: **34W–25L (0P)** · **+10.05u** (+12.3%) · Outright: 57W–45L [55.9%] · MAE: 1.289/1.769)*
 
 ---
 
@@ -95,19 +95,19 @@ xychart-beta
 | :--- | :--- |
 | Regime / Cal / Trained UTC | `v20` · `v20` · `2026-12-24T15:38:15Z` |
 | Train Window & Games | `2024-10-04` → `2026-12-22` (3,395 games) |
-| Shrinkage & Exchange Fees | `W_SIDE=0.55` · `W_TOT=0.90` · KAL `0.07/0.0175` · PMUS `0.11/0.0` |
+| Per-Market Shrinkage | `W_ML=0.55` · `W_PL=0.85` · `W_TOT=0.90` |
+| Exchange Fees | KAL `0.07/0.0175` · PMUS `0.11/0.0` |
 | Risk Controls | `0.15× Kelly [0.25–1.50u]` · Game `1.75u` · Day `8.00u` |
-| Goal Ridge (2×N Unified) | α=`2448.4367` · H tgt/pred `3.0728/3.0669` · A tgt/pred `2.8869/2.932` · CV MAE `1.4058/1.3328` RMSE `1.7523/1.6726` |
-| ML Logit & Totals Ridge | C=`0.00276` (win `0.5378`) · Tot α=`2448.4367` tgt/pred `6.1891/6.2303` · CV MAE `1.8592` RMSE `2.3176` |
+| Goal Ridge (Unpen `is_home`) | α=`2448.4367` · H `3.0728/3.0669` · A `2.8869/2.932` · CV MAE `1.4058/1.3328` |
+| ML Logit | C=`0.00276` (win `0.5378`) · Diag Tot Ridge α=`2448.4367` CV MAE `1.8592` |
 | Grid & ML Calibration | `w_logit=0.6153` · `margin=(-0.06,1.3178)` · `temp=(-0.06,1.15)` · `tau=0.2481` · `eps=0.1224` |
-| Totals NB Calibration | `w_sum=1.0` · `shift=0.3451` · `disp=1.0` · `platt=(0.0,1.0)` |
+| Totals Physical OT Grid | `tot_grid_scale=1.0004` · implied shift `0.3451g` |
 | Margin & Bias Checks | OT/SO `24.0% vs 23.5%` · 2+ `58.1% vs 58.2%` · Home `+1.34pp` · Tot `-0.097g` |
-| Pinned Bounds | `margin_intercept=-0.06, temp_a=-0.06, temp_b=1.15, tot_w_sum=1.0, tot_disp=1.0` |
+| Pinned Bounds | `margin_intercept=-0.06, temp_a=-0.06, temp_b=1.15` |
 
 ### 2. Top Feature Weights
 - **Goal Ridge:** `def_sos_xga_side:+0.0921`, `att_sos_xgf_side:+0.0813`, `def_xg_pct_5v5_side:-0.0662`, `att_is_b2b:-0.0586`, `is_home:+0.0540`, `def_corsi_5v5_side:-0.0526`, `att_corsi_5v5_side:+0.0496`, `att_xg_pct_5v5_side:+0.0452`, `att_ppo_f_side:+0.0369`, `def_sos_ga_side:+0.0353`, `att_sos_gf_side:+0.0327`, `compression_diff:-0.0234`
 - **ML Logit:** `att_sos_xgf_side:+0.1054`, `att_xg_pct_5v5_side:+0.1017`, `att_corsi_5v5_side:+0.0956`, `def_sos_xga_side:+0.0862`, `att_is_b2b:-0.0837`, `def_sv_pct_10g:+0.0496`, `rest_diff:+0.0400`, `att_sos_gf_side:+0.0372`, `def_sos_ga_side:+0.0356`, `att_ppo_f_side:+0.0348`
-- **Totals Ridge:** `tot_sos_xga_combined:+0.0768`, `tot_sos_xgf_combined:+0.0641`, `tot_sos_ga_combined:+0.0455`, `home_is_b2b:-0.0433`, `tot_sos_sog_f_combined:+0.0399`, `tot_hd_xg_combined:-0.0342`, `is_playoff_game:-0.0320`, `tot_away_pp_vs_home_pk:-0.0257`, `away_is_b2b:-0.0232`, `tot_ppo_combined:+0.0231`
 
 ### 3. Closing-Line Benchmark, CLV & Live Optimal `W_MKT` Solver
 
@@ -117,6 +117,6 @@ xychart-beta
 | Totals | 102 | `0.6751` | `0.6735` | `0.7116` (11) | `1.0` (`0.7019`) | `0.7025` |
 
 **Entry-vs-Close CLV:** `4` tickets · Avg **`+0.00pp`** · Beat **`0.0%`**
-**Forward Log Integrity:** `102` rows (`0` v19 · `0` pending · `102` graded · `0` stale) · **Today Prior Mix:** `—`
+**Forward Log Integrity:** `102` rows (`0` v20 · `0` pending · `102` graded · `0` stale) · **Today Prior Mix:** `—`
 
 </details>
