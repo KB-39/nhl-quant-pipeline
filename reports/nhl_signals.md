@@ -2,7 +2,7 @@
 
 ![Engine](https://img.shields.io/badge/Engine-v20%20KAL%2BPMUS-0284c7?style=flat-square) ![Slate ET](https://img.shields.io/badge/Slate%20ET-2026--12--25-334155?style=flat-square) ![v20 P&L](https://img.shields.io/badge/v20%20P%26L-0.00u-475569?style=flat-square) ![OOF ML](https://img.shields.io/badge/OOF%20ML-57.0%25-7c3aed?style=flat-square) ![Sample](https://img.shields.io/badge/Sample-3%2C395g-475569?style=flat-square)
 
-**Last Sync:** Dec 25, 2026 · 1:55 PM CT | **Shrink:** `ML 55% / PL 85% / Tot 90%` | **Risk:** 0.15× Kelly (`0.25–1.50u`, Game `1.75u`, Day `8.0u`)
+**Last Sync:** Dec 25, 2026 · 3:30 PM CT | **Shrink:** `ML 55% / PL 85% / Tot 90%` | **Risk:** 0.15× Kelly (`0.25–1.50u`, Game `1.75u`, Day `8.0u`)
 
 💤 **Off-Day / Holiday Break** — 0 NHL games scheduled today. Pipeline stays armed; next slate auto-loads when games resume.
 
@@ -71,14 +71,14 @@
 
 | Matchup (CT) | Model (Prior) | Plays & Leans |
 | :--- | :---: | :--- |
-| **TBL @ FLA**<br>*5:00 PM CT*<br>🥅 🟡Vasilevskiy / 🟡Markstrom | 🏒 **FLA 51%** *(KAL)*<br>Tot **6.3** vs 6.5 | 👀 *TBL -1.5 (26¢ KAL)* · `+3.6%`<br>👀 *OVER 6.5 (43¢ KAL)* · `+1.9%`<br>🐶 **TBL ML (46¢ KAL)** `[L 0.65u]` · `+4.9% EV` 🔥 |
+| **TBL @ FLA**<br>*5:00 PM CT*<br>🥅 🟡Vasilevskiy / 🟡Markstrom | 🏒 **FLA 51%** *(KAL)*<br>Tot **6.3** vs 6.5 | 👀 *TBL +1.5 (68¢ KAL)* · `+1.7%`<br>👀 *OVER 6.5 (43¢ KAL)* · `+1.9%`<br>🐶 **TBL ML (46¢ KAL)** `[L 0.65u]` · `+4.9% EV` 🔥 |
 | **NYI @ BOS**<br>*6:00 PM CT*<br>🥅 🟡Sorokin / 🟡Swayman | 🏒 **BOS 52%** *(KAL)*<br>Tot **6.4** vs 5.5 | 👀 *NYI -1.5 (25¢ KAL)* · `+4.1%`<br>👀 *OVER 5.5 (57¢ KAL)* · `+1.4%`<br>🐶 **NYI ML (45¢ KAL)** `[L 0.70u]` · `+5.8% EV` 🔥 |
 | **NJD @ BUF**<br>*6:00 PM CT*<br>🥅 🟡Hellebuyck / 🟡Luukkonen | 🏒 **NJD 58%** *(KAL)*<br>Tot **6.5** vs 5.5 | 👀 *BUF -1.5 (23¢ KAL)* · `+2.9%`<br>👀 *UNDER 5.5 (37¢ KAL)* · `+1.8%`<br>👀 *NJD ML (56¢ KAL)* · `+2.0%` |
 | **TOR @ MTL**<br>*6:00 PM CT*<br>🥅 🟡Stolarz / 🟡Fowler | 🏒 **MTL 62%** *(KAL)*<br>Tot **6.2** vs 6.5 | 👀 *TOR -1.5 (18¢ KAL)* · `+3.9%`<br>👀 *OVER 6.5 (45¢ KAL)* · `+1.7%` |
-| **PIT @ CAR**<br>*6:00 PM CT*<br>🥅 🟡Silovs / 🟡Kochetkov | 🏒 **CAR 76%** *(KAL)*<br>Tot **6.4** vs 5.5 | 👀 *CAR -1.5 (53¢ KAL)* · `+1.0%`<br>👀 *UNDER 5.5 (36¢ KAL)* · `+2.3%` |
+| **PIT @ CAR**<br>*6:00 PM CT*<br>🥅 🟡Silovs / 🟡Kochetkov | 🏒 **CAR 76%** *(KAL)*<br>Tot **6.4** vs 5.5 | 👀 *PIT +1.5 (45¢ KAL)* · `+1.4%`<br>👀 *UNDER 5.5 (36¢ KAL)* · `+2.3%` |
 | **DET @ NSH**<br>*6:00 PM CT*<br>🥅 🟡Postava / 🟡Saros | 🏒 **NSH 55%** *(KAL)*<br>Tot **6.2** vs 5.5 | 👀 *DET -1.5 (22¢ KAL)* · `+6.6%`<br>👀 *OVER 5.5 (54¢ KAL)* · `+1.4%`<br>🐶 **DET ML (42¢ KAL)** `[L 0.70u]` · `+6.1% EV` ⭐ |
-| **WPG @ MIN**<br>*6:00 PM CT*<br>🥅 🟡Skinner / 🟡Wallstedt | 🏒 **MIN 70%** *(KAL)*<br>Tot **6.4** vs 5.5 | 👀 *MIN -1.5 (41¢ KAL)* · `+4.7%`<br>👀 *OVER 5.5 (57¢ KAL)* · `+1.3%`<br>👑 **MIN ML (65¢ KAL)** `[L 1.50u]` · `+6.3% EV` ⭐ |
-| **CBJ @ WSH**<br>*7:00 PM CT*<br>🥅 🟡Greaves / 🟡Thompson | 🏒 **WSH 65%** *(KAL)*<br>Tot **6.2** vs 6.5 | 👀 *WSH -1.5 (41¢ KAL)* · `+1.4%`<br>👀 *OVER 6.5 (45¢ KAL)* · `+1.8%` |
+| **WPG @ MIN**<br>*6:00 PM CT*<br>🥅 🟡Skinner / 🟡Wallstedt | 🏒 **MIN 70%** *(KAL)*<br>Tot **6.4** vs 5.5 | 👀 *MIN -1.5 (42¢ KAL)* · `+4.3%`<br>👀 *OVER 5.5 (57¢ KAL)* · `+1.3%`<br>👑 **MIN ML (65¢ KAL)** `[L 1.50u]` · `+6.3% EV` ⭐ |
+| **CBJ @ WSH**<br>*7:00 PM CT*<br>🥅 🟡Greaves / 🟡Thompson | 🏒 **WSH 65%** *(KAL)*<br>Tot **6.2** vs 6.5 | 👀 *WSH -1.5 (41¢ KAL)* · `+1.4%`<br>👀 *UNDER 6.5 (53¢ KAL)* · `+1.4%` |
 | **VAN @ CGY**<br>*9:00 PM CT*<br>🥅 🟡Merilainen / 🟡Wolf | 🏒 **CGY 59%** *(KAL)*<br>Tot **6.4** vs 5.5 | ⚔️ **VAN -1.5 (19¢ KAL)** `[L 0.30u]` · `+8.6% EV` 💎<br>👀 *UNDER 5.5 (39¢ KAL)* · `+1.6%`<br>👀 *VAN ML (38¢ KAL)* · `+7.4%` |
 | **UTA @ LAK**<br>*9:00 PM CT*<br>🥅 🟡Vejmelka / 🟡Forsberg | 🏒 **UTA 55%** *(KAL)*<br>Tot **6.3** vs 5.5 | 👀 *UTA -1.5 (30¢ KAL)* · `+3.5%`<br>👀 *OVER 5.5 (57¢ KAL)* · `+1.1%`<br>👑 **UTA ML (52¢ KAL)** `[L 0.70u]` · `+4.1% EV` 🔥 |
 | **VGK @ SJS**<br>*9:00 PM CT*<br>🥅 🟡Hart / 🟡Nedeljkovic | 🏒 **VGK 59%** *(KAL)*<br>Tot **6.6** vs 5.5 | 👀 *SJS -1.5 (20¢ KAL)* · `+6.2%`<br>👀 *OVER 5.5 (60¢ KAL)* · `+1.2%`<br>👀 *SJS ML (39¢ KAL)* · `+3.9%` |
