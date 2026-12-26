@@ -303,7 +303,8 @@ def _eval_exchange_quotes(
             "fee_c": round(exchanges.calc_fee_per_contract(q["ask"], q["taker_coef"]) * 100.0, 2),
             "max_price": exchanges.solve_max_buy_price(win_prob, q["taker_coef"], min_ev),
         }
-        if best_taker is None or t_ev > best_taker["ev"]:
+        # Prefer YES contract on tied EV so instructions read cleanly on the chosen team
+        if best_taker is None or t_ev > best_taker["ev"] + 1e-4 or (abs(t_ev - best_taker["ev"]) <= 1e-4 and q["contract"] == "YES" and best_taker["contract"] != "YES"):
             best_taker = t_rec
 
         mk_px = exchanges.maker_limit_price(q["bid"], q["ask"])
@@ -314,7 +315,7 @@ def _eval_exchange_quotes(
             "fee_c": round(exchanges.calc_fee_per_contract(mk_px, q["maker_coef"]) * 100.0, 2),
             "max_price": exchanges.solve_max_buy_price(win_prob, q["maker_coef"], min_ev),
         }
-        if best_maker is None or m_ev > best_maker["ev"]:
+        if best_maker is None or m_ev > best_maker["ev"] + 1e-4 or (abs(m_ev - best_maker["ev"]) <= 1e-4 and q["contract"] == "YES" and best_maker["contract"] != "YES"):
             best_maker = m_rec
 
     assert best_taker is not None and best_maker is not None
@@ -448,7 +449,7 @@ def _evaluate_matchup_markets(
                 dk_leans.sort(key=lambda x: x[0], reverse=True)
                 ml_lean_ev, ml_lean = dk_leans[0]
 
-    # 2. PUCK LINE ±1.5 (W_MKT_PL = 0.85)
+    # 2. PUCK LINE ±1.5 (Primary orientation ONLY: favorite -1.5 / underdog +1.5; W_MKT_PL = 0.85)
     home_spread_dk = espn_client.safe_float(row.get("home_spread"))
     away_spread_dk = espn_client.safe_float(row.get("away_spread"))
     if home_spread_dk is not None and away_spread_dk is None:
@@ -460,35 +461,33 @@ def _evaluate_matchup_markets(
     home_pl_imp_dk, away_pl_imp_dk = american_to_implied_prob(home_sp_odds_dk), american_to_implied_prob(away_sp_odds_dk)
     dk_home_pl_nv, _ = devig_two_way(home_pl_imp_dk, away_pl_imp_dk)
 
+    if home_ml_nv is not None:
+        primary_fav = home if home_ml_nv >= 0.50 else away
+    elif home_spread_dk is not None:
+        primary_fav = home if home_spread_dk < 0 else away
+    else:
+        primary_fav = home if home_win_raw >= 0.50 else away
+
     pl_quotes: Dict[Tuple[str, float], List[Dict[str, Any]]] = {}
-    pl_mids_h_m15, pl_mids_h_p15, pl_venues_seen = [], [], []
+    pl_mids_primary: List[float] = []
+    pl_venues_seen: List[str] = []
     for venue in ("KAL", "PMUS"):
         for (fav_t, ln), q in ((bundle.get(venue) or {}).get("spreads") or {}).items():
-            if abs(abs(ln) - 1.5) > 1e-4:
+            if abs(abs(ln) - 1.5) > 1e-4 or fav_t != primary_fav:
                 continue
             opp_t = away if fav_t == home else home
             pl_quotes.setdefault((fav_t, -1.5), []).append({"venue": venue, "contract": "YES", "bid": q["yes_bid"], "ask": q["yes_ask"], "spread": q["spread"], "taker_coef": q["taker_coef"], "maker_coef": q["maker_coef"]})
             pl_quotes.setdefault((opp_t, 1.5), []).append({"venue": venue, "contract": "NO", "bid": q["no_bid"], "ask": q["no_ask"], "spread": q["spread"], "taker_coef": q["taker_coef"], "maker_coef": q["maker_coef"]})
             if q["spread"] <= config.EXCHANGE_MAX_SPREAD_PRIOR:
                 pl_venues_seen.append(venue)
-                if fav_t == home:
-                    pl_mids_h_m15.append(q["yes_mid"])
-                else:
-                    pl_mids_h_p15.append(round(1.0 - q["yes_mid"], 4))
+                pl_mids_primary.append(q["yes_mid"] if fav_t == home else round(1.0 - q["yes_mid"], 4))
 
-    if pl_mids_h_m15 and not pl_mids_h_p15:
-        eff_home_sp, home_pl_nv, mkt_source_pl = -1.5, float(np.mean(pl_mids_h_m15)), "+".join(dict.fromkeys(pl_venues_seen))
-    elif pl_mids_h_p15 and not pl_mids_h_m15:
-        eff_home_sp, home_pl_nv, mkt_source_pl = 1.5, float(np.mean(pl_mids_h_p15)), "+".join(dict.fromkeys(pl_venues_seen))
-    elif pl_mids_h_m15 and pl_mids_h_p15:
-        if home_spread_dk is not None and home_spread_dk > 0:
-            eff_home_sp, home_pl_nv = 1.5, float(np.mean(pl_mids_h_p15))
-        else:
-            eff_home_sp, home_pl_nv = -1.5, float(np.mean(pl_mids_h_m15))
-        mkt_source_pl = "+".join(dict.fromkeys(pl_venues_seen))
+    eff_home_sp = -1.5 if primary_fav == home else 1.5
+    if pl_mids_primary:
+        home_pl_nv, mkt_source_pl = float(np.mean(pl_mids_primary)), "+".join(dict.fromkeys(pl_venues_seen))
     else:
-        eff_home_sp, home_pl_nv = (home_spread_dk if home_spread_dk is not None else -1.5), dk_home_pl_nv
-        mkt_source_pl = "DK" if dk_home_pl_nv is not None else ""
+        eff_home_sp = home_spread_dk if home_spread_dk is not None else eff_home_sp
+        home_pl_nv, mkt_source_pl = dk_home_pl_nv, ("DK" if dk_home_pl_nv is not None else "")
 
     eff_away_sp = round(-eff_home_sp, 2)
     home_pl_raw, home_pl_push = puck_line_prob_and_push_for_spread(grid_info, eff_home_sp, is_home=True)
@@ -733,7 +732,6 @@ def project_slate(
     use_dailyfaceoff: bool = True,
     exchange_quotes: Optional[Dict[Tuple[str, str], Dict[str, Any]]] = None,
 ) -> Tuple[pd.DataFrame, Dict[str, Dict[str, Any]]]:
-    """Generate calibrated v20 projections with Physical OT Score-Grid Totals & Dual-Venue execution."""
     slate = feat_df[feat_df["game_date_et"].astype(str) == str(target_date_et)].copy()
     if slate.empty:
         return pd.DataFrame(), {}
@@ -784,8 +782,6 @@ def project_slate(
         blended_ml = float(np.clip(expit(logit(temp_p) + float(logit(np.clip(adj_g["home_win_prob"], 0.02, 0.98)) - logit(np.clip(base_g["home_win_prob"], 0.02, 0.98)))), 0.02, 0.98))
 
         lam_h, lam_a, coh_g = _solve_coherent_lambdas(lam_h_i, lam_a_i, blended_ml, tau=tau, eps=eps)
-
-        # Physical OT-Adjusted Score-Grid PMF directly from adjusted regulation lambdas
         raw_tot_pmf = model.ot_adjusted_total_pmf(np.array([rh_b]), np.array([ra_b]), tau, eps, scale=tot_scale)[0]
         raw_lam_tot = float(np.sum(raw_tot_pmf * t_arr))
         tot_pmf = model.ot_adjusted_total_pmf(np.array([lam_h]), np.array([lam_a]), tau, eps, scale=tot_scale)[0]
@@ -794,7 +790,8 @@ def project_slate(
         mkt = _evaluate_matchup_markets(row, lam_h, lam_a, lam_t, tot_pmf, coh_g, ex_bundle=_game_exchange_bundle(exchange_quotes, away, home))
 
         a_st, h_st = str(a_g.get("goalie_status") or "Projected"), str(h_g.get("goalie_status") or "Projected")
-        a_ready, h_ready = int(a_st in ("Confirmed", "Likely")), int(h_st in ("Confirmed", "Likely"))
+        # Strictly Confirmed (✅) only — never flag Probable/Likely (🟡) as Ready
+        a_ready, h_ready = int(a_st == "Confirmed"), int(h_st == "Confirmed")
 
         proj_rows.append({
             "game_id": str(row["game_id"]), "game_date_et": str(row["game_date_et"]),
