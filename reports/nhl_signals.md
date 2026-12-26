@@ -2,7 +2,7 @@
 
 ![Engine](https://img.shields.io/badge/Engine-v20%20KAL%2BPMUS-0284c7?style=flat-square) ![Slate ET](https://img.shields.io/badge/Slate%20ET-2026--12--25-334155?style=flat-square) ![v20 P&L](https://img.shields.io/badge/v20%20P%26L-0.00u-475569?style=flat-square) ![OOF ML](https://img.shields.io/badge/OOF%20ML-57.0%25-7c3aed?style=flat-square) ![Sample](https://img.shields.io/badge/Sample-3%2C395g-475569?style=flat-square)
 
-**Last Sync:** Dec 25, 2026 · 8:19 PM CT | **Shrink:** `ML 55% / PL 85% / Tot 90%` | **Risk:** 0.15× Kelly (`0.25–1.50u`, Game `1.75u`, Day `8.0u`)
+**Last Sync:** Dec 25, 2026 · 8:23 PM CT | **Shrink:** `ML 55% / PL 85% / Tot 90%` | **Risk:** 0.15× Kelly (`0.25–1.50u`, Game `1.75u`, Day `8.0u`)
 
 💤 **Off-Day / Holiday Break** — 0 NHL games scheduled today. Pipeline stays armed; next slate auto-loads when games resume.
 
@@ -72,7 +72,7 @@
 | :--- | :---: | :--- |
 | **TBL @ FLA**<br>*5:00 PM CT*<br>🥅 🟡Vasilevskiy / 🟡Markstrom | 🏒 **FLA 51%** *(KAL)*<br>Tot **6.3** vs 6.5 | 👀 *TBL +1.5 (68¢ KAL)* · `+1.7%`<br>👀 *OVER 6.5 (43¢ KAL)* · `+1.9%`<br>🐶 **TBL ML (46¢ KAL)** `[L 0.65u]` · `+5.2% EV` 🔥 |
 | **NYI @ BOS**<br>*6:00 PM CT*<br>🥅 🟡Sorokin / 🟡Swayman | 🏒 **BOS 52%** *(KAL)*<br>Tot **6.4** vs 5.5 | 👀 *NYI +1.5 (67¢ KAL)* · `+1.8%`<br>👀 *OVER 5.5 (57¢ KAL)* · `+1.4%`<br>🐶 **NYI ML (45¢ KAL)** `[L 0.70u]` · `+5.5% EV` 🔥 |
-| **NJD @ BUF**<br>*6:00 PM CT*<br>🥅 🟡Hellebuyck / 🟡Luukkonen | 🏒 **NJD 58%** *(KAL)*<br>Tot **6.5** vs 5.5 | 👀 *NJD -1.5 (34¢ KAL)* · `+2.1%`<br>👀 *UNDER 5.5 (38¢ KAL)* · `+1.5%`<br>👀 *NJD ML (56¢ KAL)* · `+2.2%` |
+| **NJD @ BUF**<br>*6:00 PM CT*<br>🥅 🟡Hellebuyck / 🟡Luukkonen | 🏒 **NJD 58%** *(KAL)*<br>Tot **6.5** vs 5.5 | 👀 *NJD -1.5 (34¢ KAL)* · `+2.1%`<br>👀 *UNDER 5.5 (38¢ KAL)* · `+1.5%`<br>👀 *NJD ML (56¢ KAL)* · `+2.0%` |
 | **TOR @ MTL**<br>*6:00 PM CT*<br>🥅 🟡Stolarz / 🟡Fowler | 🏒 **MTL 62%** *(KAL)*<br>Tot **6.2** vs 5.5 | 👀 *TOR +1.5 (59¢ KAL)* · `+1.7%`<br>👀 *UNDER 5.5 (42¢ KAL)* · `+1.5%` |
 | **PIT @ CAR**<br>*6:00 PM CT*<br>🥅 🟡Silovs / 🟡Kochetkov | 🏒 **CAR 76%** *(KAL)*<br>Tot **6.4** vs 5.5 | 👀 *PIT +1.5 (45¢ KAL)* · `+1.4%`<br>👀 *UNDER 5.5 (36¢ KAL)* · `+2.3%` |
 | **DET @ NSH**<br>*6:00 PM CT*<br>🥅 🟡Postava / 🟡Saros | 🏒 **NSH 55%** *(KAL)*<br>Tot **6.2** vs 6.5 | 👀 *DET +1.5 (65¢ KAL)* · `+1.8%`<br>👀 *OVER 6.5 (44¢ KAL)* · `+1.2%`<br>🐶 **DET ML (42¢ KAL)** `[L 0.70u]` · `+6.1% EV` ⭐ |
