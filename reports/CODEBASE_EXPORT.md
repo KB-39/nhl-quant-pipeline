@@ -2684,10 +2684,9 @@ _MONTHS = {
 _BAD_PROP_TOKENS = (
     "1st period", "2nd period", "3rd period", "first period", "second period",
     "third period", "1st half", "2nd half", "team total", "team goals",
-    "three-way", "3-way", "draw", "regulation", "shots", "sog",
-    "goalscorer", "first goal", "both teams", "overtime", "shootout",
-    "shutout", "margin", "race to", "player", "points", "assists", "saves",
-    "period", "power play", "exact", "total goals scored by",
+    "three-way", "3-way", "three_way", "shots", "sog", "goalscorer",
+    "first goal", "both teams", "shutout", "race to", "player", "points",
+    "assists", "saves", "period", "power play", "total goals scored by",
 )
 _KNOWN_CODES = sorted(
     set(config.TEAM_ABBR_ALIASES.keys()) | set(config.CANONICAL_TEAMS),
@@ -3070,18 +3069,23 @@ def _fetch_pmus_slate(target_date_et: str) -> Dict[Tuple[str, str], Dict[str, An
             s0_desc = str(sides[0].get("description") or "") if (isinstance(sides, list) and sides and isinstance(sides[0], dict)) else ""
             s0_low = s0_desc.lower()
             line_v = espn_client.safe_float(mk.get("line"))
+            is_no_line = line_v is None or abs(line_v) < 1e-6
 
-            # Strict fail-closed Polymarket US product prefix whitelist:
-            # aec- = Moneyline, asc- = Full-game Spread, tsc- = Full-game Total
-            # (Explicitly rejects atc- / astatc- team-totals & stat props!)
-            if sl_low.startswith("aec-nhl-") and line_v is None and ("moneyline" in smt or not smt):
+            # Moneyline: accept aec-nhl- or explicit moneyline type (reject spread/total/prop)
+            is_ml_slug = sl_low.startswith("aec-nhl-") or ("moneyline" in smt and "spread" not in smt and "total" not in smt)
+            # Spread: strict asc-nhl- prefix (full-game puck line)
+            is_sp_slug = sl_low.startswith("asc-nhl-")
+            # Total: strict tsc-nhl- prefix (NEVER atc-/astatc- team-total props!)
+            is_tt_slug = sl_low.startswith("tsc-nhl-")
+
+            if is_ml_slug and is_no_line and not (is_sp_slug or is_tt_slug):
                 yes_team = _match_team_from_text(s0_desc or q, away, home)
                 if yes_team in (away, home):
                     candidates.append((away, home, "ml", yes_team, None, t_fee, mk_slug))
                     if "ml" not in logged_samples:
                         logged_samples.add("ml")
-                        print(f"[exchanges] PMUS sample ML: {mk_slug} | {q[:60]}")
-            elif sl_low.startswith("asc-nhl-") and line_v is not None and abs(line_v) >= 0.5 and abs(line_v - round(line_v)) > 1e-4:
+                        print(f"[exchanges] PMUS ML sample: {mk_slug} | smt={smt} | {q[:55]}")
+            elif is_sp_slug and line_v is not None and abs(line_v) >= 0.5 and abs(line_v - round(line_v)) > 1e-4:
                 yes_team = _match_team_from_text(s0_desc or q, away, home)
                 m_ln = re.search(r"([+-]\d+\.5)", s0_desc or q)
                 sp_ln = espn_client.safe_float(m_ln.group(1)) if m_ln else (-abs(line_v) if line_v > 0 else line_v)
@@ -3089,8 +3093,8 @@ def _fetch_pmus_slate(target_date_et: str) -> Dict[Tuple[str, str], Dict[str, An
                     candidates.append((away, home, "spread", yes_team, round(sp_ln, 2), t_fee, mk_slug))
                     if "spread" not in logged_samples:
                         logged_samples.add("spread")
-                        print(f"[exchanges] PMUS sample SPREAD: {mk_slug} | {q[:60]}")
-            elif sl_low.startswith("tsc-nhl-") and line_v is not None and 3.5 <= line_v <= 10.5 and abs(line_v - round(line_v)) > 1e-4:
+                        print(f"[exchanges] PMUS SPREAD sample: {mk_slug} | smt={smt} | {q[:55]}")
+            elif is_tt_slug and line_v is not None and 3.5 <= line_v <= 10.5 and abs(line_v - round(line_v)) > 1e-4:
                 if "under" in s0_low and "over" not in s0_low:
                     continue
                 if "team" in smt or _match_team_from_text(q, away, home):
@@ -3098,7 +3102,7 @@ def _fetch_pmus_slate(target_date_et: str) -> Dict[Tuple[str, str], Dict[str, An
                 candidates.append((away, home, "total", "OVER", round(line_v, 2), t_fee, mk_slug))
                 if "total" not in logged_samples:
                     logged_samples.add("total")
-                    print(f"[exchanges] PMUS sample TOTAL: {mk_slug} | {q[:60]}")
+                    print(f"[exchanges] PMUS TOTAL sample: {mk_slug} | smt={smt} | {q[:55]}")
 
     if not candidates:
         print(f"[exchanges] PMUS matched={len(matched)}, parsed_candidates=0")
@@ -3121,7 +3125,6 @@ def _fetch_pmus_slate(target_date_et: str) -> Dict[Tuple[str, str], Dict[str, An
         book = bbo_map.get(mk_slug)
         if not book:
             continue
-        # Sanity guard: real NHL 5.5/6.5 full-game totals always trade between 20c and 80c
         if kind == "total" and line_v in (5.5, 6.5) and not (0.20 <= book["yes_mid"] <= 0.80):
             print(f"[exchanges] PMUS dropped out-of-range total {mk_slug} mid={book['yes_mid']:.2f}")
             continue
@@ -3138,7 +3141,7 @@ def _fetch_pmus_slate(target_date_et: str) -> Dict[Tuple[str, str], Dict[str, An
 
 
 def _cross_venue_sanity_filter(kal_data: Dict[Tuple[str, str], Dict[str, Any]], pm_data: Dict[Tuple[str, str], Dict[str, Any]]) -> None:
-    """Drop any PMUS market that diverges >20c from Kalshi's same-strike midpoint (catches mis-mapped props)."""
+    """Drop any PMUS market diverging >20c from Kalshi's same-strike midpoint."""
     for k, pd_g in pm_data.items():
         kd_g = kal_data.get(k) or kal_data.get((k[1], k[0])) or {}
         if not kd_g:
