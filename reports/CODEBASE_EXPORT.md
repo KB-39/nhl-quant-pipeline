@@ -2653,6 +2653,7 @@ FILE: exchanges.py
 from __future__ import annotations
 
 import re
+import time
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from datetime import datetime
 from typing import Any, Dict, List, Optional, Tuple
@@ -2667,6 +2668,10 @@ import espn_client
 ET_ZONE = ZoneInfo(config.TZ_ET)
 UTC_ZONE = ZoneInfo("UTC")
 
+_HTTP_HEADERS = {
+    "User-Agent": "NHLQuantDesk/1.0 (+https://github.com)",
+    "Accept": "application/json",
+}
 _KALSHI_BASES = (
     config.KALSHI_API_BASE,
     "https://api.elections.kalshi.com/trade-api/v2",
@@ -2689,11 +2694,7 @@ _KNOWN_CODES = sorted(
 )
 
 
-# =============================================================================
-# EXACT FEE, EV, MAX-PRICE & AMERICAN EQUIVALENT MATH
-# =============================================================================
 def calc_fee_per_contract(price: float, fee_coef: float) -> float:
-    """Quadratic exchange fee per $1.00 binary contract."""
     p = min(max(float(price), 0.01), 0.99)
     return float(max(0.0, fee_coef) * p * (1.0 - p))
 
@@ -2701,7 +2702,6 @@ def calc_fee_per_contract(price: float, fee_coef: float) -> float:
 def calc_ev_for_price(
     win_prob: float, price: float, fee_coef: float
 ) -> Tuple[float, float, float]:
-    """Return (ev_roi, prob_edge, effective_cost) net of exchange fees."""
     p = min(max(float(price), 0.01), 0.99)
     cost = p + calc_fee_per_contract(p, fee_coef)
     edge = float(win_prob) - cost
@@ -2712,7 +2712,6 @@ def calc_ev_for_price(
 def solve_max_buy_price(
     win_prob: float, fee_coef: float, min_ev: float
 ) -> Optional[float]:
-    """Highest 1c limit price where fee-adjusted True EV >= min_ev."""
     best: Optional[float] = None
     for cents in range(1, 99):
         px = cents / 100.0
@@ -2723,7 +2722,6 @@ def solve_max_buy_price(
 
 
 def maker_limit_price(bid: float, ask: float) -> float:
-    """Passive resting Maker price: improve bid by 1c on 2c+ spreads, else join bid."""
     b = round(min(max(float(bid), 0.01), 0.98), 2)
     a = round(min(max(float(ask), 0.02), 0.99), 2)
     if a - b >= 0.02:
@@ -2732,7 +2730,6 @@ def maker_limit_price(bid: float, ask: float) -> float:
 
 
 def price_to_american(price: Optional[float]) -> Optional[int]:
-    """Convert contract dollar price (0.01-0.99) to equivalent American odds."""
     if price is None or price <= 0.005 or price >= 0.995:
         return None
     if price >= 0.50:
@@ -2771,26 +2768,21 @@ def _normalize_book_pair(
     spread = round(ya - yb, 4)
     if spread < 0.0 or spread > 0.25:
         return None
-    return {
-        "yes_bid": yb, "yes_ask": ya,
-        "no_bid": nb, "no_ask": na,
-        "yes_mid": round(0.5 * (yb + ya), 4),
-        "spread": spread,
-    }
+    return {"yes_bid": yb, "yes_ask": ya, "no_bid": nb, "no_ask": na, "yes_mid": round(0.5 * (yb + ya), 4), "spread": spread}
 
 
-def _http_get_json(url: str, params: Optional[Dict[str, Any]] = None) -> Optional[Dict[str, Any]]:
+def _http_get_json(url: str, params: Optional[Dict[str, Any]] = None, tag: str = "") -> Optional[Dict[str, Any]]:
     try:
-        resp = requests.get(
-            url, params=params,
-            headers={"Accept": "application/json"},
-            timeout=config.REQUEST_TIMEOUT,
-        )
+        resp = requests.get(url, params=params, headers=_HTTP_HEADERS, timeout=config.REQUEST_TIMEOUT)
         if resp.status_code != 200:
+            if tag:
+                print(f"[exchanges] {tag} HTTP {resp.status_code}")
             return None
         data = resp.json()
         return data if isinstance(data, dict) else None
-    except Exception:
+    except Exception as exc:
+        if tag:
+            print(f"[exchanges] {tag} error ({type(exc).__name__})")
         return None
 
 
@@ -2800,8 +2792,7 @@ def _split_team_tail(tail: str) -> Tuple[str, str]:
         if t.startswith(a_code):
             rem = t[len(a_code):]
             if rem in _KNOWN_CODES:
-                na = config.normalize_team(abbr=a_code)
-                nh = config.normalize_team(abbr=rem)
+                na, nh = config.normalize_team(abbr=a_code), config.normalize_team(abbr=rem)
                 if na and nh and na != nh:
                     return (na, nh)
     return ("", "")
@@ -2812,20 +2803,17 @@ def _extract_kalshi_event_meta(event: Dict[str, Any]) -> Tuple[str, str, str]:
     m = re.search(r"-(\d{2})([A-Z]{3})(\d{2})([A-Z]+)$", ticker)
     if not m:
         return ("", "", "")
-    yy, mon_s, dd, tail = m.group(1), m.group(2), m.group(3), m.group(4)
-    mm = _MONTHS.get(mon_s)
+    mm = _MONTHS.get(m.group(2))
     if not mm:
         return ("", "", "")
-    date_et = f"20{yy}-{mm}-{dd}"
-    away, home = _split_team_tail(tail)
+    date_et = f"20{m.group(1)}-{mm}-{m.group(3)}"
+    away, home = _split_team_tail(m.group(4))
     if away and home:
         return (date_et, away, home)
-
     title = str(event.get("title") or "").lower()
     if " at " in title:
         p0, p1 = title.split(" at ", 1)
-        a_n = config.normalize_team(name=p0.strip())
-        h_n = config.normalize_team(name=p1.strip())
+        a_n, h_n = config.normalize_team(name=p0.strip()), config.normalize_team(name=p1.strip())
         if a_n and h_n and a_n != h_n:
             return (date_et, a_n, h_n)
     return (date_et, "", "")
@@ -2837,15 +2825,10 @@ def _kalshi_fetch_series(series_ticker: str) -> List[Dict[str, Any]]:
         cursor = ""
         ok = False
         for _ in range(5):
-            params: Dict[str, Any] = {
-                "series_ticker": series_ticker,
-                "status": "open",
-                "with_nested_markets": "true",
-                "limit": 200,
-            }
+            params: Dict[str, Any] = {"series_ticker": series_ticker, "status": "open", "with_nested_markets": "true", "limit": 200}
             if cursor:
                 params["cursor"] = cursor
-            payload = _http_get_json(f"{base}/events", params=params)
+            payload = _http_get_json(f"{base}/events", params=params, tag=f"KAL:{series_ticker}")
             if payload is None:
                 break
             ok = True
@@ -2888,15 +2871,11 @@ def _kalshi_market_book(market: Dict[str, Any]) -> Optional[Dict[str, float]]:
 
 def _match_team_from_text(text: str, away: str, home: str) -> str:
     low = str(text or "").lower()
-    a_full = config.TEAM_FULL_NAMES.get(away, "").lower()
-    h_full = config.TEAM_FULL_NAMES.get(home, "").lower()
-    a_nick = a_full.split()[-1] if a_full else ""
-    h_nick = h_full.split()[-1] if h_full else ""
-    a_city = " ".join(a_full.split()[:-1]) if a_full else ""
-    h_city = " ".join(h_full.split()[:-1]) if h_full else ""
-
-    hit_a = bool((a_full and a_full in low) or (a_nick and a_nick in low) or (a_city and len(a_city) > 4 and a_city in low))
-    hit_h = bool((h_full and h_full in low) or (h_nick and h_nick in low) or (h_city and len(h_city) > 4 and h_city in low))
+    a_full, h_full = config.TEAM_FULL_NAMES.get(away, "").lower(), config.TEAM_FULL_NAMES.get(home, "").lower()
+    a_nick, h_nick = (a_full.split()[-1] if a_full else ""), (h_full.split()[-1] if h_full else "")
+    a_city, h_city = (" ".join(a_full.split()[:-1]) if a_full else ""), (" ".join(h_full.split()[:-1]) if h_full else "")
+    hit_a = bool((a_full and a_full in low) or (a_nick and a_nick in low) or (a_city and len(a_city) > 4 and a_city in low) or re.search(rf"\b{re.escape(away.lower())}\b", low))
+    hit_h = bool((h_full and h_full in low) or (h_nick and h_nick in low) or (h_city and len(h_city) > 4 and h_city in low) or re.search(rf"\b{re.escape(home.lower())}\b", low))
     if hit_a and not hit_h:
         return away
     if hit_h and not hit_a:
@@ -2910,7 +2889,6 @@ def _fetch_kalshi_slate(target_date_et: str) -> Dict[Tuple[str, str], Dict[str, 
     def _slot(away: str, home: str) -> Dict[str, Any]:
         return out.setdefault((away, home), {"ml": {}, "spreads": {}, "totals": {}})
 
-    # 1. Moneyline (KXNHLGAME)
     for ev in _kalshi_fetch_series(config.KALSHI_SERIES_ML):
         d_et, away, home = _extract_kalshi_event_meta(ev)
         if d_et != target_date_et or not away or not home:
@@ -2922,8 +2900,7 @@ def _fetch_kalshi_slate(target_date_et: str) -> Dict[Tuple[str, str], Dict[str, 
             book = _kalshi_market_book(mk)
             if not book:
                 continue
-            tail = str(mk.get("ticker") or "").split("-")[-1].upper()
-            side_team = config.normalize_team(abbr=tail)
+            side_team = config.normalize_team(abbr=str(mk.get("ticker") or "").split("-")[-1].upper())
             if side_team not in (away, home):
                 side_team = _match_team_from_text(str(mk.get("yes_sub_title") or ""), away, home)
             if side_team not in (away, home):
@@ -2931,7 +2908,6 @@ def _fetch_kalshi_slate(target_date_et: str) -> Dict[Tuple[str, str], Dict[str, 
             t_fee, m_fee = _kalshi_fees(mk, is_ml=True)
             rec["ml"][side_team] = {**book, "taker_coef": t_fee, "maker_coef": m_fee, "ticker": str(mk.get("ticker") or "")}
 
-    # 2. Spreads (KXNHLSPREAD) — YES = team wins by > floor_strike (e.g. -1.5)
     for ev in _kalshi_fetch_series(config.KALSHI_SERIES_SPREAD):
         d_et, away, home = _extract_kalshi_event_meta(ev)
         if d_et != target_date_et or not away or not home:
@@ -2947,8 +2923,7 @@ def _fetch_kalshi_slate(target_date_et: str) -> Dict[Tuple[str, str], Dict[str, 
             book = _kalshi_market_book(mk)
             if not book:
                 continue
-            sub_t = str(mk.get("yes_sub_title") or mk.get("title") or "")
-            fav_team = _match_team_from_text(sub_t, away, home)
+            fav_team = _match_team_from_text(str(mk.get("yes_sub_title") or mk.get("title") or ""), away, home)
             if not fav_team:
                 m_t = re.search(r"-([A-Z]+)\d+$", str(mk.get("ticker") or "").upper())
                 if m_t:
@@ -2958,11 +2933,8 @@ def _fetch_kalshi_slate(target_date_et: str) -> Dict[Tuple[str, str], Dict[str, 
             if fav_team not in (away, home):
                 continue
             t_fee, m_fee = _kalshi_fees(mk, is_ml=False)
-            rec["spreads"][(fav_team, round(-strike, 2))] = {
-                **book, "taker_coef": t_fee, "maker_coef": m_fee, "ticker": str(mk.get("ticker") or ""),
-            }
+            rec["spreads"][(fav_team, round(-strike, 2))] = {**book, "taker_coef": t_fee, "maker_coef": m_fee, "ticker": str(mk.get("ticker") or "")}
 
-    # 3. Totals (KXNHLTOTAL) — YES = Over floor_strike (half-point only)
     for ev in _kalshi_fetch_series(config.KALSHI_SERIES_TOTAL):
         d_et, away, home = _extract_kalshi_event_meta(ev)
         if d_et != target_date_et or not away or not home:
@@ -2979,21 +2951,25 @@ def _fetch_kalshi_slate(target_date_et: str) -> Dict[Tuple[str, str], Dict[str, 
             if not book:
                 continue
             t_fee, m_fee = _kalshi_fees(mk, is_ml=False)
-            rec["totals"][strike] = {
-                **book, "taker_coef": t_fee, "maker_coef": m_fee, "ticker": str(mk.get("ticker") or ""),
-            }
-
+            rec["totals"][strike] = {**book, "taker_coef": t_fee, "maker_coef": m_fee, "ticker": str(mk.get("ticker") or "")}
     return out
 
 
 def _pmus_parse_event_key(ev: Dict[str, Any]) -> Tuple[str, str, str, str]:
     slug = str(ev.get("slug") or "")
+    away = home = d_str = ""
     m = re.match(r"^nhl-([a-z0-9]+)-([a-z0-9]+)-(\d{4}-\d{2}-\d{2})", slug.lower())
-    if not m:
-        return ("", "", "", slug)
-    away = config.normalize_team(abbr=m.group(1))
-    home = config.normalize_team(abbr=m.group(2))
-    d_str = m.group(3)
+    if m:
+        away, home, d_str = config.normalize_team(abbr=m.group(1)), config.normalize_team(abbr=m.group(2)), m.group(3)
+    if not (away and home):
+        title = str(ev.get("title") or "").lower()
+        for sep in (" at ", " vs. ", " vs "):
+            if sep in title:
+                p0, p1 = title.split(sep, 1)
+                a_n, h_n = config.normalize_team(name=p0.strip()), config.normalize_team(name=p1.strip())
+                if a_n and h_n and a_n != h_n:
+                    away, home = a_n, h_n
+                    break
     st = ev.get("startTime") or ev.get("gameStartTime") or ev.get("eventDate")
     if st:
         try:
@@ -3007,13 +2983,12 @@ def _pmus_parse_event_key(ev: Dict[str, Any]) -> Tuple[str, str, str, str]:
 
 
 def _pmus_fetch_bbo(slug: str) -> Optional[Dict[str, float]]:
-    data = _http_get_json(f"{config.PMUS_API_BASE}/v1/markets/{slug}/bbo")
+    time.sleep(0.06)
+    data = _http_get_json(f"{config.PMUS_API_BASE}/v1/markets/{slug}/bbo", tag="")
     if not data:
         return None
     md = data.get("marketData") if isinstance(data.get("marketData"), dict) else data
-    yb = _valid_px(md.get("bestBid"))
-    ya = _valid_px(md.get("bestAsk"))
-    return _normalize_book_pair(yb, ya, None, None)
+    return _normalize_book_pair(_valid_px(md.get("bestBid")), _valid_px(md.get("bestAsk")), None, None)
 
 
 def _pmus_collect_markets(payload: Dict[str, Any]) -> List[Dict[str, Any]]:
@@ -3022,12 +2997,12 @@ def _pmus_collect_markets(payload: Dict[str, Any]) -> List[Dict[str, Any]]:
 
     def _walk(node: Any) -> None:
         if isinstance(node, dict):
-            if node.get("slug") and (node.get("sportsMarketType") or node.get("question")):
+            if node.get("slug") and (node.get("sportsMarketType") or node.get("sportsMarketTypeV2") or node.get("question") or node.get("title")):
                 sl = str(node["slug"])
                 if sl not in seen:
                     seen.add(sl)
                     found.append(node)
-            for k in ("markets", "marketGroups", "groups"):
+            for k in ("markets", "marketGroups", "groups", "event"):
                 if k in node:
                     _walk(node[k])
         elif isinstance(node, list):
@@ -3039,41 +3014,39 @@ def _pmus_collect_markets(payload: Dict[str, Any]) -> List[Dict[str, Any]]:
 
 
 def _pmus_fee_coef(mk: Dict[str, Any]) -> float:
-    raw = mk.get("feeCoefficient")
-    f = espn_client.safe_float(raw)
-    if f is not None and 0.0 <= f <= 0.25:
-        return float(f)
-    return float(config.PMUS_TAKER_COEF)
+    f = espn_client.safe_float(mk.get("feeCoefficient"))
+    return float(f) if (f is not None and 0.0 <= f <= 0.25) else float(config.PMUS_TAKER_COEF)
 
 
 def _fetch_pmus_slate(target_date_et: str) -> Dict[Tuple[str, str], Dict[str, Any]]:
     out: Dict[Tuple[str, str], Dict[str, Any]] = {}
     listing = _http_get_json(
         f"{config.PMUS_API_BASE}/v2/leagues/nhl/events",
-        params={"limit": 200, "active": "true", "closed": "false"},
+        params={"limit": 500, "active": "true", "closed": "false"},
+        tag="PMUS:events",
     )
     if not listing:
         return out
     raw_events = listing.get("events") or listing.get("data") or []
     if not isinstance(raw_events, list):
+        print(f"[exchanges] PMUS unexpected events payload keys={list(listing.keys())}")
         return out
 
-    matched_events: List[Tuple[str, str, str]] = []
+    matched: List[Tuple[str, str, str]] = []
     for ev in raw_events:
         if not isinstance(ev, dict):
             continue
         d_et, away, home, slug = _pmus_parse_event_key(ev)
         if d_et == target_date_et and away and home and slug:
-            matched_events.append((away, home, slug))
-    if not matched_events:
+            matched.append((away, home, slug))
+    if not matched:
+        print(f"[exchanges] PMUS listing={len(raw_events)}, matched_date={target_date_et}: 0")
         return out
 
     candidates: List[Tuple[str, str, str, str, Any, float, str]] = []
-    for away, home, ev_slug in matched_events:
-        ev_data = _http_get_json(
-            f"{config.PMUS_API_BASE}/v1/events/slug/{ev_slug}",
-            params={"groups": "true"},
-        )
+    for away, home, ev_slug in matched:
+        time.sleep(0.06)
+        ev_data = _http_get_json(f"{config.PMUS_API_BASE}/v1/events/slug/{ev_slug}", params={"groups": "true"}, tag="")
         if not ev_data:
             continue
         for mk in _pmus_collect_markets(ev_data):
@@ -3083,38 +3056,43 @@ def _fetch_pmus_slate(target_date_et: str) -> Dict[Tuple[str, str], Dict[str, An
             q_low = q.lower()
             if any(tok in q_low for tok in _BAD_PROP_TOKENS):
                 continue
-            smt = str(mk.get("sportsMarketType") or "").lower()
             mk_slug = str(mk.get("slug") or "")
             if not mk_slug:
                 continue
+            sl_low = mk_slug.lower()
+            smt = str(mk.get("sportsMarketType") or mk.get("sportsMarketTypeV2") or mk.get("marketType") or "").lower()
             t_fee = _pmus_fee_coef(mk)
             sides = mk.get("marketSides") or []
             s0_desc = str(sides[0].get("description") or "") if (isinstance(sides, list) and sides and isinstance(sides[0], dict)) else ""
             s0_low = s0_desc.lower()
             line_v = espn_client.safe_float(mk.get("line"))
 
-            # Classify only unambiguous full-game Moneyline / Spread / Total markets
-            if "moneyline" in smt or (not smt and ("winner" in q_low or " vs " in q_low) and line_v is None):
+            is_ml = ("moneyline" in smt) or sl_low.startswith("aec-nhl-") or (not smt and line_v is None and (" vs " in q_low or " at " in q_low or "winner" in q_low))
+            is_sp = ("spread" in smt) or sl_low.startswith("asc-nhl-")
+            is_tt = ("total" in smt) or sl_low.startswith("atc-nhl-")
+
+            if is_ml and line_v is None:
                 yes_team = _match_team_from_text(s0_desc or q, away, home)
                 if yes_team in (away, home):
                     candidates.append((away, home, "ml", yes_team, None, t_fee, mk_slug))
-            elif "spread" in smt and line_v is not None and abs(line_v) >= 0.5 and abs(line_v - round(line_v)) > 1e-4:
+            elif is_sp and line_v is not None and abs(line_v) >= 0.5 and abs(line_v - round(line_v)) > 1e-4:
                 yes_team = _match_team_from_text(s0_desc or q, away, home)
                 m_ln = re.search(r"([+-]\d+\.5)", s0_desc or q)
                 sp_ln = espn_client.safe_float(m_ln.group(1)) if m_ln else (-abs(line_v) if line_v > 0 else line_v)
                 if yes_team in (away, home) and sp_ln is not None and sp_ln < 0:
                     candidates.append((away, home, "spread", yes_team, round(sp_ln, 2), t_fee, mk_slug))
-            elif "total" in smt and line_v is not None and 3.5 <= line_v <= 10.5 and abs(line_v - round(line_v)) > 1e-4:
+            elif is_tt and line_v is not None and 3.5 <= line_v <= 10.5 and abs(line_v - round(line_v)) > 1e-4:
                 if "under" in s0_low and "over" not in s0_low:
                     continue
                 candidates.append((away, home, "total", "OVER", round(line_v, 2), t_fee, mk_slug))
 
     if not candidates:
+        print(f"[exchanges] PMUS matched={len(matched)}, parsed_candidates=0")
         return out
 
     bbo_map: Dict[str, Dict[str, float]] = {}
     unique_slugs = list(dict.fromkeys(c[6] for c in candidates))
-    with ThreadPoolExecutor(max_workers=6) as ex:
+    with ThreadPoolExecutor(max_workers=3) as ex:
         futs = {ex.submit(_pmus_fetch_bbo, sl): sl for sl in unique_slugs}
         for fut in as_completed(futs):
             sl = futs[fut]
@@ -3137,19 +3115,13 @@ def _fetch_pmus_slate(target_date_et: str) -> Dict[Tuple[str, str], Dict[str, An
             rec["spreads"][(key_a, line_v)] = payload
         elif kind == "total" and line_v is not None:
             rec["totals"][line_v] = payload
-
+    print(f"[exchanges] PMUS matched={len(matched)}, cands={len(candidates)}, bbo_ok={len(bbo_map)}")
     return out
 
 
 def fetch_exchange_quotes(target_date_et: str) -> Dict[Tuple[str, str], Dict[str, Any]]:
-    """
-    Fetch live keyless Kalshi & Polymarket US NHL order books for target_date_et.
-    Returns dict keyed by (away_team, home_team) -> {"KAL": {...}, "PMUS": {...}}.
-    Also writes a compact audit snapshot to data/exchange_quotes.csv.
-    """
     config.ensure_directories()
     combined: Dict[Tuple[str, str], Dict[str, Any]] = {}
-
     kal_data: Dict[Tuple[str, str], Dict[str, Any]] = {}
     pm_data: Dict[Tuple[str, str], Dict[str, Any]] = {}
     try:
@@ -3161,40 +3133,20 @@ def fetch_exchange_quotes(target_date_et: str) -> Dict[Tuple[str, str], Dict[str
     except Exception as exc:
         print(f"[exchanges] Polymarket US skipped ({type(exc).__name__}).")
 
-    all_keys = set(kal_data.keys()) | set(pm_data.keys())
     snap_rows: List[Dict[str, Any]] = []
-    for k in sorted(all_keys):
+    for k in sorted(set(kal_data.keys()) | set(pm_data.keys())):
         combined[k] = {"KAL": kal_data.get(k, {}), "PMUS": pm_data.get(k, {})}
         for venue, vdata in (("KAL", kal_data.get(k, {})), ("PMUS", pm_data.get(k, {}))):
             for team_s, q in (vdata.get("ml") or {}).items():
-                snap_rows.append({
-                    "date_et": target_date_et, "away_team": k[0], "home_team": k[1],
-                    "venue": venue, "market": "ML", "line": 0.0, "selection": team_s,
-                    "yes_bid": q["yes_bid"], "yes_ask": q["yes_ask"], "spread": q["spread"],
-                    "taker_coef": q["taker_coef"], "maker_coef": q["maker_coef"],
-                })
+                snap_rows.append({"date_et": target_date_et, "away_team": k[0], "home_team": k[1], "venue": venue, "market": "ML", "line": 0.0, "selection": team_s, "yes_bid": q["yes_bid"], "yes_ask": q["yes_ask"], "spread": q["spread"], "taker_coef": q["taker_coef"], "maker_coef": q["maker_coef"]})
             for (team_s, ln), q in (vdata.get("spreads") or {}).items():
-                snap_rows.append({
-                    "date_et": target_date_et, "away_team": k[0], "home_team": k[1],
-                    "venue": venue, "market": "SPREAD", "line": ln, "selection": team_s,
-                    "yes_bid": q["yes_bid"], "yes_ask": q["yes_ask"], "spread": q["spread"],
-                    "taker_coef": q["taker_coef"], "maker_coef": q["maker_coef"],
-                })
+                snap_rows.append({"date_et": target_date_et, "away_team": k[0], "home_team": k[1], "venue": venue, "market": "SPREAD", "line": ln, "selection": team_s, "yes_bid": q["yes_bid"], "yes_ask": q["yes_ask"], "spread": q["spread"], "taker_coef": q["taker_coef"], "maker_coef": q["maker_coef"]})
             for ln, q in (vdata.get("totals") or {}).items():
-                snap_rows.append({
-                    "date_et": target_date_et, "away_team": k[0], "home_team": k[1],
-                    "venue": venue, "market": "TOTAL", "line": ln, "selection": "OVER",
-                    "yes_bid": q["yes_bid"], "yes_ask": q["yes_ask"], "spread": q["spread"],
-                    "taker_coef": q["taker_coef"], "maker_coef": q["maker_coef"],
-                })
-
+                snap_rows.append({"date_et": target_date_et, "away_team": k[0], "home_team": k[1], "venue": venue, "market": "TOTAL", "line": ln, "selection": "OVER", "yes_bid": q["yes_bid"], "yes_ask": q["yes_ask"], "spread": q["spread"], "taker_coef": q["taker_coef"], "maker_coef": q["maker_coef"]})
     if snap_rows:
         pd.DataFrame(snap_rows).to_csv(config.EXCHANGE_QUOTES_CSV, index=False)
 
-    print(
-        f"[exchanges] {target_date_et}: Kalshi={len(kal_data)} game(s), "
-        f"Polymarket US={len(pm_data)} game(s)."
-    )
+    print(f"[exchanges] {target_date_et}: Kalshi={len(kal_data)} game(s), Polymarket US={len(pm_data)} game(s).")
     return combined
 ```
 
