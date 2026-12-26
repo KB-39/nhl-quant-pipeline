@@ -2,20 +2,20 @@
 
 ![Engine](https://img.shields.io/badge/Engine-v20%20KAL%2BPMUS-0284c7?style=flat-square) ![Slate ET](https://img.shields.io/badge/Slate%20ET-2026--12--26-334155?style=flat-square) ![v20 P&L](https://img.shields.io/badge/v20%20P%26L-0.00u-475569?style=flat-square) ![OOF ML](https://img.shields.io/badge/OOF%20ML-57.0%25-7c3aed?style=flat-square) ![Sample](https://img.shields.io/badge/Sample-3%2C395g-475569?style=flat-square)
 
-**Last Sync:** Dec 26, 2026 · 4:32 AM CT | **Shrink:** `ML 55% / PL 85% / Tot 90%` | **Risk:** 0.15× Kelly (`0.25–1.50u`, Game `1.75u`, Day `8.0u`)
+**Last Sync:** Dec 26, 2026 · 9:07 AM CT | **Shrink:** `ML 55% / PL 85% / Tot 90%` | **Risk:** 0.15× Kelly (`0.25–1.50u`, Game `1.75u`, Day `8.0u`)
 
 ⚡ **Slate Pulse:** 11 Games (11 Open) · 🎯 **5 +EV Plays** (1 ⭐) · 👀 26 Leans · ⚠️ 0 B2B
 
 ---
 
 ### 🎯 Active +EV Action Card (Exchange-First · Fee-Adjusted)
-- 🐶 **NYI ML (44¢ KAL)** · **+7.4% EV** ⭐ · **🟡 LIMIT ONLY** · 🟡 Wait Goalie<br>  *NYI @ BOS (6:00 PM CT)* · 🥅 🟡Sorokin/🟡Swayman<br>  `Bid NO @ 44¢ KAL (Max 45¢ · 0.4¢ fee | Skip KAL 45¢: +2.2%)` · `Risk 0.90u → +1.13u` · `~20 sh/$1000`
-- 🐶 **TBL ML (46¢ KAL)** · **+5.7% EV** 🔥 · **🟡 LIMIT ONLY** · 🟡 Wait Goalie<br>  *TBL @ FLA (5:00 PM CT)* · 🥅 🟡Vasilevskiy/🟡Markstrom<br>  `Bid NO @ 46¢ KAL (Max 47¢ · 0.4¢ fee | Skip KAL 47¢: +0.7%)` · `Risk 0.75u → +0.87u` · `~16 sh/$1000`
-- 🐶 **DET ML (43¢ PMUS)** · **+5.3% EV** 🔥 · **🟡 LIMIT ONLY** · 🟡 Wait Goalie<br>  *DET @ NSH (6:00 PM CT)* · 🥅 🟡Postava/🟡Saros<br>  `Bid YES @ 43¢ PMUS (Max 43¢ · $0 fee | Skip KAL 44¢: -0.9%)` · `Risk 0.60u → +0.80u` · `~14 sh/$1000`
-- 👑 **UTA ML (52¢ PMUS)** · **+5.0% EV** 🔥 · **🟡 LIMIT ONLY** · 🟡 Wait Goalie<br>  *UTA @ LAK (9:00 PM CT)* · 🥅 🟡Vejmelka/🟡Forsberg<br>  `Bid YES @ 52¢ PMUS (Max 53¢ · $0 fee | Skip KAL 53¢: -0.2%)` · `Risk 0.80u → +0.74u` · `~15 sh/$1000`
-- ⚔️ **MIN -1.5 (42¢ KAL)** · **+4.8% EV** 🔥 · **🟡 LIMIT ONLY** · 🟡 Wait Goalie<br>  *WPG @ MIN (6:00 PM CT)* · 🥅 🟡Skinner/🟡Wallstedt<br>  `Bid YES @ 42¢ KAL (Max 42¢ · $0 fee | Skip KAL 43¢: -1.5%)` · `Risk 0.50u → +0.69u` · `~12 sh/$1000`
+- 🐶 **NYI ML (44¢ PMUS)** · **+8.1% EV** ⭐ · **🟡 LIMIT ONLY** · 🟡 Wait Goalie<br>  *NYI @ BOS (6:00 PM CT)* · 🥅 🟡Sorokin/🟡Swayman<br>  `Bid YES @ 44¢ PMUS (Max 46¢ · $0 fee | Skip KAL 45¢: +1.8%)` · `Risk 0.95u → +1.21u` · `~22 sh/$1000`
+- 👑 **UTA ML (52¢ PMUS)** · **+5.5% EV** 🔥 · **🟡 LIMIT ONLY** · 🟡 Wait Goalie<br>  *UTA @ LAK (9:00 PM CT)* · 🥅 🟡Vejmelka/🟡Forsberg<br>  `Bid YES @ 52¢ PMUS (Max 53¢ · $0 fee | Skip KAL 54¢: -1.5%)` · `Risk 0.90u → +0.83u` · `~17 sh/$1000`
+- 🐶 **TBL ML (47¢ PMUS)** · **+4.8% EV** 🔥 · **🟡 LIMIT ONLY** · 🟡 Wait Goalie<br>  *TBL @ FLA (5:00 PM CT)* · 🥅 🟡Vasilevskiy/🟡Markstrom<br>  `Bid YES @ 47¢ PMUS (Max 47¢ · $0 fee | Skip KAL 48¢: -1.0%)` · `Risk 0.65u → +0.73u` · `~14 sh/$1000`
+- 🐶 **DET ML (43¢ KAL)** · **+4.7% EV** 🔥 · **🟡 LIMIT ONLY** · 🟡 Wait Goalie<br>  *DET @ NSH (6:00 PM CT)* · 🥅 🟡Postava/🟡Saros<br>  `Bid YES @ 43¢ KAL (Max 43¢ · 0.4¢ fee | Skip KAL 44¢: -0.5%)` · `Risk 0.55u → +0.72u` · `~13 sh/$1000`
+- 👑 **MIN ML (66¢ KAL)** · **+4.5% EV** 🔥 · **🟢 QUICK OK** · 🟡 Wait Goalie<br>  *WPG @ MIN (6:00 PM CT)* · 🥅 🟡Skinner/🟡Wallstedt<br>  `Buy NO @ 66¢ KAL (Max 67¢ | Limit 65¢ KAL: +8.0%)` · `Risk 1.40u → +0.67u` · `~21 sh/$1000`
 
-*Kelly Heat: **3.55u / 8.00u** daily cap (Game cap: `1.75u` · 🟢 0.00u Ready · 🟡 3.55u Wait Goalie)*
+*Kelly Heat: **4.45u / 8.00u** daily cap (Game cap: `1.75u` · 🟢 0.00u Ready · 🟡 4.45u Wait Goalie)*
 
 ---
 
@@ -47,16 +47,16 @@
 
 | Matchup (CT) | Model (Prior) | Plays & Leans |
 | :--- | :---: | :--- |
-| **TBL @ FLA**<br>*5:00 PM CT*<br>🥅 🟡Vasilevskiy / 🟡Markstrom | 🏒 **FLA 51%** *(KAL+PMUS)*<br>Tot **6.3** vs 6.5 | 👀 *TBL +1.5 (68¢ KAL)* · `+1.7%`<br>👀 *OVER 6.5 (43¢ KAL)* · `+1.9%`<br>🐶 **TBL ML (46¢ KAL)** `[L 0.75u]` · `+5.7% EV` 🔥 |
-| **NYI @ BOS**<br>*6:00 PM CT*<br>🥅 🟡Sorokin / 🟡Swayman | 🏒 **BOS 52%** *(KAL+PMUS)*<br>Tot **6.4** vs 6.5 | 👀 *NYI +1.5 (67¢ KAL)* · `+1.8%`<br>👀 *OVER 6.5 (46¢ KAL)* · `+1.5%`<br>🐶 **NYI ML (44¢ KAL)** `[L 0.90u]` · `+7.4% EV` ⭐ |
-| **NJD @ BUF**<br>*6:00 PM CT*<br>🥅 🟡Hellebuyck / 🟡Luukkonen | 🏒 **NJD 58%** *(KAL+PMUS)*<br>Tot **6.5** vs 5.5 | 👀 *NJD -1.5 (34¢ KAL)* · `+3.4%`<br>👀 *UNDER 5.5 (37¢ KAL)* · `+1.8%`<br>👀 *NJD ML (56¢ KAL)* · `+2.6%` |
+| **TBL @ FLA**<br>*5:00 PM CT*<br>🥅 🟡Vasilevskiy / 🟡Markstrom | 🏒 **FLA 51%** *(KAL+PMUS)*<br>Tot **6.3** vs 6.5 | 👀 *TBL +1.5 (69¢ KAL)* · `+1.5%`<br>👀 *OVER 6.5 (43¢ KAL)* · `+1.9%`<br>🐶 **TBL ML (47¢ PMUS)** `[L 0.65u]` · `+4.8% EV` 🔥 |
+| **NYI @ BOS**<br>*6:00 PM CT*<br>🥅 🟡Sorokin / 🟡Swayman | 🏒 **BOS 52%** *(KAL+PMUS)*<br>Tot **6.4** vs 6.5 | 👀 *NYI +1.5 (68¢ KAL)* · `+1.6%`<br>👀 *OVER 6.5 (46¢ KAL)* · `+1.5%`<br>🐶 **NYI ML (44¢ PMUS)** `[L 0.95u]` · `+8.1% EV` ⭐ |
+| **NJD @ BUF**<br>*6:00 PM CT*<br>🥅 🟡Hellebuyck / 🟡Luukkonen | 🏒 **NJD 58%** *(KAL+PMUS)*<br>Tot **6.5** vs 5.5 | 👀 *NJD -1.5 (34¢ KAL)* · `+2.1%`<br>👀 *UNDER 5.5 (37¢ KAL)* · `+1.8%`<br>👀 *NJD ML (56¢ KAL)* · `+2.6%` |
 | **TOR @ MTL**<br>*6:00 PM CT*<br>🥅 🟡Stolarz / 🟡Fowler | 🏒 **MTL 62%** *(KAL+PMUS)*<br>Tot **6.2** vs 6.5 | 👀 *TOR +1.5 (60¢ KAL)* · `+1.4%`<br>👀 *UNDER 6.5 (54¢ KAL)* · `+1.3%` |
-| **PIT @ CAR**<br>*6:00 PM CT*<br>🥅 🟡Silovs / 🟡Kochetkov | 🏒 **CAR 76%** *(KAL+PMUS)*<br>Tot **6.4** vs 5.5 | 👀 *PIT +1.5 (44¢ KAL)* · `+1.7%`<br>👀 *UNDER 5.5 (36¢ KAL)* · `+2.3%` |
-| **DET @ NSH**<br>*6:00 PM CT*<br>🥅 🟡Postava / 🟡Saros | 🏒 **NSH 55%** *(KAL+PMUS)*<br>Tot **6.2** vs 6.5 | 👀 *DET +1.5 (66¢ KAL)* · `+1.6%`<br>👀 *OVER 6.5 (43¢ KAL)* · `+1.5%`<br>🐶 **DET ML (43¢ PMUS)** `[L 0.60u]` · `+5.3% EV` 🔥 |
-| **WPG @ MIN**<br>*6:00 PM CT*<br>🥅 🟡Skinner / 🟡Wallstedt | 🏒 **MIN 70%** *(KAL+PMUS)*<br>Tot **6.3** vs 6.5 | ⚔️ **MIN -1.5 (42¢ KAL)** `[L 0.50u]` · `+4.8% EV` 🔥<br>👀 *UNDER 6.5 (53¢ KAL)* · `+1.2%`<br>👀 *MIN ML (66¢ KAL)* · `+4.0%` |
-| **CBJ @ WSH**<br>*7:00 PM CT*<br>🥅 🟡Greaves / 🟡Thompson | 🏒 **WSH 65%** *(KAL+PMUS)*<br>Tot **6.2** vs 5.5 | 👀 *WSH -1.5 (41¢ KAL)* · `+1.4%`<br>👀 *UNDER 5.5 (42¢ KAL)* · `+1.4%`<br>👀 *WSH ML (64¢ PMUS)* · `+1.7%` |
-| **VAN @ CGY**<br>*9:00 PM CT*<br>🥅 🟡Merilainen / 🟡Wolf | 🏒 **CGY 59%** *(KAL+PMUS)*<br>Tot **6.4** vs 5.5 | 👀 *VAN +1.5 (61¢ KAL)* · `+1.7%`<br>👀 *UNDER 5.5 (38¢ KAL)* · `+1.9%`<br>👀 *VAN ML (38¢ PMUS)* · `+8.9%` |
-| **UTA @ LAK**<br>*9:00 PM CT*<br>🥅 🟡Vejmelka / 🟡Forsberg | 🏒 **UTA 55%** *(KAL+PMUS)*<br>Tot **6.3** vs 6.5 | 👀 *UTA -1.5 (30¢ KAL)* · `+3.5%`<br>👀 *UNDER 6.5 (53¢ KAL)* · `+1.0%`<br>👑 **UTA ML (52¢ PMUS)** `[L 0.80u]` · `+5.0% EV` 🔥 |
+| **PIT @ CAR**<br>*6:00 PM CT*<br>🥅 🟡Silovs / 🟡Kochetkov | 🏒 **CAR 76%** *(KAL+PMUS)*<br>Tot **6.4** vs 5.5 | 👀 *PIT +1.5 (43¢ KAL)* · `+2.1%`<br>👀 *UNDER 5.5 (36¢ KAL)* · `+2.3%` |
+| **DET @ NSH**<br>*6:00 PM CT*<br>🥅 🟡Postava / 🟡Saros | 🏒 **NSH 55%** *(KAL+PMUS)*<br>Tot **6.2** vs 6.5 | 👀 *DET +1.5 (66¢ KAL)* · `+1.6%`<br>👀 *OVER 6.5 (43¢ KAL)* · `+1.5%`<br>🐶 **DET ML (43¢ KAL)** `[L 0.55u]` · `+4.7% EV` 🔥 |
+| **WPG @ MIN**<br>*6:00 PM CT*<br>🥅 🟡Skinner / 🟡Wallstedt | 🏒 **MIN 71%** *(KAL+PMUS)*<br>Tot **6.3** vs 5.5 | 👀 *MIN -1.5 (43¢ KAL)* · `+4.4%`<br>👀 *UNDER 6.5 (54¢ KAL)* · `+1.0%`<br>👑 **MIN ML (66¢ KAL)** `[Q 1.40u]` · `+4.5% EV` 🔥 |
+| **CBJ @ WSH**<br>*7:00 PM CT*<br>🥅 🟡Greaves / 🟡Thompson | 🏒 **WSH 66%** *(KAL+PMUS)*<br>Tot **6.2** vs 6.5 | 👀 *WSH -1.5 (41¢ KAL)* · `+1.4%`<br>👀 *UNDER 6.5 (53¢ KAL)* · `+1.4%`<br>👀 *WSH ML (65¢ PMUS)* · `+1.0%` |
+| **VAN @ CGY**<br>*9:00 PM CT*<br>🥅 🟡Merilainen / 🟡Wolf | 🏒 **CGY 59%** *(KAL+PMUS)*<br>Tot **6.4** vs 5.5 | 👀 *VAN +1.5 (61¢ KAL)* · `+1.7%`<br>👀 *UNDER 5.5 (38¢ KAL)* · `+1.9%`<br>👀 *VAN ML (38¢ KAL)* · `+3.9%` |
+| **UTA @ LAK**<br>*9:00 PM CT*<br>🥅 🟡Vejmelka / 🟡Forsberg | 🏒 **UTA 55%** *(KAL+PMUS)*<br>Tot **6.3** vs 5.5 | 👀 *UTA -1.5 (30¢ KAL)* · `+3.5%`<br>👀 *OVER 5.5 (57¢ KAL)* · `+1.1%`<br>👑 **UTA ML (52¢ PMUS)** `[L 0.90u]` · `+5.5% EV` 🔥 |
 | **VGK @ SJS**<br>*9:00 PM CT*<br>🥅 🟡Hart / 🟡Nedeljkovic | 🏒 **VGK 59%** *(KAL+PMUS)*<br>Tot **6.6** vs 6.5 | 👀 *SJS +1.5 (61¢ KAL)* · `+1.6%`<br>👀 *OVER 6.5 (48¢ KAL)* · `+1.4%`<br>👀 *SJS ML (39¢ PMUS)* · `+4.3%` |
 
 > **Key:** `Q`=Quick OK (Taker clears +3%) · `L`=Limit Only (resting Maker) · `B`=DK Fallback · 💎 ≥8.5% · ⭐ ≥6% · 🔥 ≥4% · ⚠️ CHECK NEWS (≥10% outlier) · 🥅 (✅Conf 🟡Prob 🔄Proj)
@@ -107,16 +107,16 @@
 
 | Matchup | Proj Reg | Tot vs Line | Raw→Shrunk H% | Prior | DK ML (A/H) | Goalies |
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: |
-| **TBL@FLA** | 3.0–3.0 | 6.3 vs 6.5 | 48.6%→**50.9%** | KAL+PMUS | `TBL +105 / FLA -125` | 🟡Vasilevskiy/🟡Markstrom |
-| **NYI@BOS** | 3.1–3.0 | 6.4 vs 6.5 | 49.1%→**52.3%** | KAL+PMUS | `NYI +110 / BOS -130` | 🟡Sorokin/🟡Swayman |
+| **TBL@FLA** | 3.0–3.0 | 6.3 vs 6.5 | 48.6%→**50.7%** | KAL+PMUS | `TBL +105 / FLA -125` | 🟡Vasilevskiy/🟡Markstrom |
+| **NYI@BOS** | 3.1–3.0 | 6.4 vs 6.5 | 49.1%→**52.4%** | KAL+PMUS | `NYI +110 / BOS -130` | 🟡Sorokin/🟡Swayman |
 | **NJD@BUF** | 3.3–2.8 | 6.5 vs 5.5 | 41.2%→**42.1%** | KAL+PMUS | `NJD -142 / BUF +120` | 🟡Hellebuyck/🟡Luukkonen |
-| **TOR@MTL** | 2.6–3.2 | 6.2 vs 6.5 | 60.9%→**61.6%** | KAL+PMUS | `TOR +154 / MTL -185` | 🟡Stolarz/🟡Fowler |
+| **TOR@MTL** | 2.6–3.2 | 6.2 vs 6.5 | 60.9%→**61.8%** | KAL+PMUS | `TOR +154 / MTL -185` | 🟡Stolarz/🟡Fowler |
 | **PIT@CAR** | 2.2–3.9 | 6.4 vs 5.5 | 76.1%→**76.3%** | KAL+PMUS | `PIT +275 / CAR -345` | 🟡Silovs/🟡Kochetkov |
-| **DET@NSH** | 2.9–3.0 | 6.2 vs 6.5 | 52.5%→**54.7%** | KAL+PMUS | `DET +124 / NSH -148` | 🟡Postava/🟡Saros |
-| **WPG@MIN** | 2.2–3.8 | 6.3 vs 6.5 | 75.5%→**70.3%** | KAL+PMUS | `WPG +170 / MIN -205` | 🟡Skinner/🟡Wallstedt |
-| **CBJ@WSH** | 2.5–3.4 | 6.2 vs 5.5 | 65.8%→**65.1%** | KAL+PMUS | `CBJ +160 / WSH -192` | 🟡Greaves/🟡Thompson |
-| **VAN@CGY** | 2.9–3.2 | 6.4 vs 5.5 | 55.0%→**58.6%** | KAL+PMUS | `VAN +150 / CGY -180` | 🟡Merilainen/🟡Wolf |
-| **UTA@LAK** | 3.2–2.8 | 6.3 vs 6.5 | 42.8%→**45.4%** | KAL+PMUS | `UTA -122 / LAK +102` | 🟡Vejmelka/🟡Forsberg |
+| **DET@NSH** | 2.9–3.0 | 6.2 vs 6.5 | 52.5%→**54.5%** | KAL+PMUS | `DET +120 / NSH -142` | 🟡Postava/🟡Saros |
+| **WPG@MIN** | 2.2–3.8 | 6.3 vs 5.5 | 75.5%→**70.6%** | KAL+PMUS | `WPG +170 / MIN -205` | 🟡Skinner/🟡Wallstedt |
+| **CBJ@WSH** | 2.5–3.4 | 6.2 vs 6.5 | 65.8%→**65.7%** | KAL+PMUS | `CBJ +160 / WSH -192` | 🟡Greaves/🟡Thompson |
+| **VAN@CGY** | 2.9–3.2 | 6.4 vs 5.5 | 55.0%→**58.8%** | KAL+PMUS | `VAN +150 / CGY -180` | 🟡Merilainen/🟡Wolf |
+| **UTA@LAK** | 3.2–2.8 | 6.3 vs 5.5 | 42.8%→**45.1%** | KAL+PMUS | `UTA -122 / LAK +102` | 🟡Vejmelka/🟡Forsberg |
 | **VGK@SJS** | 3.3–2.9 | 6.6 vs 6.5 | 42.1%→**40.7%** | KAL+PMUS | `VGK -166 / SJS +140` | 🟡Hart/🟡Nedeljkovic |
 
 </details>
@@ -126,13 +126,13 @@
 
 | Matchup (CT) | Model (Prior) | Plays & Leans |
 | :--- | :---: | :--- |
-| **PHI @ CHI**<br>*2:00 PM CT*<br>🥅 🟡Woll / 🟡Knight | 🏒 **PHI 59%** *(KAL+PMUS)*<br>Tot **6.2** vs 5.5 | 🔺 **OVER 5.5 (53¢ KAL)** `[L 0.55u]` · `+3.4% EV`<br>👀 *CHI ML (39¢ PMUS)* · `+4.1%` |
-| **NYR @ STL**<br>*4:00 PM CT*<br>🥅 🟡Korpisalo / 🟡Hofer | 🏒 **STL 55%** *(KAL+PMUS)*<br>Tot **6.4** vs 5.5 | 👀 *STL -1.5 (31¢ KAL)* · `+2.9%`<br>👀 *UNDER 5.5 (39¢ KAL)* · `+1.4%`<br>👑 **STL ML (53¢ PMUS)** `[L 0.55u]` · `+3.3% EV` |
-| **EDM @ CBJ**<br>*5:00 PM CT* · ⚠️CBJ B2B<br>🥅 🟡Levi / 🟡Talbot | 🏒 **EDM 63%** *(KAL+PMUS)*<br>Tot **5.9** vs 6.5 | 👀 *EDM -1.5 (37¢ KAL)* · `+2.0%`<br>🔻 **UNDER 6.5 (54¢ KAL)** `[L 0.80u]` · `+4.5% EV` 🔥<br>👑 **EDM ML (61¢ PMUS)** `[L 0.95u]` · `+4.1% EV` 🔥 |
-| **DAL @ MTL**<br>*6:00 PM CT* · ⚠️MTL B2B<br>🥅 🟡Oettinger / 🟡Dobes | 🏒 **DAL 58%** *(KAL+PMUS)*<br>Tot **5.8** vs 6.5 | ⚔️ **DAL -1.5 (29¢ KAL)** `[L 0.55u]` · `+9.1% EV` 💎<br>🔻 **UNDER 6.5 (56¢ KAL)** `[L 0.65u]` · `+3.4% EV`<br>👀 *DAL ML (54¢ PMUS)* · `+7.5%` |
-| **BOS @ NJD**<br>*6:00 PM CT* · ⚠️BOS ⚠️NJD B2B<br>🥅 🟡DiPietro / 🟡Allen | 🏒 **NJD 61%** *(KAL+PMUS)*<br>Tot **6.3** vs 5.5 | 🛡️ **BOS +1.5 (57¢ KAL)** `[L 0.95u]` · `+4.7% EV` 🔥<br>🔻 **UNDER 5.5 (37¢ KAL)** `[L 0.55u]` · `+6.3% EV` ⭐ |
-| **OTT @ NYI**<br>*6:00 PM CT* · ⚠️NYI B2B<br>🥅 🟡Ullmark / 🟡Varlamov | 🏒 **OTT 63%** *(KAL+PMUS)*<br>Tot **5.9** vs 5.5 | 👀 *OTT -1.5 (35¢ KAL)* · `+5.5%`<br>🔻 **UNDER 5.5 (46¢ KAL)** `[L 0.50u]` · `+4.2% EV` 🔥<br>👑 **OTT ML (57¢ KAL)** `[Q 1.25u]` · `+6.8% EV` ⭐ |
-| **COL @ ANA**<br>*7:00 PM CT*<br>🥅 🟡Wedgewood / 🟡Husso | 🏒 **COL 61%** *(KAL+PMUS)*<br>Tot **6.4** vs 5.5 | 🔻 **UNDER 5.5 (34¢ KAL)** `[L 0.45u]` · `+5.7% EV` 🔥<br>👀 *COL ML (59¢ PMUS)* · `+3.0%` |
+| **PHI @ CHI**<br>*2:00 PM CT*<br>🥅 🟡Woll / 🟡Knight | 🏒 **PHI 58%** *(KAL+PMUS)*<br>Tot **6.2** vs 5.5 | 🔺 **OVER 5.5 (53¢ KAL)** `[L 0.55u]` · `+3.4% EV` |
+| **NYR @ STL**<br>*4:00 PM CT*<br>🥅 🟡Korpisalo / 🟡Hofer | 🏒 **STL 55%** *(KAL+PMUS)*<br>Tot **6.4** vs 5.5 | 👀 *STL -1.5 (30¢ KAL)* · `+4.9%`<br>👀 *UNDER 5.5 (39¢ KAL)* · `+2.6%`<br>👑 **STL ML (53¢ PMUS)** `[L 0.55u]` · `+3.3% EV` |
+| **EDM @ CBJ**<br>*5:00 PM CT* · ⚠️CBJ B2B<br>🥅 🟡Levi / 🟡Talbot | 🏒 **EDM 63%** *(KAL+PMUS)*<br>Tot **5.9** vs 5.5 | ⚔️ **EDM -1.5 (35¢ KAL)** `[L 0.55u]` · `+6.6% EV` ⭐<br>👀 *UNDER 5.5 (44¢ KAL)* · `+2.9%`<br>👀 *EDM ML (61¢ PMUS)* · `+4.1%` |
+| **DAL @ MTL**<br>*6:00 PM CT* · ⚠️MTL B2B<br>🥅 🟡Oettinger / 🟡Dobes | 🏒 **DAL 58%** *(KAL+PMUS)*<br>Tot **5.8** vs 6.5 | ⚔️ **DAL -1.5 (29¢ KAL)** `[L 0.55u]` · `+9.1% EV` 💎<br>👀 *UNDER 6.5 (57¢ KAL)* · `+2.4%`<br>👀 *DAL ML (54¢ PMUS)* · `+7.5%` |
+| **BOS @ NJD**<br>*6:00 PM CT* · ⚠️BOS ⚠️NJD B2B<br>🥅 🟡DiPietro / 🟡Allen | 🏒 **NJD 61%** *(KAL+PMUS)*<br>Tot **6.3** vs 6.5 | 🛡️ **BOS +1.5 (57¢ KAL)** `[L 0.95u]` · `+4.7% EV` 🔥<br>🔻 **UNDER 6.5 (48¢ KAL)** `[L 0.45u]` · `+3.3% EV` |
+| **OTT @ NYI**<br>*6:00 PM CT* · ⚠️NYI B2B<br>🥅 🟡Ullmark / 🟡Varlamov | 🏒 **OTT 63%** *(KAL+PMUS)*<br>Tot **5.9** vs 5.5 | 👀 *OTT -1.5 (35¢ KAL)* · `+6.8%`<br>🔺 **OVER 5.5 (50¢ KAL)** `[L 0.45u]` · `+3.2% EV`<br>👑 **OTT ML (57¢ KAL)** `[Q 1.30u]` · `+6.8% EV` ⭐ |
+| **COL @ ANA**<br>*7:00 PM CT*<br>🥅 🟡Wedgewood / 🟡Husso | 🏒 **COL 61%** *(KAL+PMUS)*<br>Tot **6.4** vs 6.5 | 👀 *COL -1.5 (37¢ KAL)* · `+3.1%`<br>🔻 **UNDER 6.5 (46¢ KAL)** `[L 0.45u]` · `+3.3% EV`<br>👀 *COL ML (59¢ KAL)* · `+2.5%` |
 
 </details>
 
