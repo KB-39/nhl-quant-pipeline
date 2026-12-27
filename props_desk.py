@@ -35,23 +35,23 @@ W_MKT_SKATER = 0.60         # 60% PMUS midpoint / 40% Quant skater model
 W_MKT_OT = 0.50             # 50% PMUS midpoint / 50% v20 p_reg_tie
 W_MKT_TEAM_TOT = 0.70       # 70% PMUS midpoint / 30% v20 OT-adjusted team PMF
 MIN_EV_MAKER = 0.035        # >= +3.5% $0-fee Maker EV at bid
-MIN_EDGE_VS_MID = 0.020     # >= +2.0pp real disagreement vs MID (kills spread illusions!)
-MAX_SPREAD_SKATER = 0.04    # Liquid regular-starter books only
+MIN_EDGE_VS_MID = 0.020     # >= +2.0pp real disagreement vs MID
+MAX_SPREAD_SKATER = 0.04
 MAX_SPREAD_TT = 0.04
 MAX_SPREAD_OT = 0.06
 MIN_ENTRY_PX = 0.12         # Avoid <12c lottery-tick & hidden-scratch noise
 MIN_PRIOR_GP = 8
 MAX_TEAM_GAMES_MISSED = 1   # Skip AHL/inactive players
-MIN_SKATER_MKT_MID = 0.10   # Drop <10c / >90c extreme-tail skater books
-MAX_SKATER_PROB_GAP = 0.12  # Drop >12pp model-vs-market gap (undisclosed scratch)
+MIN_SKATER_MKT_MID = 0.10
+MAX_SKATER_PROB_GAP = 0.12
 NAIVE_UNPEN_SCALE = 5.0
 
-# Half-mainline conservative prop Kelly sizing (1.00u = 1% bankroll)
 PROP_KELLY_FRAC = 0.10
-PROP_MIN_U = 0.25
+PROP_MIN_U = 0.15
 PROP_MAX_U = 0.75
+PROP_MAX_TICKETS = 10       # Strict top-10 daily card so heat never exceeds 2.50u
 PROP_DAY_CAP_U = 2.50
-PROP_READY_N = 150          # Graded props needed before considering real money
+PROP_READY_N = 150
 
 _FEAT_COLS_NH = [
     "log_team_gf_mult", "log_toi_10g", "toi_trend",
@@ -92,8 +92,7 @@ def _prop_kelly_u(p_win: float, entry_px: float) -> float:
     f_full = (p_win * b - (1.0 - p_win)) / b
     if f_full <= 0.0:
         return 0.0
-    raw = 100.0 * PROP_KELLY_FRAC * f_full
-    clamped = float(np.clip(raw, PROP_MIN_U, PROP_MAX_U))
+    clamped = float(np.clip(100.0 * PROP_KELLY_FRAC * f_full, PROP_MIN_U, PROP_MAX_U))
     return float(np.clip(round(round(clamped / 0.05) * 0.05, 2), PROP_MIN_U, PROP_MAX_U))
 
 
@@ -277,7 +276,6 @@ def _load_props_log() -> pd.DataFrame:
             if c not in df.columns:
                 df[c] = pd.NA
         df = df[PROPS_LOG_COLS].copy()
-        # Purge ungraded rows that fail the real-money edge_vs_mid or price-floor gate
         is_open = df["final_state"].astype(str).str.lower() != "post"
         e_px = pd.to_numeric(df["entry_px"], errors="coerce")
         ed_m = pd.to_numeric(df["edge_vs_mid"], errors="coerce")
@@ -404,7 +402,7 @@ def main() -> None:
             proj_map[(a, h)] = {"gid": str(r["game_id"]), "tip": str(r.get("commence_time_ct") or ""), "lh": lh, "la": la, "pmf_h": pmf_h, "pmf_a": pmf_a, "p_tie": p_tie, "row": r}
 
     raw_picks: List[Dict[str, Any]] = []
-    scans = filtered_scratches = filtered_spread_illusions = 0
+    filtered_scratches = filtered_spread_illusions = 0
     if proj_map:
         listing = _get_json(f"{config.PMUS_API_BASE}/v2/leagues/nhl/events", params={"limit": 100, "active": "true", "closed": "false"})
         evs = (listing or {}).get("events") or (listing or {}).get("data") or []
@@ -468,7 +466,6 @@ def main() -> None:
                     z_nv = np.array([float(logit(np.clip(1.0 - np.exp(-sn[f"{sh}_rate"]), 0.01, 0.99)))])
                     cands.append({"mt": mt, "a": a, "h": h, "ent": sn["player_name"], "ln": 0.5, "sl": sl, "p_raw": float(_predict_skater_bundle(sk_models[sh], x_row, z_nv)[0]), "w_mkt": W_MKT_SKATER, "max_sp": MAX_SPREAD_SKATER, "t_coef": exchanges._pmus_fee_coef(mk)})
 
-        scans = len(cands)
         bbo_map: Dict[str, Dict[str, float]] = {}
         with ThreadPoolExecutor(max_workers=4) as ex:
             futs = {ex.submit(_pmus_fetch_prop_bbo, c["sl"]): c["sl"] for c in cands}
@@ -501,37 +498,35 @@ def main() -> None:
                 edge_vs_mid = p_w - side_mid
                 ev_mk, _, _ = exchanges.calc_ev_for_price(p_w, mk_px, 0.0)
                 ev_tk, _, _ = exchanges.calc_ev_for_price(p_w, ask_s, c["t_coef"])
-                # Real-money gate: MUST beat the MIDPOINT itself by >= +2.0pp (not just spread capture!)
                 if edge_vs_mid < MIN_EDGE_VS_MID:
                     if ev_mk >= MIN_EV_MAKER:
                         filtered_spread_illusions += 1
                     continue
                 if ev_mk >= MIN_EV_MAKER:
                     if best is None or edge_vs_mid > best["edge_vs_mid"] or (abs(edge_vs_mid - best["edge_vs_mid"]) <= 1e-4 and ev_mk > best["ev_mk"]):
-                        max_px_mid = exchanges.solve_max_buy_price(p_w, 0.0, MIN_EV_MAKER)
                         best = {
                             "game_id": proj_map[(c["a"], c["h"])]["gid"], "game_date_et": today_et,
                             "tip": proj_map[(c["a"], c["h"])]["tip"], "away_team": c["a"], "home_team": c["h"],
                             "market_type": c["mt"], "entity": c["ent"], "line": c["ln"], "side": side, "slug": c["sl"],
                             "model_raw_prob": round(c["p_raw"], 4), "mkt_mid": bk["yes_mid"], "shrunk_prob": round(p_shr, 4),
                             "edge_vs_mid": round(edge_vs_mid, 4), "bid_px": bid_s, "ask_px": ask_s,
-                            "entry_px": mk_px, "entry_mid": bk["yes_mid"], "max_px": max_px_mid,
+                            "entry_px": mk_px, "entry_mid": bk["yes_mid"],
+                            "max_px": exchanges.solve_max_buy_price(p_w, 0.0, MIN_EV_MAKER),
                             "stake_u": _prop_kelly_u(p_w, mk_px), "ev_mk": ev_mk, "ev_tk": ev_tk,
                         }
             if best:
                 raw_picks.append(best)
 
-    # One-bet-per-player/game-market rule (keep highest real edge_vs_mid)
     raw_picks.sort(key=lambda x: (x["edge_vs_mid"], x["ev_mk"]), reverse=True)
     seen_ent = set()
-    picks: List[Dict[str, Any]] = []
+    deduped: List[Dict[str, Any]] = []
     for pk in raw_picks:
         ekey = (pk["game_id"], pk["market_type"] if pk["market_type"] in ("OT", "TT") else "SKATER", pk["entity"], pk["line"] if pk["market_type"] == "TT" else 0.0)
         if ekey in seen_ent:
             continue
         seen_ent.add(ekey)
-        picks.append(pk)
-    picks = _apply_prop_heat_cap(picks)
+        deduped.append(pk)
+    picks = _apply_prop_heat_cap(deduped[:PROP_MAX_TICKETS])
 
     log_df = _load_props_log()
     log_map = {(espn_client.clean_str(r["game_id"]), str(r["slug"]), str(r["side"])): r.to_dict() for _, r in log_df.iterrows()}
@@ -574,22 +569,22 @@ def main() -> None:
         "",
         f"**Last Sync:** {now_ct} | **Mode:** `PAPER TRACK` *(separate from `v20`)* | **Gate:** {g_ic} `{len(gr)} / {PROP_READY_N}` graded props",
         f"**Paper P&L:** **`{pw}W–{pl_n}L`** (`{ppnl_u:+.2f}u` · `0.10×` Kelly, `{tot_u:.2f}u / {PROP_DAY_CAP_U:.2f}u` heat) · **CLV:** {clv_s}",
-        f"**Shields:** `Edge vs Mid ≥ +{MIN_EDGE_VS_MID*100:.1f}pp` · `Sp ≤ 4¢` (`OT ≤ 6¢`) · `Px ≥ 12¢` · `1/player` · *(Dropped: `{filtered_scratches}` scratch, `{filtered_spread_illusions}` spread-only)*",
+        f"**Shields:** `Edge vs Mid ≥ +{MIN_EDGE_VS_MID*100:.1f}pp` · `Sp ≤ 4¢` (`OT ≤ 6¢`) · `Px ≥ 12¢` · `Top {PROP_MAX_TICKETS}` · *(Dropped: `{filtered_scratches}` scratch, `{filtered_spread_illusions}` spread-only)*",
         "",
         "---",
         "",
-        "### Actionable Limit Tickets (`$0`-Fee Maker · Skip Market Orders)",
+        "### Top 10 Actionable Limit Tickets (`$0`-Fee Maker · Chosen-Side Bid/Mid/Ask)",
         "",
     ]
     if not picks:
         lines.append("No tight-spread props beat the midpoint by `≥ +2.0pp` and `+3.5%` Maker EV today.")
     else:
         lines.extend(["| Type | Pick (`Game`) | Bid/Mid/Ask | Edge vs Mid | Maker EV (Taker) | Size (`Max`) |", "| :---: | :--- | :---: | :---: | :---: | :---: |"])
-        for pk in picks[:18]:
+        for pk in picks:
             ln_s = f" >{pk['line']:g}" if pk["market_type"] == "TT" else (" 1+" if pk["market_type"] in ("PTS", "AST", "GOAL") else "")
-            b_c = int(round((pk["bid_px"] if pk["side"] == "YES" else (1.0 - pk["ask_px"])) * 100))
+            b_c = int(round(pk["bid_px"] * 100))
             m_c = int(round((pk["mkt_mid"] if pk["side"] == "YES" else (1.0 - pk["mkt_mid"])) * 100))
-            a_c = int(round((pk["ask_px"] if pk["side"] == "YES" else (1.0 - pk["bid_px"])) * 100))
+            a_c = int(round(pk["ask_px"] * 100))
             mx_c = f"{int(round(pk['max_px']*100))}¢" if pk["max_px"] is not None else "—"
             warn = " ⚠️" if pk["ev_mk"] >= 0.15 else ""
             lines.append(
