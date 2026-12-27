@@ -2,20 +2,19 @@
 
 ![Engine](https://img.shields.io/badge/Engine-v20%20KAL%2BPMUS-0284c7?style=flat-square) ![Slate ET](https://img.shields.io/badge/Slate%20ET-2026--12--27-334155?style=flat-square) ![v20 P&L](https://img.shields.io/badge/v20%20P%26L---1.44u-red?style=flat-square) ![OOF ML](https://img.shields.io/badge/OOF%20ML-56.8%25-7c3aed?style=flat-square) ![Sample](https://img.shields.io/badge/Sample-3%2C406g-475569?style=flat-square)
 
-**Last Sync:** Dec 27, 2026 · 10:25 AM CT | **Shrink:** `ML 55% / PL 85% / Tot 90%` | **Risk:** 0.15× Kelly (`0.25–1.50u`, Game `1.75u`, Day `8.0u`)
+**Last Sync:** Dec 27, 2026 · 10:27 AM CT | **Shrink:** `ML 55% / PL 85% / Tot 90%` | **Risk:** 0.15× Kelly (`0.25–1.50u`, Game `1.75u`, Day `8.0u`)
 
-⚡ **Slate Pulse:** 7 Games (7 Open) · 🎯 **5 +EV Plays** (0 ⭐) · 👀 14 Leans · ⚠️ 5 B2B
+⚡ **Slate Pulse:** 7 Games (7 Open) · 🎯 **4 +EV Plays** (0 ⭐) · 👀 15 Leans · ⚠️ 5 B2B
 
 ---
 
 ### 🎯 Active +EV Action Card (Exchange-First · Fee-Adjusted)
 - 👑 **DAL ML (51¢ PMUS)** · **+4.9% EV** 🔥 · **🟡 LIMIT ONLY** · 🟡 Wait Goalie<br>  *DAL @ MTL (6:00 PM CT)* · 🥅 🟡Oettinger/🟡Fowler<br>  `Bid YES @ 51¢ PMUS (Max 51¢ · $0 fee | Skip KAL 52¢: -0.5%)` · `Risk 0.75u → +0.72u` · `~15 sh/$1000`
-- 🔻 **COL/ANA UNDER 5.5 (33¢ KAL)** · **+4.8% EV** 🔥 · **🟡 LIMIT ONLY** · 🟡 Wait Goalie<br>  *COL @ ANA (7:00 PM CT)* · 🥅 🟡Wedgewood/🟡Husso<br>  `Bid NO @ 33¢ KAL (Max 33¢ · $0 fee | Skip KAL 35¢: -5.5%)` · `Risk 0.35u → +0.71u` · `~11 sh/$1000`
 - 👑 **EDM ML (61¢ PMUS)** · **+3.9% EV**  · **🟡 LIMIT ONLY** · 🟡 Wait Goalie<br>  *EDM @ CBJ (5:00 PM CT)* · 🥅 ✅Levi/🟡Talbot<br>  `Bid YES @ 61¢ PMUS (Max 61¢ · $0 fee | Skip PMUS 62¢: -1.9%)` · `Risk 0.90u → +0.58u` · `~15 sh/$1000`
 - 👑 **OTT ML (64¢ PMUS)** · **+3.8% EV**  · **🟡 LIMIT ONLY** · 🟡 Wait Goalie<br>  *OTT @ NYI (6:00 PM CT)* · 🥅 🟡Ullmark/🟡Varlamov<br>  `Bid YES @ 64¢ PMUS (Max 64¢ · $0 fee | Skip KAL 65¢: -0.2%)` · `Risk 1.00u → +0.56u` · `~16 sh/$1000`
 - 🛡️ **BOS +1.5 (57¢ KAL)** · **+3.2% EV**  · **🟡 LIMIT ONLY** · 🟡 Wait Goalie<br>  *BOS @ NJD (6:00 PM CT)* · 🥅 🟡DiPietro/🟡Allen<br>  `Bid NO @ 57¢ KAL (Max 57¢ · $0 fee | Skip KAL 58¢: -1.5%)` · `Risk 0.65u → +0.49u` · `~11 sh/$1000`
 
-*Kelly Heat: **3.65u / 8.00u** daily cap (Game cap: `1.75u` · 🟢 0.00u Ready · 🟡 3.65u Wait Goalie)*
+*Kelly Heat: **3.30u / 8.00u** daily cap (Game cap: `1.75u` · 🟢 0.00u Ready · 🟡 3.30u Wait Goalie)*
 
 ---
 
@@ -53,7 +52,7 @@
 | **DAL @ MTL**<br>*6:00 PM CT* · ⚠️MTL B2B<br>🥅 🟡Oettinger / 🟡Fowler | 🏒 **DAL 53%** *(KAL+PMUS)*<br>Tot **5.5** vs 6.5 | 👀 *DAL -1.5 (29¢ KAL)* · `+2.5%`<br>👀 *UNDER 6.5 (63¢ KAL)* · `+1.5%`<br>👑 **DAL ML (51¢ PMUS)** `[L 0.75u]` · `+4.9% EV` 🔥 |
 | **BOS @ NJD**<br>*6:00 PM CT* · ⚠️BOS ⚠️NJD B2B<br>🥅 🟡DiPietro / 🟡Allen | 🏒 **NJD 61%** *(KAL+PMUS)*<br>Tot **6.2** vs 5.5 | 🛡️ **BOS +1.5 (57¢ KAL)** `[L 0.65u]` · `+3.2% EV`<br>👀 *UNDER 5.5 (35¢ KAL)* · `+3.6%` |
 | **OTT @ NYI**<br>*6:00 PM CT* · ⚠️NYI B2B<br>🥅 🟡Ullmark / 🟡Varlamov | 🏒 **OTT 66%** *(KAL+PMUS)*<br>Tot **5.9** vs 5.5 | 👀 *OTT -1.5 (40¢ KAL)* · `+2.8%`<br>👀 *OVER 5.5 (50¢ KAL)* · `+1.4%`<br>👑 **OTT ML (64¢ PMUS)** `[L 1.00u]` · `+3.8% EV` |
-| **COL @ ANA**<br>*7:00 PM CT*<br>🥅 🟡Wedgewood / 🟡Husso | 🏒 **COL 62%** *(KAL+PMUS)*<br>Tot **6.4** vs 5.5 | 👀 *ANA +1.5 (59¢ KAL)* · `+1.3%`<br>🔻 **UNDER 5.5 (33¢ KAL)** `[L 0.35u]` · `+4.8% EV` 🔥<br>👀 *COL ML (61¢ PMUS)* · `+1.2%` |
+| **COL @ ANA**<br>*7:00 PM CT*<br>🥅 🟡Wedgewood / 🟡Husso | 🏒 **COL 62%** *(KAL+PMUS)*<br>Tot **6.4** vs 5.5 | 👀 *ANA +1.5 (59¢ KAL)* · `+1.3%`<br>👀 *UNDER 5.5 (33¢ KAL)* · `+3.4%`<br>👀 *COL ML (61¢ PMUS)* · `+1.2%` |
 
 > **Key:** `Q`=Quick OK (Taker clears +3%) · `L`=Limit Only (resting Maker) · `B`=DK Fallback · 💎 ≥8.5% · ⭐ ≥6% · 🔥 ≥4% · ⚠️ CHECK NEWS (≥10% outlier) · 🥅 (✅Conf 🟡Prob 🔄Proj)
 
