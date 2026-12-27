@@ -1,8 +1,7 @@
 from __future__ import annotations
 
-import re
 from datetime import datetime, timezone
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, Dict, List, Optional
 from zoneinfo import ZoneInfo
 
 import numpy as np
@@ -168,9 +167,9 @@ def _analyze_kalshi_series(series_meta: Dict[str, str]) -> Optional[Dict[str, An
         return None
 
     df = pd.DataFrame(markets_rows)
-    quoted = df[df["spread_c"].notna()].copy()
-    tight_4 = int((quoted["spread_c"] <= 4.0).sum())
-    tight_6 = int((quoted["spread_c"] <= 6.0).sum())
+    quoted = df[pd.to_numeric(df["spread_c"], errors="coerce").notna()].copy()
+    tight_4 = int((quoted["spread_c"] <= 4.0).sum()) if not quoted.empty else 0
+    tight_6 = int((quoted["spread_c"] <= 6.0).sum()) if not quoted.empty else 0
     med_sp = round(float(quoted["spread_c"].median()), 1) if not quoted.empty else None
     p25_sp = round(float(quoted["spread_c"].quantile(0.25)), 1) if not quoted.empty else None
     med_sz = round(float(np.minimum(quoted["bid_sz"], quoted["ask_sz"]).median()), 0) if not quoted.empty else 0.0
@@ -210,7 +209,6 @@ def _probe_pmus_prop_types() -> List[str]:
         return [f"*PMUS returned {len(raw_evs)} raw events, 0 slugs.*"]
 
     by_prefix: Dict[str, int] = {}
-    by_smt: Dict[str, int] = {}
     sample_q: Dict[str, str] = {}
     for ev_sl in sample_slugs:
         ev_d = _get_json(f"{config.PMUS_API_BASE}/v1/events/slug/{ev_sl}", params={"groups": "true"})
@@ -221,7 +219,6 @@ def _probe_pmus_prop_types() -> List[str]:
             pfx = sl.split("-", 1)[0] if "-" in sl else sl
             smt = str(mk.get("sportsMarketType") or mk.get("sportsMarketTypeV2") or mk.get("marketType") or "?")
             by_prefix[pfx] = by_prefix.get(pfx, 0) + 1
-            by_smt[smt] = by_smt.get(smt, 0) + 1
             sample_q.setdefault(f"{pfx}:{smt}", f"{sl} | {str(mk.get('question') or mk.get('title') or '')[:65]}")
 
     out_lines.append(f"Sampled **{len(sample_slugs)}** active PMUS NHL games ({len(raw_evs)} active total):")
@@ -279,12 +276,21 @@ def main() -> None:
                 "| :--- | :--- | :---: | :---: | :---: | :---: | :---: |",
             ])
             for s in r["samples"]:
-                yb_s = f"{int(round(s['yb']*100))}¢" if s["yb"] is not None else "—"
-                ya_s = f"{int(round(s['ya']*100))}¢" if s["ya"] is not None else "—"
-                sp_s = f"{s['spread_c']}¢" if s["spread_c"] is not None else "—"
-                stk = f" ({s['strike']})" if s["strike"] and s["strike"] not in ("None", "nan", "") else ""
-                lbl_s = f"{s['label'][:36]}{stk}"
-                lines.append(f"| `{s['ticker']}` | {lbl_s} | `{yb_s}/{ya_s}` | {sp_s} | `{int(s['bid_sz'])}/{int(s['ask_sz'])}` | {int(s['vol24']):,} | {int(s['oi']):,} |")
+                yb_f = espn_client.safe_float(s.get("yb"))
+                ya_f = espn_client.safe_float(s.get("ya"))
+                sp_f = espn_client.safe_float(s.get("spread_c"))
+                bsz = int(espn_client.safe_float(s.get("bid_sz")) or 0)
+                asz = int(espn_client.safe_float(s.get("ask_sz")) or 0)
+                v24 = int(espn_client.safe_float(s.get("vol24")) or 0)
+                oiv = int(espn_client.safe_float(s.get("oi")) or 0)
+
+                yb_s = f"{int(round(yb_f * 100))}¢" if yb_f is not None else "—"
+                ya_s = f"{int(round(ya_f * 100))}¢" if ya_f is not None else "—"
+                sp_s = f"{sp_f:.1f}¢" if sp_f is not None else "—"
+                stk_raw = str(s.get("strike") or "")
+                stk = f" ({stk_raw})" if stk_raw and stk_raw not in ("None", "nan", "") else ""
+                lbl_s = f"{str(s.get('label') or '')[:36]}{stk}"
+                lines.append(f"| `{s['ticker']}` | {lbl_s} | `{yb_s}/{ya_s}` | {sp_s} | `{bsz}/{asz}` | {v24:,} | {oiv:,} |")
             lines.append("")
 
     lines.extend(["## 3. Polymarket US Active NHL Market Schema Check", ""])
