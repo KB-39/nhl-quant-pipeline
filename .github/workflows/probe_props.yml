@@ -44,5 +44,17 @@ jobs:
             echo "No changes to PROP_LIQUIDITY_PROBE.md."
           else
             git commit -m "chore(probe): update NHL prop liquidity report [skip ci]"
-            git push
+            if ! git push; then
+              cp reports/PROP_LIQUIDITY_PROBE.md /tmp/PROP_LIQUIDITY_PROBE.md
+              git reset --hard HEAD~1
+              git fetch origin "${{ github.ref_name }}"
+              git reset --hard "origin/${{ github.ref_name }}"
+              mkdir -p reports
+              cp /tmp/PROP_LIQUIDITY_PROBE.md reports/PROP_LIQUIDITY_PROBE.md
+              git add reports/PROP_LIQUIDITY_PROBE.md
+              if ! git diff --staged --quiet; then
+                git commit -m "chore(probe): update NHL prop liquidity report [skip ci]"
+                git push
+              fi
+            fi
           fi
