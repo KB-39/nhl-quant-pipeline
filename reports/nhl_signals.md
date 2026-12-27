@@ -2,7 +2,7 @@
 
 ![Engine](https://img.shields.io/badge/Engine-v20%20KAL%2BPMUS-0284c7?style=flat-square) ![Slate ET](https://img.shields.io/badge/Slate%20ET-2026--12--26-334155?style=flat-square) ![v20 P&L](https://img.shields.io/badge/v20%20P%26L---0.89u-red?style=flat-square) ![OOF ML](https://img.shields.io/badge/OOF%20ML-56.7%25-7c3aed?style=flat-square) ![Sample](https://img.shields.io/badge/Sample-3%2C403g-475569?style=flat-square)
 
-**Last Sync:** Dec 26, 2026 · 10:45 PM CT | **Shrink:** `ML 55% / PL 85% / Tot 90%` | **Risk:** 0.15× Kelly (`0.25–1.50u`, Game `1.75u`, Day `8.0u`)
+**Last Sync:** Dec 26, 2026 · 10:46 PM CT | **Shrink:** `ML 55% / PL 85% / Tot 90%` | **Risk:** 0.15× Kelly (`0.25–1.50u`, Game `1.75u`, Day `8.0u`)
 
 ⚡ **Slate Pulse:** 11 Games (0 Open · 3 Live · 8 Final) · 🎯 **0 +EV Plays** (0 ⭐) · 👀 0 Leans · ⚠️ 0 B2B
 
@@ -128,7 +128,7 @@
 | :--- | :---: | :--- |
 | **PHI @ CHI**<br>*2:00 PM CT*<br>🥅 🟡Woll / 🟡Knight | 🏒 **PHI 58%** *(KAL+PMUS)*<br>Tot **6.3** vs 6.5 | 👀 *PHI -1.5 (34¢ KAL)* · `+2.7%`<br>👀 *OVER 6.5 (42¢ KAL)* · `+1.9%`<br>👀 *CHI ML (41¢ KAL)* · `+2.3%` |
 | **NYR @ STL**<br>*4:00 PM CT*<br>🥅 🟡Korpisalo / 🟡Hofer | 🏒 **STL 56%** *(KAL+PMUS)*<br>Tot **6.4** vs 6.5 | 👀 *OVER 6.5 (46¢ KAL)* · `+2.3%`<br>👀 *STL ML (55¢ PMUS)* · `+1.9%` |
-| **EDM @ CBJ**<br>*5:00 PM CT* · ⚠️CBJ B2B<br>🥅 🟡Levi / 🟡Talbot | 🏒 **EDM 65%** *(KAL+PMUS)*<br>Tot **5.8** vs 6.5 | 👀 *EDM -1.5 (38¢ KAL)* · `+3.3%`<br>👀 *UNDER 6.5 (55¢ KAL)* · `+2.9%`<br>👑 **EDM ML (61¢ KAL)** `[L 1.35u]` · `+5.6% EV` 🔥 |
+| **EDM @ CBJ**<br>*5:00 PM CT* · ⚠️CBJ B2B<br>🥅 🟡Levi / 🟡Talbot | 🏒 **EDM 65%** *(KAL+PMUS)*<br>Tot **5.8** vs 5.5 | 👀 *EDM -1.5 (38¢ KAL)* · `+3.3%`<br>👀 *UNDER 5.5 (44¢ KAL)* · `+3.2%`<br>👑 **EDM ML (61¢ KAL)** `[L 1.35u]` · `+5.6% EV` 🔥 |
 | **DAL @ MTL**<br>*6:00 PM CT* · ⚠️MTL B2B<br>🥅 🟡Oettinger / 🟡Fowler | 🏒 **DAL 54%** *(KAL+PMUS)*<br>Tot **5.4** vs 6.5 | 👀 *DAL -1.5 (28¢ KAL)* · `+5.0%`<br>👀 *UNDER 6.5 (62¢ KAL)* · `+1.9%`<br>👑 **DAL ML (52¢ PMUS)** `[L 0.70u]` · `+4.2% EV` 🔥 |
 | **BOS @ NJD**<br>*6:00 PM CT* · ⚠️BOS ⚠️NJD B2B<br>🥅 🟡Swayman / 🟡Allen | 🏒 **NJD 63%** *(KAL+PMUS)*<br>Tot **6.4** vs 6.5 | 🛡️ **BOS +1.5 (55¢ KAL)** `[L 0.65u]` · `+3.5% EV`<br>👀 *UNDER 6.5 (46¢ KAL)* · `+3.2%` |
 | **OTT @ NYI**<br>*6:00 PM CT* · ⚠️NYI B2B<br>🥅 🟡Ullmark / 🟡Sorokin | 🏒 **OTT 65%** *(KAL+PMUS)*<br>Tot **5.8** vs 5.5 | 👀 *OTT -1.5 (40¢ KAL)* · `+2.9%`<br>👀 *UNDER 5.5 (46¢ KAL)* · `+3.0%`<br>👀 *OTT ML (64¢ PMUS)* · `+2.1%` |
@@ -177,7 +177,7 @@ xychart-beta
 
 | Parameter | Value |
 | :--- | :--- |
-| Regime / Cal / Trained UTC | `v20` · `v20` · `2026-12-27T04:45:47Z` |
+| Regime / Cal / Trained UTC | `v20` · `v20` · `2026-12-27T04:46:51Z` |
 | Train Window & Games | `2024-10-04` → `2026-12-26` (3,403 games) |
 | Per-Market Shrinkage | `W_ML=0.55` · `W_PL=0.85` · `W_TOT=0.90` |
 | Exchange Fees | KAL `0.07/0.0175` · PMUS `0.11/0.0` |
