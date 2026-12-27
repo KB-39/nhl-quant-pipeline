@@ -13,7 +13,6 @@ import pandas as pd
 from scipy.special import expit, logit
 from scipy.stats import poisson
 from sklearn.linear_model import LogisticRegression
-from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import StandardScaler
 
 import config
@@ -31,7 +30,7 @@ CT_ZONE = ZoneInfo(config.TZ_CT)
 PROPS_MD = config.REPORTS_DIR / "PROPS.md"
 PROPS_LOG_CSV = config.DATA_DIR / "props_log.csv"
 
-W_MKT_SKATER = 0.60      # 60% PMUS midpoint / 40% orthogonal Quant skater model
+W_MKT_SKATER = 0.60      # 60% PMUS midpoint / 40% Quant skater model
 W_MKT_OT = 0.50          # 50% PMUS midpoint / 50% v20 p_reg_tie
 W_MKT_TEAM_TOT = 0.70    # 70% PMUS midpoint / 30% v20 OT-adjusted team PMF
 MIN_EV_MAKER = 0.035     # >= +3.5% $0-fee Maker EV
@@ -40,9 +39,13 @@ MAX_SPREAD_SKATER = 0.05
 MAX_SPREAD_OT = 0.06
 MAX_SPREAD_TT = 0.05
 MIN_PRIOR_GP = 8
+MAX_TEAM_GAMES_MISSED = 1   # Skip AHL/inactive/healthy-scratch risks
+MIN_SKATER_MKT_MID = 0.07   # Drop <7c / >93c likely-scratch books
+MAX_SKATER_PROB_GAP = 0.12  # Drop >12pp model-vs-market gap (undisclosed scratch)
+NAIVE_UNPEN_SCALE = 5.0     # Keep superstar base rates un-compressed
 
-_FEAT_COLS = [
-    "logit_naive", "log_team_gf_mult", "log_toi_10g", "toi_trend",
+_FEAT_COLS_NH = [
+    "log_team_gf_mult", "log_toi_10g", "toi_trend",
     "log_pp_10g", "pp_trend", "log_sog_10g", "sh_pct_eb",
     "opp_xga", "opp_ga", "team_pp", "opp_pk",
     "is_home", "team_b2b", "opp_b2b", "pos_is_d",
@@ -66,8 +69,13 @@ def _get_json(url: str, params: Optional[Dict[str, Any]] = None) -> Optional[Dic
     return exchanges._http_get_json(url, params=params, tag="")
 
 
-def _fit_skater_models(feat_df: pd.DataFrame) -> Tuple[Dict[str, Pipeline], Dict[Tuple[str, str], Dict[str, Any]]]:
-    """Fit orthogonalized Quant Logistic models for 1+ Points, 1+ Assists, 1+ Goals & build latest player snapshots."""
+def _predict_skater_bundle(bundle: Dict[str, Any], X_df: pd.DataFrame, logit_naive: np.ndarray) -> np.ndarray:
+    Xn = bundle["scaler"].transform(X_df[_FEAT_COLS_NH].astype(float))
+    Xa = np.column_stack([Xn, logit_naive * NAIVE_UNPEN_SCALE])
+    return np.clip(bundle["clf"].predict_proba(Xa)[:, 1], 0.01, 0.99)
+
+
+def _fit_skater_models(feat_df: pd.DataFrame) -> Tuple[Dict[str, Dict[str, Any]], Dict[Tuple[str, str], Dict[str, Any]]]:
     if not config.PLAYER_LOGS_CSV.exists():
         return {}, {}
     pl = pd.read_csv(config.PLAYER_LOGS_CSV, dtype={"game_id": str, "athlete_id": str})
@@ -78,8 +86,15 @@ def _fit_skater_models(feat_df: pd.DataFrame) -> Tuple[Dict[str, Pipeline], Dict
     pl["pos_is_d"] = (pl["position"].astype(str).str.upper() == "D").astype(float)
     pl["is_home"] = (pl["home_away"].astype(str).str.lower() == "home").astype(float)
     pl["game_date_et"] = pl["game_date_et"].astype(str)
+    pl["team_norm"] = pl["team"].apply(lambda x: config.normalize_team(abbr=x))
     pl["name_norm"] = pl["player_name"].apply(_norm_name)
     pl = pl.sort_values(["athlete_id", "game_date_et", "game_id"]).reset_index(drop=True)
+
+    # Track each team's most recent completed game dates to filter AHL/inactive players
+    team_recent_dts: Dict[str, List[str]] = {}
+    tg = pl[["team_norm", "game_id", "game_date_et"]].drop_duplicates(subset=["team_norm", "game_id"])
+    for tm, grp in tg.groupby("team_norm"):
+        team_recent_dts[str(tm)] = sorted(grp["game_date_et"].astype(str).tolist())
 
     g = pl.groupby("athlete_id", sort=False)
     pl["gp_prior"] = g.cumcount()
@@ -87,11 +102,11 @@ def _fit_skater_models(feat_df: pd.DataFrame) -> Tuple[Dict[str, Pipeline], Dict
     pl["a_pri"] = np.where(pl["pos_is_d"] > 0.5, 0.22, 0.30)
     pl["p_pri"] = np.where(pl["pos_is_d"] > 0.5, 0.30, 0.52)
 
-    for col, sh, k_eb, pri_c in (("goals", "g", 20.0, "g_pri"), ("assists", "a", 16.0, "a_pri"), ("points", "p", 12.0, "p_pri")):
+    for col, sh, k_eb, pri_c in (("goals", "g", 16.0, "g_pri"), ("assists", "a", 12.0, "a_pri"), ("points", "p", 10.0, "p_pri")):
         scum = g[col].transform(lambda s: s.shift(1).fillna(0.0).cumsum())
         eb = (k_eb * pl[pri_c] + scum) / (k_eb + pl["gp_prior"])
         ewm = g[col].transform(lambda s: s.shift(1).ewm(halflife=18.0, min_periods=1).mean()).fillna(pl[pri_c])
-        we = (pl["gp_prior"] / (pl["gp_prior"] + k_eb)).clip(0.0, 0.70)
+        we = (pl["gp_prior"] / (pl["gp_prior"] + k_eb)).clip(0.0, 0.75)
         pl[f"{sh}_rate"] = (1.0 - we) * eb + we * ewm
         pl[f"y_{sh}_1p"] = (pl[col] >= 1.0).astype(int)
 
@@ -109,43 +124,43 @@ def _fit_skater_models(feat_df: pd.DataFrame) -> Tuple[Dict[str, Pipeline], Dict
 
     pl["sh_pct_eb"] = (12.0 + g["goals"].transform(lambda s: s.shift(1).fillna(0.0).cumsum())) / (120.0 + g["sog"].transform(lambda s: s.shift(1).fillna(0.0).cumsum()))
 
-    # Build latest player snapshot (strictly post-last-game including last game's stats!)
     snaps: Dict[Tuple[str, str], Dict[str, Any]] = {}
     for aid, grp in pl.groupby("athlete_id", sort=False):
         gp = len(grp)
         if gp < MIN_PRIOR_GP:
             continue
         last = grp.iloc[-1]
-        team = config.normalize_team(abbr=last["team"])
+        team = str(last["team_norm"])
         if not team:
             continue
+        last_dt = str(last["game_date_et"])
+        t_dts = team_recent_dts.get(team, [])
+        missed = sum(1 for d in t_dts if d > last_dt)
+        if missed > MAX_TEAM_GAMES_MISSED:
+            continue
+
         pos_d = float(last["pos_is_d"])
-        t10 = float(grp["toi_min"].tail(10).mean())
-        t3 = float(grp["toi_min"].tail(3).mean())
-        tszn = float(grp["toi_min"].mean())
-        p10 = float(grp["pp_toi_min"].tail(10).mean())
-        p3 = float(grp["pp_toi_min"].tail(3).mean())
-        pszn = float(grp["pp_toi_min"].mean())
+        t10, t3, tszn = float(grp["toi_min"].tail(10).mean()), float(grp["toi_min"].tail(3).mean()), float(grp["toi_min"].mean())
+        p10, p3, pszn = float(grp["pp_toi_min"].tail(10).mean()), float(grp["pp_toi_min"].tail(3).mean()), float(grp["pp_toi_min"].mean())
         s10 = float(grp["sog"].tail(10).mean())
         sh_eb = (12.0 + float(grp["goals"].sum())) / (120.0 + float(grp["sog"].sum()))
 
         rates: Dict[str, float] = {}
-        for col, sh, k_eb, pri_v in (("goals", "g", 20.0, 0.08 if pos_d > 0.5 else 0.22), ("assists", "a", 16.0, 0.22 if pos_d > 0.5 else 0.30), ("points", "p", 12.0, 0.30 if pos_d > 0.5 else 0.52)):
+        for col, sh, k_eb, pri_v in (("goals", "g", 16.0, 0.08 if pos_d > 0.5 else 0.22), ("assists", "a", 12.0, 0.22 if pos_d > 0.5 else 0.30), ("points", "p", 10.0, 0.30 if pos_d > 0.5 else 0.52)):
             eb = (k_eb * pri_v + float(grp[col].sum())) / (k_eb + gp)
             ewm = float(grp[col].ewm(halflife=18.0, min_periods=1).mean().iloc[-1])
-            we = min(gp / (gp + k_eb), 0.70)
+            we = min(gp / (gp + k_eb), 0.75)
             rates[sh] = (1.0 - we) * eb + we * ewm
 
         snaps[(team, str(last["name_norm"]))] = {
             "athlete_id": str(aid), "player_name": str(last["player_name"]), "team": team,
-            "pos_is_d": pos_d, "gp": gp, "last_dt": str(last["game_date_et"]),
+            "pos_is_d": pos_d, "gp": gp, "last_dt": last_dt, "missed": missed,
             "g_rate": rates["g"], "a_rate": rates["a"], "p_rate": rates["p"],
             "toi_10g": t10, "toi_trend": float(np.clip(t3 - tszn, -8.0, 8.0)),
             "pp_10g": p10, "pp_trend": float(np.clip(p3 - pszn, -4.0, 4.0)),
             "sog_10g": s10, "sh_pct_eb": sh_eb,
         }
 
-    # Merge causal team context & train orthogonal models
     ctx_cols = [
         "game_id", "h_att_sos_xgf_side", "h_def_sos_xga_side", "h_att_pp_pct_side", "h_def_pk_pct_side",
         "h_att_is_b2b", "h_def_is_b2b", "h_def_sos_ga_side",
@@ -168,14 +183,16 @@ def _fit_skater_models(feat_df: pd.DataFrame) -> Tuple[Dict[str, Pipeline], Dict
     tr["log_pp_10g"] = np.log(np.clip(tr["pp_10g"] + 0.5, 0.5, 12.0))
     tr["log_sog_10g"] = np.log(np.clip(tr["sog_10g"] + 0.5, 0.5, 10.0))
 
-    models_out: Dict[str, Pipeline] = {}
-    for sh, c_val in (("p", 0.10), ("a", 0.10), ("g", 0.03)):
-        p_nv = np.clip(1.0 - np.exp(-np.clip(tr[f"{sh}_rate"].to_numpy(dtype=float), 0.01, 3.0)), 0.01, 0.99)
-        X_m = tr.copy()
-        X_m["logit_naive"] = logit(p_nv)
-        pipe = Pipeline([("sc", StandardScaler()), ("lr", LogisticRegression(C=c_val, max_iter=500))])
-        pipe.fit(X_m[_FEAT_COLS].astype(float), tr[f"y_{sh}_1p"].to_numpy(dtype=int))
-        models_out[sh] = pipe
+    scaler = StandardScaler()
+    Xn = scaler.fit_transform(tr[_FEAT_COLS_NH].astype(float))
+    models_out: Dict[str, Dict[str, Any]] = {}
+    for sh, c_val in (("p", 0.05), ("a", 0.05), ("g", 0.03)):
+        p_nv = np.clip(1.0 - np.exp(-np.clip(tr[f"{sh}_rate"].to_numpy(dtype=float), 0.01, 3.5)), 0.01, 0.99)
+        z_nv = logit(p_nv)
+        Xa = np.column_stack([Xn, z_nv * NAIVE_UNPEN_SCALE])
+        clf = LogisticRegression(C=c_val, max_iter=500)
+        clf.fit(Xa, tr[f"y_{sh}_1p"].to_numpy(dtype=int))
+        models_out[sh] = {"scaler": scaler, "clf": clf}
     return models_out, snaps
 
 
@@ -249,7 +266,17 @@ def _load_props_log() -> pd.DataFrame:
         for c in PROPS_LOG_COLS:
             if c not in df.columns:
                 df[c] = pd.NA
-        return df[PROPS_LOG_COLS].copy()
+        df = df[PROPS_LOG_COLS].copy()
+        # Drop any ungraded pre-filter scratch rows (skater mid < 7c or gap > 12pp)
+        is_sk = df["market_type"].isin(["PTS", "AST", "GOAL"])
+        mid = pd.to_numeric(df["mkt_mid"], errors="coerce")
+        raw = pd.to_numeric(df["model_raw_prob"], errors="coerce")
+        bad_ungraded = (
+            (df["final_state"].astype(str).str.lower() != "post")
+            & is_sk
+            & ((mid < MIN_SKATER_MKT_MID) | (mid > 1.0 - MIN_SKATER_MKT_MID) | ((raw - mid).abs() > MAX_SKATER_PROB_GAP))
+        )
+        return df[~bad_ungraded].reset_index(drop=True)
     except Exception:
         return pd.DataFrame(columns=PROPS_LOG_COLS)
 
@@ -278,9 +305,7 @@ def _grade_props_log(log_df: pd.DataFrame, games_df: pd.DataFrame) -> pd.DataFra
         if hs is None or as_ is None:
             continue
         out.at[idx, "final_state"] = "post"
-        mt = str(r.get("market_type") or "")
-        side = str(r.get("side") or "YES").upper()
-        ent = str(r.get("entity") or "")
+        mt, side, ent = str(r.get("market_type") or ""), str(r.get("side") or "YES").upper(), str(r.get("entity") or "")
         ln = espn_client.safe_float(r.get("line")) or 0.5
         act_v: Optional[float] = None
         hit: Optional[bool] = None
@@ -293,16 +318,15 @@ def _grade_props_log(log_df: pd.DataFrame, games_df: pd.DataFrame) -> pd.DataFra
         elif mt in ("PTS", "AST", "GOAL"):
             st = p_idx.get((gid, _norm_name(ent)))
             if st is None:
-                continue  # DNP / scratched -> void
+                continue
             k_c = "p" if mt == "PTS" else ("a" if mt == "AST" else "g")
             act_v, hit = st[k_c], ((st[k_c] >= 1.0) if side == "YES" else (st[k_c] < 1.0))
         if hit is None:
             continue
         e_px = espn_client.safe_float(r.get("entry_px")) or 0.5
-        pnl = ((1.0 - e_px) / e_px) if hit else -1.0
         out.at[idx, "actual_val"] = act_v
         out.at[idx, "result"] = "W" if hit else "L"
-        out.at[idx, "pnl_1u"] = round(pnl, 4)
+        out.at[idx, "pnl_1u"] = round(((1.0 - e_px) / e_px) if hit else -1.0, 4)
         e_mid, c_mid = espn_client.safe_float(r.get("entry_mid")), espn_client.safe_float(r.get("close_mid"))
         if e_mid is not None and c_mid is not None:
             out.at[idx, "clv_prob"] = round((c_mid - e_mid) if side == "YES" else (e_mid - c_mid), 4)
@@ -324,7 +348,6 @@ def main() -> None:
     inj_report = injuries.compute_team_injury_report(today_et) if not slate.empty else {}
     out_names = {_norm_name(it["player_name"]) for rep in inj_report.values() for it in rep.get("items", []) if it.get("is_out")}
 
-    # Get v20 lambdas & p_reg_tie for today's slate
     proj_map: Dict[Tuple[str, str], Dict[str, Any]] = {}
     if not slate.empty:
         goal_b, _, _, model_ml = model.load_models()
@@ -356,9 +379,8 @@ def main() -> None:
             pmf_h, pmf_a, p_tie = _marginal_team_pmfs(lh, la, tau, eps)
             proj_map[(a, h)] = {"gid": str(r["game_id"]), "tip": str(r.get("commence_time_ct") or ""), "lh": lh, "la": la, "pmf_h": pmf_h, "pmf_a": pmf_a, "p_tie": p_tie, "row": r}
 
-    # Fetch live Polymarket US prop BBOs strictly for today's open games
     picks: List[Dict[str, Any]] = []
-    scans = 0
+    scans = filtered_scratches = 0
     if proj_map:
         listing = _get_json(f"{config.PMUS_API_BASE}/v2/leagues/nhl/events", params={"limit": 100, "active": "true", "closed": "false"})
         evs = (listing or {}).get("events") or (listing or {}).get("data") or []
@@ -404,7 +426,6 @@ def main() -> None:
                     rr = pm["row"]
                     team_lam = pm["lh"] if is_h else pm["la"]
                     x_row = pd.DataFrame([{
-                        "logit_naive": float(logit(np.clip(1.0 - np.exp(-sn[f"{sh}_rate"]), 0.01, 0.99))),
                         "log_team_gf_mult": float(np.log(np.clip(team_lam / 3.00, 0.60, 1.45))),
                         "log_toi_10g": float(np.log(np.clip(sn["toi_10g"], 1.0, 35.0))),
                         "toi_trend": sn["toi_trend"],
@@ -421,7 +442,8 @@ def main() -> None:
                         "opp_b2b": float(rr.get("h_def_is_b2b" if is_h else "a_def_is_b2b", 0.0)),
                         "pos_is_d": sn["pos_is_d"],
                     }])
-                    p_raw = float(np.clip(sk_models[sh].predict_proba(x_row[_FEAT_COLS].astype(float))[0, 1], 0.01, 0.99))
+                    z_nv = np.array([float(logit(np.clip(1.0 - np.exp(-sn[f"{sh}_rate"]), 0.01, 0.99)))])
+                    p_raw = float(_predict_skater_bundle(sk_models[sh], x_row, z_nv)[0])
                     cands.append({"mt": mt, "a": a, "h": h, "ent": sn["player_name"], "ln": 0.5, "sl": sl, "p_raw": p_raw, "w_mkt": W_MKT_SKATER, "max_sp": MAX_SPREAD_SKATER, "t_coef": exchanges._pmus_fee_coef(mk)})
 
         scans = len(cands)
@@ -440,6 +462,15 @@ def main() -> None:
             bk = bbo_map.get(c["sl"])
             if not bk or bk["spread"] > c["max_sp"]:
                 continue
+            # Hidden-scratch & extreme-disagreement shield on skater props
+            if c["mt"] in ("PTS", "AST", "GOAL"):
+                if not (MIN_SKATER_MKT_MID <= bk["yes_mid"] <= (1.0 - MIN_SKATER_MKT_MID)):
+                    filtered_scratches += 1
+                    continue
+                if abs(c["p_raw"] - bk["yes_mid"]) > MAX_SKATER_PROB_GAP:
+                    filtered_scratches += 1
+                    continue
+
             p_shr = _bayes_shrink(c["p_raw"], bk["yes_mid"], c["w_mkt"])
             best: Optional[Dict[str, Any]] = None
             for side, p_w, bid_s, ask_s in (("YES", p_shr, bk["yes_bid"], bk["yes_ask"]), ("NO", 1.0 - p_shr, bk["no_bid"], bk["no_ask"])):
@@ -462,7 +493,6 @@ def main() -> None:
 
     picks.sort(key=lambda x: x["ev_mk"], reverse=True)
 
-    # Update & grade standalone paper-tracking props_log.csv
     log_df = _load_props_log()
     log_map = {(espn_client.clean_str(r["game_id"]), str(r["slug"]), str(r["side"])): r.to_dict() for _, r in log_df.iterrows()}
     for pk in picks:
@@ -490,7 +520,6 @@ def main() -> None:
         out_log = out_log.sort_values(["game_date_et", "market_type", "entity"]).reset_index(drop=True)
     out_log.to_csv(PROPS_LOG_CSV, index=False)
 
-    # Compute paper-tracking summary
     gr = out_log[out_log["result"].isin(["W", "L"])] if not out_log.empty else pd.DataFrame()
     pw = int((gr["result"] == "W").sum()) if not gr.empty else 0
     pl_n = int((gr["result"] == "L").sum()) if not gr.empty else 0
@@ -501,9 +530,9 @@ def main() -> None:
     lines = [
         "# 🎯 NHL Props Paper Desk (Polymarket US · `$0` Maker Fee)",
         "",
-        f"**Last Sync:** {now_ct} | **Status:** `PAPER TRACK` *(separate from live `v20`)* | **Scanned:** `{scans}` tight `1+` / `OT` / `TT` props",
+        f"**Last Sync:** {now_ct} | **Status:** `PAPER TRACK` *(separate from live `v20`)* | **Scanned:** `{scans}` active props (`{filtered_scratches}` scratch-shield drops)",
         f"**Paper Record:** **`{pw}W–{pl_n}L`** (`{ppnl:+.2f}u` flat 1u) · **CLV:** {clv_s}",
-        f"**Shrinkage:** `Skater {int(W_MKT_SKATER*100)}%` · `OT {int(W_MKT_OT*100)}%` · `TT {int(W_MKT_TEAM_TOT*100)}%` | **Gate:** `Maker EV ≥ +{MIN_EV_MAKER*100:.1f}%`, `Edge ≥ +{MIN_EDGE_MAKER*100:.1f}%`, `$0 fee LIMIT ONLY`",
+        f"**Guards:** `Missed ≤ {MAX_TEAM_GAMES_MISSED} GP` · `Mid 7–93¢` · `|Gap| ≤ 12pp` · `Maker EV ≥ +{MIN_EV_MAKER*100:.1f}%`, `$0 fee LIMIT ONLY`",
         "",
         "---",
         "",
@@ -518,11 +547,12 @@ def main() -> None:
             ln_s = f" >{pk['line']:g}" if pk["market_type"] == "TT" else (" 1+" if pk["market_type"] in ("PTS", "AST", "GOAL") else "")
             px_c = f"{int(round(pk['entry_px']*100))}¢"
             mx_c = f"{int(round(pk['max_px']*100))}¢" if pk["max_px"] is not None else "—"
+            warn = " ⚠️" if pk["ev_mk"] >= 0.15 else ""
             p_raw_s = pk["model_raw_prob"] if pk["side"] == "YES" else (1.0 - pk["model_raw_prob"])
             p_shr_s = pk["shrunk_prob"] if pk["side"] == "YES" else (1.0 - pk["shrunk_prob"])
             m_s = pk["mkt_mid"] if pk["side"] == "YES" else (1.0 - pk["mkt_mid"])
             lines.append(
-                f"| `{pk['market_type']}` | {pk['away_team']}@{pk['home_team']} | **{pk['side']} {pk['entity']}{ln_s} @ {px_c}** | `{mx_c}` | **`{pk['ev_mk']*100:+.1f}%`** | `{pk['ev_tk']*100:+.1f}%` | {p_raw_s*100:.0f}%→{p_shr_s*100:.0f}% vs {m_s*100:.0f}% |"
+                f"| `{pk['market_type']}` | {pk['away_team']}@{pk['home_team']} | **{pk['side']} {pk['entity']}{ln_s} @ {px_c}**{warn} | `{mx_c}` | **`{pk['ev_mk']*100:+.1f}%`** | `{pk['ev_tk']*100:+.1f}%` | {p_raw_s*100:.0f}%→{p_shr_s*100:.0f}% vs {m_s*100:.0f}% |"
             )
 
     if not gr.empty:
@@ -535,7 +565,7 @@ def main() -> None:
             lines.append(f"| `{mt}` | {mw}-{ml} | `{mp:+.2f}u` | `{mcs}` |")
 
     PROPS_MD.write_text("\n".join(lines) + "\n", encoding="utf-8")
-    print(f"[props_desk] Saved {len(picks)} live signals to {PROPS_MD} ({len(out_log)} total paper rows).")
+    print(f"[props_desk] Saved {len(picks)} live signals to {PROPS_MD} ({len(out_log)} total paper rows, {filtered_scratches} scratch-shield drops).")
 
 
 if __name__ == "__main__":
