@@ -294,11 +294,11 @@ def _load_props_log() -> pd.DataFrame:
         return _coerce_log_dtypes(pd.DataFrame(columns=PROPS_LOG_COLS))
     try:
         df = _coerce_log_dtypes(pd.read_csv(PROPS_LOG_CSV, dtype={c: str for c in _STR_LOG_COLS}))
-        is_open = df["final_state"].astype(str).str.lower() != "post"
+        # Enforce real-money filter across ALL rows so v1 pre-shield 1c-10c morning tests don't pollute live paper P&L
         e_px = pd.to_numeric(df["entry_px"], errors="coerce")
         ed_m = pd.to_numeric(df["edge_vs_mid"], errors="coerce")
-        bad_open = is_open & (e_px.isna() | (e_px < MIN_ENTRY_PX) | ed_m.isna() | (ed_m < MIN_EDGE_VS_MID))
-        return df[~bad_open].reset_index(drop=True)
+        valid_row = e_px.notna() & (e_px >= MIN_ENTRY_PX) & ed_m.notna() & (ed_m >= MIN_EDGE_VS_MID)
+        return df[valid_row].reset_index(drop=True)
     except Exception:
         return _coerce_log_dtypes(pd.DataFrame(columns=PROPS_LOG_COLS))
 
@@ -421,6 +421,7 @@ def main() -> None:
             proj_map[(a, h)] = {"gid": str(r["game_id"]), "tip": str(r.get("commence_time_ct") or ""), "lh": lh, "la": la, "pmf_h": pmf_h, "pmf_a": pmf_a, "p_tie": p_tie, "row": r}
 
     raw_picks: List[Dict[str, Any]] = []
+    bbo_map: Dict[str, Dict[str, float]] = {}
     filtered_scratches = filtered_spread_illusions = 0
     if proj_map:
         listing = _get_json(f"{config.PMUS_API_BASE}/v2/leagues/nhl/events", params={"limit": 100, "active": "true", "closed": "false"})
@@ -485,7 +486,6 @@ def main() -> None:
                     z_nv = np.array([float(logit(np.clip(1.0 - np.exp(-sn[f"{sh}_rate"]), 0.01, 0.99)))])
                     cands.append({"mt": mt, "a": a, "h": h, "ent": sn["player_name"], "ln": 0.5, "sl": sl, "p_raw": float(_predict_skater_bundle(sk_models[sh], x_row, z_nv)[0]), "w_mkt": W_MKT_SKATER, "max_sp": MAX_SPREAD_SKATER, "t_coef": exchanges._pmus_fee_coef(mk)})
 
-        bbo_map: Dict[str, Dict[str, float]] = {}
         with ThreadPoolExecutor(max_workers=4) as ex:
             futs = {ex.submit(_pmus_fetch_prop_bbo, c["sl"]): c["sl"] for c in cands}
             for fut in as_completed(futs):
@@ -549,6 +549,14 @@ def main() -> None:
 
     log_df = _load_props_log()
     log_map = {(espn_client.clean_str(r["game_id"]), str(r["slug"]), str(r["side"])): r.to_dict() for _, r in log_df.iterrows()}
+
+    # Refresh close_mid for ALL still-open logged props (even if steamed off Top 10 before lock!)
+    for key, row_d in list(log_map.items()):
+        if str(row_d.get("final_state") or "pre").lower() == "pre":
+            bk = bbo_map.get(str(row_d.get("slug") or ""))
+            if bk:
+                row_d["close_mid"] = bk["yes_mid"]
+
     for pk in picks:
         key = (pk["game_id"], pk["slug"], pk["side"])
         prev = log_map.get(key)
@@ -620,6 +628,17 @@ def main() -> None:
             mc = pd.to_numeric(mg["clv_prob"], errors="coerce").dropna()
             mcs = f"{mc.mean()*100:+.2f}pp" if not mc.empty else "—"
             lines.append(f"| `{mt}` | {mw}-{ml} | `{mp:+.2f}u` | `{mcs}` |")
+
+        lines.extend(["", "### Recent Graded Props (Last 12)", "", "| Date | Type | Pick | Entry | Res | Net | CLV |", "| :---: | :---: | :--- | :---: | :---: | :---: | :---: |"])
+        rec_gr = gr.sort_values(["game_date_et", "market_type", "entity"], ascending=[False, True, True]).head(12)
+        for _, rr in rec_gr.iterrows():
+            ds = str(rr["game_date_et"])[5:]
+            epx = espn_client.safe_float(rr.get("entry_px"))
+            epx_s = f"{int(round(epx * 100))}¢" if epx is not None else "—"
+            pv = float(espn_client.safe_float(rr.get("pnl_u")) or 0.0)
+            cv = espn_client.safe_float(rr.get("clv_prob"))
+            cv_s = f"{cv * 100:+.1f}pp" if cv is not None else "—"
+            lines.append(f"| {ds} | `{rr['market_type']}` | {rr['side']} {rr['entity']} | {epx_s} | {rr['result']} | `{pv:+.2f}u` | `{cv_s}` |")
 
     PROPS_MD.write_text("\n".join(lines) + "\n", encoding="utf-8")
     print(f"[props_desk] Saved {len(picks)} signals to {PROPS_MD} ({len(out_log)} total paper rows; dropped {filtered_scratches} scratch, {filtered_spread_illusions} spread-only).")
