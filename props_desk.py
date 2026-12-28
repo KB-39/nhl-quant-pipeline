@@ -60,6 +60,15 @@ _FEAT_COLS_NH = [
     "is_home", "team_b2b", "opp_b2b", "pos_is_d",
 ]
 
+_STR_LOG_COLS = (
+    "game_id", "game_date_et", "away_team", "home_team", "market_type",
+    "entity", "side", "slug", "logged_utc", "final_state", "result",
+)
+_NUM_LOG_COLS = (
+    "line", "model_raw_prob", "mkt_mid", "shrunk_prob", "edge_vs_mid",
+    "bid_px", "ask_px", "entry_px", "entry_mid", "max_px", "stake_u",
+    "ev_maker", "ev_taker", "close_mid", "clv_prob", "actual_val", "pnl_u", "pnl_1u",
+)
 PROPS_LOG_COLS = [
     "game_id", "game_date_et", "away_team", "home_team", "market_type",
     "entity", "line", "side", "slug", "logged_utc",
@@ -68,6 +77,19 @@ PROPS_LOG_COLS = [
     "ev_maker", "ev_taker", "close_mid", "clv_prob",
     "final_state", "actual_val", "result", "pnl_u", "pnl_1u",
 ]
+
+
+def _coerce_log_dtypes(df: pd.DataFrame) -> pd.DataFrame:
+    out = df.copy()
+    for c in PROPS_LOG_COLS:
+        if c not in out.columns:
+            out[c] = pd.NA
+    out = out[PROPS_LOG_COLS].copy()
+    for c in _STR_LOG_COLS:
+        out[c] = out[c].astype(object)
+    for c in _NUM_LOG_COLS:
+        out[c] = pd.to_numeric(out[c], errors="coerce").astype("float64")
+    return out
 
 
 def _norm_name(s: Any) -> str:
@@ -269,25 +291,22 @@ def _bayes_shrink(p_mod: float, p_mkt: float, w_mkt: float) -> float:
 
 def _load_props_log() -> pd.DataFrame:
     if not PROPS_LOG_CSV.exists():
-        return pd.DataFrame(columns=PROPS_LOG_COLS)
+        return _coerce_log_dtypes(pd.DataFrame(columns=PROPS_LOG_COLS))
     try:
-        df = pd.read_csv(PROPS_LOG_CSV, dtype={"game_id": str})
-        for c in PROPS_LOG_COLS:
-            if c not in df.columns:
-                df[c] = pd.NA
-        df = df[PROPS_LOG_COLS].copy()
+        df = _coerce_log_dtypes(pd.read_csv(PROPS_LOG_CSV, dtype={c: str for c in _STR_LOG_COLS}))
         is_open = df["final_state"].astype(str).str.lower() != "post"
         e_px = pd.to_numeric(df["entry_px"], errors="coerce")
         ed_m = pd.to_numeric(df["edge_vs_mid"], errors="coerce")
         bad_open = is_open & (e_px.isna() | (e_px < MIN_ENTRY_PX) | ed_m.isna() | (ed_m < MIN_EDGE_VS_MID))
         return df[~bad_open].reset_index(drop=True)
     except Exception:
-        return pd.DataFrame(columns=PROPS_LOG_COLS)
+        return _coerce_log_dtypes(pd.DataFrame(columns=PROPS_LOG_COLS))
 
 
 def _grade_props_log(log_df: pd.DataFrame, games_df: pd.DataFrame) -> pd.DataFrame:
     if log_df.empty:
-        return log_df
+        return _coerce_log_dtypes(log_df)
+    out = _coerce_log_dtypes(log_df)
     g_idx = {espn_client.clean_str(r["game_id"]): r.to_dict() for _, r in games_df.iterrows()}
     p_idx: Dict[Tuple[str, str], Dict[str, float]] = {}
     if config.PLAYER_LOGS_CSV.exists():
@@ -299,7 +318,6 @@ def _grade_props_log(log_df: pd.DataFrame, games_df: pd.DataFrame) -> pd.DataFra
                 "g": float(espn_client.safe_float(r.get("goals")) or 0.0),
             }
 
-    out = log_df.copy()
     for idx, r in out.iterrows():
         gid = espn_client.clean_str(r.get("game_id"))
         gr = g_idx.get(gid)
@@ -322,6 +340,7 @@ def _grade_props_log(log_df: pd.DataFrame, games_df: pd.DataFrame) -> pd.DataFra
         elif mt in ("PTS", "AST", "GOAL"):
             st = p_idx.get((gid, _norm_name(ent)))
             if st is None:
+                out.at[idx, "result"] = "VOID"
                 continue
             k_c = "p" if mt == "PTS" else ("a" if mt == "AST" else "g")
             act_v, hit = st[k_c], ((st[k_c] >= 1.0) if side == "YES" else (st[k_c] < 1.0))
@@ -330,13 +349,13 @@ def _grade_props_log(log_df: pd.DataFrame, games_df: pd.DataFrame) -> pd.DataFra
         e_px = espn_client.safe_float(r.get("entry_px")) or 0.5
         st_u = espn_client.safe_float(r.get("stake_u")) or PROP_MIN_U
         pnl_1 = ((1.0 - e_px) / e_px) if hit else -1.0
-        out.at[idx, "actual_val"] = act_v
+        out.at[idx, "actual_val"] = float(act_v) if act_v is not None else np.nan
         out.at[idx, "result"] = "W" if hit else "L"
-        out.at[idx, "pnl_1u"] = round(pnl_1, 4)
-        out.at[idx, "pnl_u"] = round(st_u * pnl_1, 4)
+        out.at[idx, "pnl_1u"] = round(float(pnl_1), 4)
+        out.at[idx, "pnl_u"] = round(float(st_u * pnl_1), 4)
         e_mid, c_mid = espn_client.safe_float(r.get("entry_mid")), espn_client.safe_float(r.get("close_mid"))
         if e_mid is not None and c_mid is not None:
-            out.at[idx, "clv_prob"] = round((c_mid - e_mid) if side == "YES" else (e_mid - c_mid), 4)
+            out.at[idx, "clv_prob"] = round(float((c_mid - e_mid) if side == "YES" else (e_mid - c_mid)), 4)
     return out
 
 
@@ -549,7 +568,7 @@ def main() -> None:
         })
         log_map[key] = row_d
 
-    out_log = pd.DataFrame(list(log_map.values()))[PROPS_LOG_COLS] if log_map else pd.DataFrame(columns=PROPS_LOG_COLS)
+    out_log = _coerce_log_dtypes(pd.DataFrame(list(log_map.values())) if log_map else pd.DataFrame(columns=PROPS_LOG_COLS))
     out_log = _grade_props_log(out_log, games_df)
     if not out_log.empty:
         out_log = out_log.sort_values(["game_date_et", "market_type", "entity"]).reset_index(drop=True)
@@ -577,7 +596,7 @@ def main() -> None:
         "",
     ]
     if not picks:
-        lines.append("No tight-spread props beat the midpoint by `≥ +2.0pp` and `+3.5%` Maker EV today.")
+        lines.append("No open tight-spread props right now — waiting for tomorrow's slate.")
     else:
         lines.extend(["| Type | Pick (`Game`) | Bid/Mid/Ask | Edge vs Mid | Maker EV (Taker) | Size (`Max`) |", "| :---: | :--- | :---: | :---: | :---: | :---: |"])
         for pk in picks:
