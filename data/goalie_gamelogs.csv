@@ -10184,3 +10184,5 @@ game_id,season,game_date_et,team,opponent,home_away,athlete_id,player_name,start
 401893011,2027,2026-12-27,ANA,COL,home,3151137,Ville Husso,0,38.9,27.0,2.0,25.0,0.926
 401893011,2027,2026-12-27,ANA,COL,home,4588165,Lukas Dostal,0,20.85,11.0,1.0,10.0,0.909
 401893011,2027,2026-12-27,COL,ANA,away,5622,Scott Wedgewood,0,56.45,25.0,4.0,21.0,0.84
+401893012,2027,2026-12-28,MIN,VGK,home,4272674,Filip Gustavsson,0,60.533,20.0,3.0,17.0,0.85
+401893012,2027,2026-12-28,VGK,MIN,away,4064582,Carter Hart,0,60.533,28.0,4.0,24.0,0.857
