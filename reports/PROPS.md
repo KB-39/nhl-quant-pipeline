@@ -1,8 +1,8 @@
 # 🎯 NHL Props Desk (Polymarket US · `$0` Maker Fee)
 
-**Last Sync:** Dec 29, 2026 · 4:28 PM CT | **Mode:** `PAPER TRACK` *(separate from `v20`)* | **Gate:** 🟡 `69 / 150` graded props
-**Paper P&L:** **`41W–28L`** (`+5.81u` · `0.10×` Kelly, `2.50u / 2.50u` heat) · **CLV:** `69` · Avg **`-0.06pp`** · Beat **`1%`**
-**Shields:** `Edge vs Mid ≥ +2.0pp` · `Sp ≤ 4¢` (`OT ≤ 6¢`) · `Px ≥ 12¢` · `Top 10` · *(Dropped: `7` scratch, `143` spread-only)*
+**Last Sync:** Dec 29, 2026 · 5:20 PM CT | **Mode:** `PAPER TRACK` *(separate from `v20`)* | **Gate:** 🟡 `69 / 150` graded props
+**Paper P&L:** **`41W–28L`** (`+5.81u` · `0.10×` Kelly, `2.45u / 2.50u` heat) · **CLV:** `69` · Avg **`-0.06pp`** · Beat **`1%`**
+**Shields:** `Edge vs Mid ≥ +2.0pp` · `Sp ≤ 4¢` (`OT ≤ 6¢`) · `Px ≥ 12¢` · `Top 10` · *(Dropped: `10` scratch, `145` spread-only)*
 
 ---
 
@@ -11,15 +11,15 @@
 | Type | Pick (`Game`) | Bid/Mid/Ask | Edge vs Mid | Maker EV (Taker) | Size (`Max`) |
 | :---: | :--- | :---: | :---: | :---: | :---: |
 | `AST` | **NO Andre Burakovsky 1+**<br>*DAL@OTT (6:00 PM CT)* | `72/72/73¢` | **`+4.7pp`** | **`+7.2%`** (`+2.7%`) | `0.25u` (`≤74¢`) |
-| `AST` | **NO Jesper Bratt 1+**<br>*NJD@UTA (8:00 PM CT)* | `61/62/62¢` | **`+4.2pp`** | **`+7.7%`** (`+1.7%`) | `0.25u` (`≤63¢`) |
+| `PTS` | **NO Anthony Cirelli 1+**<br>*NSH@TBL (6:00 PM CT)* | `47/48/48¢` | **`+4.3pp`** | **`+10.3%`** (`+2.1%`) | `0.25u` (`≤50¢`) |
 | `PTS` | **NO Jamie Benn 1+**<br>*DAL@OTT (6:00 PM CT)* | `52/52/53¢` | **`+4.2pp`** | **`+9.0%`** (`+1.7%`) | `0.25u` (`≤54¢`) |
 | `AST` | **NO Nikita Kucherov 1+**<br>*NSH@TBL (6:00 PM CT)* | `40/40/41¢` | **`+4.1pp`** | **`+11.6%`** (`+2.2%`) | `0.25u` (`≤43¢`) |
 | `AST` | **YES Brock Nelson 1+**<br>*STL@COL (8:00 PM CT)* | `33/34/34¢` | **`+4.1pp`** | **`+14.0%`** (`+3.2%`) | `0.25u` (`≤36¢`) |
-| `GOAL` | **NO Victor Hedman 1+**<br>*NSH@TBL (6:00 PM CT)* | `86/86/87¢` | **`+4.0pp`** | **`+5.3%`** (`+2.6%`) | `0.25u` (`≤87¢`) |
+| `PTS` | **NO Jesper Bratt 1+**<br>*NJD@UTA (8:00 PM CT)* | `48/48/49¢` | **`+4.0pp`** | **`+9.4%`** (`+1.4%`) | `0.25u` (`≤50¢`) |
 | `PTS` | **NO Nick Robertson 1+**<br>*CAR@PIT (6:00 PM CT)* | `69/70/70¢` | **`+3.8pp`** | **`+6.2%`** (`+1.3%`) | `0.25u` (`≤70¢`) |
 | `PTS` | **NO Shane Wright 1+**<br>*NSH@TBL (6:00 PM CT)* | `62/62/63¢` | **`+3.7pp`** | **`+6.7%`** (`+0.9%`) | `0.25u` (`≤63¢`) |
 | `AST` | **NO John Carlson 1+**<br>*NSH@TBL (6:00 PM CT)* | `54/54/55¢` | **`+3.6pp`** | **`+7.6%`** (`+0.7%`) | `0.25u` (`≤56¢`) |
-| `PTS` | **NO Anthony Cirelli 1+**<br>*NSH@TBL (6:00 PM CT)* | `49/50/50¢` | **`+3.5pp`** | **`+8.2%`** (`+0.5%`) | `0.25u` (`≤51¢`) |
+| `AST` | **YES Filip Forsberg 1+**<br>*NSH@TBL (6:00 PM CT)* | `37/38/38¢` | **`+3.5pp`** | **`+10.9%`** (`+1.1%`) | `0.20u` (`≤39¢`) |
 
 *(Before ever risking real money on `OT`, confirm inside PMUS app rules that tied-after-60-min incl. shootout resolves **YES**.)*
 
