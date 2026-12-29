@@ -1,17 +1,25 @@
 # 🏒 NHL QUANTITATIVE TRADING PIPELINE — MASTER CODEBASE DOSSIER
 
-Act as an elite Sports Data Scientist, Quantitative Hedge Fund Risk Manager, and Senior Python Engineer. We run a fully automated, cloud-hosted machine learning pipeline trading NHL Moneyline, Puck Line (-1.5/+1.5), and Totals (5.5/6.5) across Kalshi and Polymarket US (100% free, keyless), with ESPN DraftKings retained as a silent benchmark/fallback.
+Act as an elite Sports Data Scientist, Quantitative Hedge Fund Risk Manager, and Senior Python Engineer. We run a fully automated, cloud-hosted machine learning pipeline trading NHL Moneyline, Puck Line (-1.5/+1.5), and Totals (5.5/6.5) across Kalshi and Polymarket US (100% free, keyless), with ESPN DraftKings retained as a silent benchmark/fallback — plus a separate paper-tracked Polymarket US Props sidecar (1+ PTS/AST/GOAL, Game OT, Team Totals).
 
-=== STRICT MOBILE (IPHONE) ENGINEERING RULES ===
-1. I work entirely from my iPhone. Always provide full, complete files as plain text in code blocks whenever editing code — never partial diffs or snippets.
-2. Guide me 1 file per message (max 2 small files under ~18KB total).
-3. 100% free, unblocked, keyless cloud-safe data only: ESPN public NHL APIs + MoneyPuck public CSVs + DailyFaceoff (__NEXT_DATA__) + Kalshi (external-api.kalshi.com/trade-api/v2, Mar 2026 fixed-point dollar fields) + Polymarket US (gateway.polymarket.us).
+=== STRICT MOBILE (IPHONE) & ENGINEERING RULES ===
+1. I work entirely from my iPhone on GitHub Mobile Safari. Always provide 100% full, complete files as plain text in code blocks whenever editing code — never partial diffs or snippets.
+2. Send 1 file per message (max 2 tiny files under ~18KB total).
+3. GitHub Actions runs Python 3.11 on ubuntu-latest — NEVER put nested double quotes inside f-strings.
+4. 100% free, unblocked, keyless cloud-safe data only: ESPN public NHL APIs + MoneyPuck public CSVs + DailyFaceoff (__NEXT_DATA__) + Kalshi (external-api.kalshi.com/trade-api/v2, Mar 2026 fixed-point *_dollars/*_fp fields) + Polymarket US (gateway.polymarket.us, polite User-Agent).
 
-=== CURRENT ARCHITECTURE (v19 DUAL-VENUE EXCHANGE EDITION) ===
-- Model (model.py, CAL_VERSION = 19): Strictly causal within-season .shift(1) MoneyPuck xG/HD-xG/5v5 Corsi + Two-Pass SOS features; time-decayed Unified Symmetric Team-Goal Ridge (2xN) + deduplicated ML Logistic + Totals Ridge; coherent 11x11 Poisson grid + Negative Binomial Totals with faster scalar tot_mean_shift recency (scale=450).
-- Goalies & Injuries (goalies.py, injuries.py): K=25 multi-season Bayesian pooling, smooth replacement-level rookie prior, dynamic learned def_is_b2b cancellation on sides, team-games-missed injury decay + unpenalized DTD watch.
-- Execution & Risk (exchanges.py, project.py): Keyless Kalshi + Polymarket US live order-book shopping with exact quadratic Maker vs. Taker fee math (QUICK_OK vs LIMIT_ONLY), Max Buy c solver, tight-midpoint Bayesian priors (W_MKT_SIDE=0.50, W_MKT_TOTAL=0.55; DK fallback), Single-Best-Side rule, 0.15x capped Fractional Kelly (0.25u-1.50u, 1.75u game cap, 8.00u daily cap), outlier-EV CHECK NEWS flag (>=10%).
-- Blotter & Self-Contained README (forward_log.py, signals.py): Exact net-of-fee exchange grading, frozen entry_* vs close CLV, data/odds_snapshots.csv & data/exchange_quotes.csv archives, live Optimal W_MKT LogLoss solver, Real-Money Readiness Gate, compact off-days, and a full self-contained Calibration & Audit Dossier inside README.md.
+=== CURRENT ARCHITECTURE (v20 DUAL-VENUE EXCHANGE + PROPS SIDECAR) ===
+- Main v20 Pipeline (nhl_pipeline.yml -> model.py CAL_VERSION=20, project.py, forward_log.py, signals.py):
+  * Strictly causal within-season .shift(1) MoneyPuck xG/HD-xG/5v5 Corsi + Two-Pass SOS features (ARI->UTA lineage).
+  * 2xN Unified Symmetric Team-Goal Ridge with unpenalized is_home (HOME_UNPEN_SCALE=10.0, pickle-safe dict bundle) + deduplicated ML Logistic + cal_decay=750.0.
+  * Physical OT-Adjusted 11x11 Score-Grid Totals (single scalar tot_grid_scale; replaces NegBin/Platt).
+  * Empirical per-market Bayesian shrinkage: W_MKT_ML=0.55, W_MKT_PL=0.85 (primary fav -1.5 / dog +1.5 only), W_MKT_TOTAL=0.90.
+  * Keyless Kalshi + Polymarket US execution (YES tie-break, goalies_ready strictly "Confirmed", QUICK_OK vs LIMIT_ONLY fee-adjusted gating, strict PMUS prefixes aec-/asc-/tsc- + 20c cross-venue shield, Max Buy c, Single-Best-Side, 0.15x Kelly [0.25-1.50u, 1.75u game cap, 8.00u day cap], CHECK NEWS at >=10% EV).
+  * Self-contained README.md (model_meta.json snapshot, pinned bounds, top weights, Closing-Line LogLoss, Optimal w* solver, CLV, recent v20 tickets, forward-log integrity, and per-game attribution).
+- Standalone Sidecars (separate workflows, zero interference with v20):
+  * backtest_audit.py (backtest_audit.yml -> reports/CALIBRATION_AUDIT.md, manual)
+  * probe_props.py (probe_props.yml -> reports/PROP_LIQUIDITY_PROBE.md, manual)
+  * props_desk.py (props_desk.yml -> reports/PROPS.md & data/props_log.csv, PAPER TRACK, un-shrunk logit_naive, edge_vs_mid >= +2.0pp, Sp <= 4c [OT <= 6c], Px >= 12c, 1/player, Top 10, 0.10x Kelly [2.50u cap], all-open close_mid CLV backfill, strict object/float64 dtypes).
 
 Confirm you understand all rules and architecture, then await my next instruction.
 
@@ -88,6 +96,203 @@ jobs:
               git add data/ models/ reports/ README.md
               if ! git diff --staged --quiet; then
                 git commit -m "chore(pipeline): update NHL projections & logs [skip ci]"
+                git push
+              fi
+            fi
+          fi
+```
+
+
+================================================================================
+FILE: .github/workflows/backtest_audit.yml
+================================================================================
+
+```yaml
+name: Backtest & Calibration Audit
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: nhl-backtest-audit-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  run-audit:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          cache: 'pip'
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+
+      - name: Run Read-Only Calibration & Backtest Audit
+        run: python backtest_audit.py
+
+      - name: Commit Calibration Audit report only
+        run: |
+          git config --local user.email "github-actions[bot]@users.noreply.github.com"
+          git config --local user.name "github-actions[bot]"
+          mkdir -p reports
+          git add reports/CALIBRATION_AUDIT.md
+          if git diff --staged --quiet; then
+            echo "No changes to CALIBRATION_AUDIT.md."
+          else
+            git commit -m "chore(audit): update calibration & backtest report [skip ci]"
+            git push
+          fi
+```
+
+
+================================================================================
+FILE: .github/workflows/probe_props.yml
+================================================================================
+
+```yaml
+name: Probe NHL Prop Liquidity
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: nhl-prop-probe-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  run-probe:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          cache: 'pip'
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+
+      - name: Run Read-Only NHL Prop Liquidity Probe
+        run: python probe_props.py
+
+      - name: Commit Prop Liquidity Probe report only
+        run: |
+          git config --local user.email "github-actions[bot]@users.noreply.github.com"
+          git config --local user.name "github-actions[bot]"
+          mkdir -p reports
+          git add reports/PROP_LIQUIDITY_PROBE.md
+          if git diff --staged --quiet; then
+            echo "No changes to PROP_LIQUIDITY_PROBE.md."
+          else
+            git commit -m "chore(probe): update NHL prop liquidity report [skip ci]"
+            if ! git push; then
+              cp reports/PROP_LIQUIDITY_PROBE.md /tmp/PROP_LIQUIDITY_PROBE.md
+              git reset --hard HEAD~1
+              git fetch origin "${{ github.ref_name }}"
+              git reset --hard "origin/${{ github.ref_name }}"
+              mkdir -p reports
+              cp /tmp/PROP_LIQUIDITY_PROBE.md reports/PROP_LIQUIDITY_PROBE.md
+              git add reports/PROP_LIQUIDITY_PROBE.md
+              if ! git diff --staged --quiet; then
+                git commit -m "chore(probe): update NHL prop liquidity report [skip ci]"
+                git push
+              fi
+            fi
+          fi
+```
+
+
+================================================================================
+FILE: .github/workflows/props_desk.yml
+================================================================================
+
+```yaml
+name: NHL Props Paper Desk
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '48 16,22 * * *'   # 10:48 AM CT & 4:48 PM CT (staggered from v20 :35 runs)
+
+permissions:
+  contents: write
+
+concurrency:
+  group: nhl-props-desk-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  run-props:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          cache: 'pip'
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+
+      - name: Run Live NHL Props Paper Desk (Polymarket US)
+        run: python props_desk.py
+
+      - name: Commit Props dashboard & paper log only
+        run: |
+          git config --local user.email "github-actions[bot]@users.noreply.github.com"
+          git config --local user.name "github-actions[bot]"
+          mkdir -p data reports
+          git add reports/PROPS.md data/props_log.csv
+          if git diff --staged --quiet; then
+            echo "No changes to props outputs."
+          else
+            git commit -m "chore(props): update NHL props paper desk & log [skip ci]"
+            if ! git push; then
+              mkdir -p /tmp/props_out
+              [ -f reports/PROPS.md ] && cp reports/PROPS.md /tmp/props_out/
+              [ -f data/props_log.csv ] && cp data/props_log.csv /tmp/props_out/
+              git reset --hard HEAD~1
+              git fetch origin "${{ github.ref_name }}"
+              git reset --hard "origin/${{ github.ref_name }}"
+              mkdir -p data reports
+              [ -f /tmp/props_out/PROPS.md ] && cp /tmp/props_out/PROPS.md reports/PROPS.md
+              [ -f /tmp/props_out/props_log.csv ] && cp /tmp/props_out/props_log.csv data/props_log.csv
+              git add reports/PROPS.md data/props_log.csv
+              if ! git diff --staged --quiet; then
+                git commit -m "chore(props): update NHL props paper desk & log [skip ci]"
                 git push
               fi
             fi
@@ -7934,6 +8139,1641 @@ def render_dashboard(
 
 
 ================================================================================
+FILE: backtest_audit.py
+================================================================================
+
+```python
+from __future__ import annotations
+
+from datetime import datetime, timezone
+from typing import Any, Dict, List, Optional, Tuple
+
+import numpy as np
+import pandas as pd
+from scipy.optimize import minimize
+from scipy.special import expit, logit
+from scipy.stats import nbinom, poisson
+from sklearn.linear_model import LogisticRegression, Ridge
+from sklearn.metrics import brier_score_loss, log_loss
+from sklearn.model_selection import TimeSeriesSplit
+from sklearn.preprocessing import StandardScaler
+
+import config
+import espn_client
+import exchanges
+import features
+import model
+import project
+
+OUT_PATH = config.REPORTS_DIR / "CALIBRATION_AUDIT.md"
+W_GRID = np.linspace(0.0, 1.0, 21)
+
+
+def _bce(y: np.ndarray, p: np.ndarray) -> float:
+    pc = np.clip(p, 0.005, 0.995)
+    return float(-np.mean(y * np.log(pc) + (1.0 - y) * np.log(1.0 - pc)))
+
+
+def _optimal_w_mkt(y: np.ndarray, p_raw: np.ndarray, p_mkt: np.ndarray) -> Tuple[float, float, float, float]:
+    zr = logit(np.clip(p_raw, 0.005, 0.995))
+    zm = logit(np.clip(p_mkt, 0.005, 0.995))
+    bw, bl = 0.5, 999.0
+    for w in W_GRID:
+        ll = _bce(y, expit((1.0 - w) * zr + w * zm))
+        if ll < bl:
+            bl, bw = ll, float(w)
+    return (round(bw, 2), round(bl, 4), round(_bce(y, expit(zr)), 4), round(_bce(y, expit(zm)), 4))
+
+
+def _calib_a_b(y: np.ndarray, p: np.ndarray) -> Tuple[float, float]:
+    if len(y) < 30 or len(np.unique(y)) < 2:
+        return (0.0, 1.0)
+    clf = LogisticRegression(C=1e5, max_iter=500)
+    clf.fit(logit(np.clip(p, 0.005, 0.995)).reshape(-1, 1), y.astype(int))
+    return (round(float(clf.intercept_[0]), 3), round(float(clf.coef_[0][0]), 3))
+
+
+def _load_games_with_odds_cache() -> pd.DataFrame:
+    games = pd.read_csv(config.GAMES_CSV, dtype={"game_id": str})
+    if not config.ODDS_CACHE_CSV.exists():
+        return games
+    try:
+        oc = pd.read_csv(config.ODDS_CACHE_CSV, dtype={"game_id": str})
+    except Exception:
+        return games
+    if oc.empty:
+        return games
+    oc_map = {espn_client.clean_str(r["game_id"]): r.to_dict() for _, r in oc.iterrows() if espn_client.clean_str(r["game_id"])}
+    out = games.copy()
+    for idx, r in out.iterrows():
+        c = oc_map.get(espn_client.clean_str(r.get("game_id")))
+        if not c:
+            continue
+        if (
+            espn_client.clean_str(c.get("home_team")) == espn_client.clean_str(r.get("away_team"))
+            and espn_client.clean_str(c.get("away_team")) == espn_client.clean_str(r.get("home_team"))
+        ):
+            c = espn_client._flip_odds_sides(c)
+        for k in ("home_ml", "away_ml", "home_spread", "away_spread", "home_spread_odds", "away_spread_odds", "total_line", "over_odds", "under_odds"):
+            if espn_client.safe_float(out.at[idx, k]) is None and espn_client.safe_float(c.get(k)) is not None:
+                out.at[idx, k] = c.get(k)
+    return out
+
+
+def _fit_unpenalized_home_ridge(X_u: pd.DataFrame, y_u: pd.Series, w_u: np.ndarray) -> Tuple[StandardScaler, Ridge, List[str]]:
+    cols_nh = [c for c in X_u.columns if c != "is_home"]
+    sc = StandardScaler()
+    Xn = sc.fit_transform(X_u[cols_nh])
+    ih = (X_u["is_home"].to_numpy(dtype=float) - 0.5) * 10.0
+    Xa = np.column_stack([Xn, ih])
+    ya = y_u.to_numpy(dtype=float)
+    tscv = TimeSeriesSplit(n_splits=4)
+    n_full = max(float(w_u.sum()), 1.0)
+    best_a, best_e = float(model.ALPHA_GRID[len(model.ALPHA_GRID) // 2]), 1e9
+    for a in model.ALPHA_GRID:
+        errs, ws = [], []
+        for tr, va in tscv.split(Xa):
+            reg = Ridge(alpha=float(a) * (max(float(w_u[tr].sum()), 1.0) / n_full))
+            reg.fit(Xa[tr], ya[tr], sample_weight=w_u[tr])
+            errs.append(float(np.average((ya[va] - reg.predict(Xa[va])) ** 2, weights=w_u[va])))
+            ws.append(float(w_u[va].sum()))
+        ae = float(np.average(errs, weights=ws))
+        if ae < best_e:
+            best_e, best_a = ae, float(a)
+    reg = Ridge(alpha=best_a)
+    reg.fit(Xa, ya, sample_weight=w_u)
+    return sc, reg, cols_nh
+
+
+def _run_oof_preds(df: pd.DataFrame, unpen_home: bool = True, n_splits: int = 5) -> Tuple[np.ndarray, np.ndarray, np.ndarray]:
+    X_h = features.get_side_feature_matrix(df, "home")[model.SIDE_TRAIN_COLS].copy()
+    X_a = features.get_side_feature_matrix(df, "away")[model.SIDE_TRAIN_COLS].copy()
+    X_d = (X_h - X_a)[model.ML_DIFF_COLS].astype(float)
+    y_h = df["target_home_reg"].astype(float)
+    y_a = df["target_away_reg"].astype(float)
+    y_w = pd.to_numeric(df["home_winner"], errors="coerce").fillna(0).astype(int)
+
+    n = len(df)
+    age = np.arange(n - 1, -1, -1, dtype=float)
+    w_all = np.exp(-age / model.TRAIN_DECAY_SCALE_GAMES); w_all /= np.mean(w_all)
+    oof_h = np.full(n, np.nan); oof_a = np.full(n, np.nan); oof_l = np.full(n, np.nan)
+    tscv = TimeSeriesSplit(n_splits=n_splits)
+
+    for tr, te in tscv.split(X_h):
+        wt = w_all[tr] / np.mean(w_all[tr])
+        X_u, y_u, w_u = model._interleave_home_away(X_h.iloc[tr], y_h.iloc[tr], X_a.iloc[tr], y_a.iloc[tr], wt)
+        Xh_te, Xa_te = X_h.iloc[te].copy(), X_a.iloc[te].copy()
+        Xh_te["is_home"], Xa_te["is_home"] = 1.0, 0.0
+        if unpen_home:
+            sc, reg, cn = _fit_unpenalized_home_ridge(X_u, y_u, w_u)
+            oof_h[te] = reg.predict(np.column_stack([sc.transform(Xh_te[cn]), np.full(len(te), 5.0)]))
+            oof_a[te] = reg.predict(np.column_stack([sc.transform(Xa_te[cn]), np.full(len(te), -5.0)]))
+        else:
+            gp, _ = model._fit_weighted_ridge_ts(X_u, y_u, w_u)
+            oof_h[te] = gp.predict(Xh_te); oof_a[te] = gp.predict(Xa_te)
+        mp, _ = model._fit_weighted_logit_ts(X_d.iloc[tr], y_w.iloc[tr], wt)
+        oof_l[te] = mp.predict_proba(X_d.iloc[te])[:, 1]
+    return oof_h, oof_a, oof_l
+
+
+def _ot_adjusted_total_pmf(lh: np.ndarray, la: np.ndarray, tau: float, eps: float, scale: float = 1.0, mode: str = "physical") -> np.ndarray:
+    """
+    Build official final-total PMF (T=0..25) directly from the 11x11 regulation Poisson grid:
+      - Physical: tied reg (k,k) -> OT (+1 goal: 2k+1); 1-goal -> stays (1-eps-tau: i+j),
+        empty-net (eps: i+j+1), goalie-pull tie + OT (tau: i+j+2).
+      - Parity: tied reg -> +1; 1-goal -> stays (1-eps: i+j), empty-net (eps: i+j+1).
+    """
+    k = np.arange(0, 11)
+    lh_s = np.clip(lh * scale, config.MIN_EXPECTED_GOALS, config.MAX_EXPECTED_GOALS)
+    la_s = np.clip(la * scale, config.MIN_EXPECTED_GOALS, config.MAX_EXPECTED_GOALS)
+    ph = poisson.pmf(k[None, :], lh_s[:, None]); ph /= ph.sum(axis=1, keepdims=True)
+    pa = poisson.pmf(k[None, :], la_s[:, None]); pa /= pa.sum(axis=1, keepdims=True)
+    g = ph[:, :, None] * pa[:, None, :]
+
+    pmf = np.zeros((len(lh), 26), dtype=float)
+    for i in range(11):
+        for j in range(11):
+            pij = g[:, i, j]
+            s = i + j
+            diff = abs(i - j)
+            if diff == 0:
+                pmf[:, s + 1] += pij
+            elif diff == 1:
+                if mode == "physical":
+                    pmf[:, s] += (1.0 - eps - tau) * pij
+                    pmf[:, s + 1] += eps * pij
+                    pmf[:, s + 2] += tau * pij
+                else:
+                    pmf[:, s] += (1.0 - eps) * pij
+                    pmf[:, s + 1] += eps * pij
+            else:
+                pmf[:, s] += pij
+    pmf /= np.maximum(pmf.sum(axis=1, keepdims=True), 1e-12)
+    return pmf
+
+
+def _probs_from_pmf(pmf: np.ndarray, ln: float) -> np.ndarray:
+    t = np.arange(pmf.shape[1])
+    po = pmf[:, t > ln + 1e-9].sum(axis=1)
+    pu = pmf[:, t < ln - 1e-9].sum(axis=1)
+    return np.clip(po / np.maximum(po + pu, 1e-9), 0.005, 0.995)
+
+
+def _fit_side_cal(
+    rh: np.ndarray, ra: np.ndarray, pl: np.ndarray,
+    yw: np.ndarray, yot: np.ndarray, hs: np.ndarray, as_: np.ndarray,
+    cal_decay: float = 750.0, split_eps: bool = False,
+) -> Dict[str, float]:
+    n = len(rh)
+    age = np.arange(n - 1, -1, -1, dtype=float)
+    rw = np.exp(-age / cal_decay); rw /= np.mean(rw)
+    lam_sum, raw_diff = rh + ra, rh - ra
+    obs_tie = float(np.average(yot, weights=rw))
+    obs_h2 = float(np.average(((hs - as_) >= 2).astype(float), weights=rw))
+    obs_a2 = float(np.average(((as_ - hs) >= 2).astype(float), weights=rw))
+    obs_2p = obs_h2 + obs_a2
+
+    k = np.arange(0, 11)
+    margin = k[:, None] - k[None, :]
+
+    def _comp(b0: float, b1: float):
+        cd = b0 + b1 * raw_diff
+        lh = np.clip(0.5 * (lam_sum + cd), config.MIN_EXPECTED_GOALS, config.MAX_EXPECTED_GOALS)
+        la = np.clip(0.5 * (lam_sum - cd), config.MIN_EXPECTED_GOALS, config.MAX_EXPECTED_GOALS)
+        ph = poisson.pmf(k[None, :], lh[:, None]); pa = poisson.pmf(k[None, :], la[:, None])
+        ph /= ph.sum(axis=1, keepdims=True); pa /= pa.sum(axis=1, keepdims=True)
+        g = ph[:, :, None] * pa[:, None, :]
+        return g[:, margin >= 2].sum(axis=1), g[:, margin <= -2].sum(axis=1), g[:, margin == 1].sum(axis=1), g[:, margin == -1].sum(axis=1), g[:, margin == 0].sum(axis=1)
+
+    tau, eh, ea, b0, b1 = 0.0, 0.0, 0.0, 0.0, 1.15
+    for _ in range(2):
+        def obj(par: np.ndarray, ct: float = tau, ceh: float = eh, cea: float = ea) -> float:
+            r2h, r2a, r1h, r1a, rt0 = _comp(float(par[0]), float(par[1]))
+            ch2, ca2 = r2h + ceh * r1h, r2a + cea * r1a
+            ch1, ca1 = (1.0 - ceh - ct) * r1h, (1.0 - cea - ct) * r1a
+            ctie = rt0 + ct * (r1h + r1a)
+            hr, ar = ch2 + ch1, ca2 + ca1
+            ots = np.clip(0.50 + config.OT_SKILL_TILT * (hr - ar), 0.38, 0.62)
+            return float(log_loss(yw, np.clip(hr + ots * ctie, 0.01, 0.99), sample_weight=rw))
+
+        opt = minimize(obj, x0=np.array([b0, b1]), bounds=[(-0.06, 0.06), (0.95, 1.35)], method="L-BFGS-B")
+        if opt.success:
+            b0, b1 = float(opt.x[0]), float(opt.x[1])
+        r2h, r2a, r1h, r1a, rt0 = _comp(b0, b1)
+        m1 = float(np.average(r1h + r1a, weights=rw))
+        tau = float(np.clip((obs_tie - float(np.average(rt0, weights=rw))) / max(m1, 0.05), 0.0, 0.28))
+        if split_eps:
+            eh = float(np.clip((obs_h2 - float(np.average(r2h, weights=rw))) / max(float(np.average(r1h, weights=rw)), 0.03), 0.0, 0.38))
+            ea = float(np.clip((obs_a2 - float(np.average(r2a, weights=rw))) / max(float(np.average(r1a, weights=rw)), 0.03), 0.0, 0.38))
+            eh = min(eh, max(0.0, 0.58 - tau)); ea = min(ea, max(0.0, 0.58 - tau))
+        else:
+            ev = float(np.clip((obs_2p - float(np.average(r2h + r2a, weights=rw))) / max(m1, 0.05), 0.0, 0.34))
+            if tau + ev > 0.58:
+                sc = 0.58 / (tau + ev); tau *= sc; ev *= sc
+            eh = ea = ev
+
+    r2h, r2a, r1h, r1a, rt0 = _comp(b0, b1)
+    ch2, ca2 = r2h + eh * r1h, r2a + ea * r1a
+    ch1, ca1 = (1.0 - eh - tau) * r1h, (1.0 - ea - tau) * r1a
+    ctie = rt0 + tau * (r1h + r1a)
+    hr, ar = ch2 + ch1, ca2 + ca1
+    pg = np.clip(hr + np.clip(0.50 + config.OT_SKILL_TILT * (hr - ar), 0.38, 0.62) * ctie, 0.01, 0.99)
+    plc = np.clip(pl, 0.01, 0.99)
+
+    bopt = minimize(
+        lambda p: float(log_loss(yw, np.clip(expit(float(p[1]) + float(p[2]) * logit(np.clip(float(p[0]) * plc + (1.0 - float(p[0])) * pg, 0.01, 0.99))), 0.01, 0.99), sample_weight=rw)),
+        x0=np.array([0.4, 0.0, 1.0]), bounds=[(0.0, 0.65), (-0.06, 0.06), (0.80, 1.15)], method="L-BFGS-B",
+    )
+    wl, ta, tb = (float(bopt.x[0]), float(bopt.x[1]), float(bopt.x[2])) if bopt.success else (0.4, 0.0, 1.0)
+    return {"b0": b0, "b1": b1, "tau": tau, "eh": eh, "ea": ea, "w_logit": wl, "ta": ta, "tb": tb}
+
+
+def _apply_side_cal(rh: np.ndarray, ra: np.ndarray, pl: np.ndarray, cal: Dict[str, float]) -> Tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
+    lam_sum = rh + ra
+    cd = cal["b0"] + cal["b1"] * (rh - ra)
+    lh = np.clip(0.5 * (lam_sum + cd), config.MIN_EXPECTED_GOALS, config.MAX_EXPECTED_GOALS)
+    la = np.clip(0.5 * (lam_sum - cd), config.MIN_EXPECTED_GOALS, config.MAX_EXPECTED_GOALS)
+    k = np.arange(0, 11); margin = k[:, None] - k[None, :]
+    ph = poisson.pmf(k[None, :], lh[:, None]); pa = poisson.pmf(k[None, :], la[:, None])
+    ph /= ph.sum(axis=1, keepdims=True); pa /= pa.sum(axis=1, keepdims=True)
+    g = ph[:, :, None] * pa[:, None, :]
+    r2h, r2a = g[:, margin >= 2].sum(axis=1), g[:, margin <= -2].sum(axis=1)
+    r1h, r1a, rt0 = g[:, margin == 1].sum(axis=1), g[:, margin == -1].sum(axis=1), g[:, margin == 0].sum(axis=1)
+    ch2, ca2 = r2h + cal["eh"] * r1h, r2a + cal["ea"] * r1a
+    ch1, ca1 = (1.0 - cal["eh"] - cal["tau"]) * r1h, (1.0 - cal["ea"] - cal["tau"]) * r1a
+    ctie = rt0 + cal["tau"] * (r1h + r1a)
+    hr, ar = ch2 + ch1, ca2 + ca1
+    pg = np.clip(hr + np.clip(0.50 + config.OT_SKILL_TILT * (hr - ar), 0.38, 0.62) * ctie, 0.01, 0.99)
+    pb = np.clip(cal["w_logit"] * np.clip(pl, 0.01, 0.99) + (1.0 - cal["w_logit"]) * pg, 0.01, 0.99)
+    pml = np.clip(expit(cal["ta"] + cal["tb"] * logit(pb)), 0.01, 0.99)
+    return pml, np.clip(ch2, 0.01, 0.99), np.clip(ca2, 0.01, 0.99), lh, la
+
+
+def _sim_ml_slice(sub: pd.DataFrame, p_ml: np.ndarray, w_mkt: float, fee_mode: str = "dk", price_band: Optional[str] = None) -> Dict[str, Any]:
+    w = l = 0
+    pnl = risk = 0.0
+    rets: List[float] = []
+    for i, (_, r) in enumerate(sub.iterrows()):
+        hs, as_ = espn_client.safe_int(r.get("home_score")), espn_client.safe_int(r.get("away_score"))
+        if hs is None or as_ is None or hs == as_:
+            continue
+        hm, am = espn_client.parse_american_odds(r.get("home_ml")), espn_client.parse_american_odds(r.get("away_ml"))
+        hnv, anv = project.devig_two_way(project.american_to_implied_prob(hm), project.american_to_implied_prob(am))
+        if hnv is None or anv is None:
+            continue
+        ph = float(expit((1.0 - w_mkt) * logit(p_ml[i]) + w_mkt * logit(hnv)))
+        best = None
+        for side, pm, pnv, od in (("home", ph, hnv, hm), ("away", 1.0 - ph, anv, am)):
+            if od is None or pm < 0.42:
+                continue
+            if fee_mode == "dk":
+                ev = project.compute_true_ev(pm, od)
+                imp = project.american_to_implied_prob(od)
+                b = project.american_to_profit_per_unit(od)
+                if ev is None or imp is None or b is None:
+                    continue
+                edge = pm - imp
+            else:
+                coef = 0.0 if fee_mode == "maker0" else (0.0175 if fee_mode == "kal_mk" else (0.07 if fee_mode == "kal_tk" else 0.11))
+                ev, edge, cost = exchanges.calc_ev_for_price(pm, min(max(pnv, 0.02), 0.98), coef)
+                b = (1.0 - cost) / cost
+            if ev >= 0.03 and edge >= 0.015:
+                if best is None or ev > best[0]:
+                    best = (ev, side, od, b)
+        if not best:
+            continue
+        _, side, od, b = best
+        if price_band == "dog" and od < 100:
+            continue
+        if price_band == "coin" and not (-130 <= od <= -100):
+            continue
+        if price_band == "sfav" and not (-175 <= od <= -131):
+            continue
+        if price_band == "bfav" and od > -176:
+            continue
+        win = (hs > as_) if side == "home" else (as_ > hs)
+        dp = b if win else -1.0
+        w += int(win); l += int(not win); pnl += dp; risk += 1.0; rets.append(dp)
+    se = float(np.std(rets, ddof=1) * np.sqrt(len(rets))) if len(rets) >= 5 else 0.0
+    z = (pnl / se) if se > 1e-6 else 0.0
+    return {"n": w + l, "w": w, "l": l, "pnl": round(pnl, 2), "roi": round(100.0 * pnl / risk, 1) if risk else 0.0, "z": round(z, 2)}
+
+
+def _sim_market_generic(sub: pd.DataFrame, p_home_m15: np.ndarray, p_away_m15: np.ndarray, p55: np.ndarray, p65: np.ndarray, w_pl: float, w_tot: float) -> Dict[str, Any]:
+    pw = pl = tw = tl = 0; ppnl = tpnl = 0.0
+    for i, (_, r) in enumerate(sub.iterrows()):
+        hs, as_ = espn_client.safe_int(r.get("home_score")), espn_client.safe_int(r.get("away_score"))
+        if hs is None or as_ is None or hs == as_:
+            continue
+        hsp = espn_client.safe_float(r.get("home_spread"))
+        hso, aso = espn_client.parse_american_odds(r.get("home_spread_odds")), espn_client.parse_american_odds(r.get("away_spread_odds"))
+        if hsp is not None and abs(abs(hsp) - 1.5) < 1e-4:
+            hpnv, apnv = project.devig_two_way(project.american_to_implied_prob(hso), project.american_to_implied_prob(aso))
+            if hpnv is not None and apnv is not None:
+                p_hr = float(p_home_m15[i] if hsp < 0 else (1.0 - p_away_m15[i]))
+                ph = float(expit((1.0 - w_pl) * logit(np.clip(p_hr, 0.005, 0.995)) + w_pl * logit(hpnv)))
+                best = None
+                for s, ln, pm, od in (("home", hsp, ph, hso), ("away", -hsp, 1.0 - ph, aso)):
+                    ev, imp, b = project.compute_true_ev(pm, od), project.american_to_implied_prob(od), project.american_to_profit_per_unit(od)
+                    if ev is not None and imp is not None and b is not None and ev >= 0.03 and (pm - imp) >= 0.015:
+                        if best is None or ev > best[0]: best = (ev, s, ln, b)
+                if best:
+                    _, s, ln, b = best
+                    win = (((hs - as_) if s == "home" else (as_ - hs)) + ln) > 0
+                    pw += int(win); pl += int(not win); ppnl += (b if win else -1.0)
+        tl_v = espn_client.safe_float(r.get("total_line"))
+        oo, uo = espn_client.parse_american_odds(r.get("over_odds")), espn_client.parse_american_odds(r.get("under_odds"))
+        if tl_v is not None and tl_v in (5.5, 6.5):
+            onv, unv = project.devig_two_way(project.american_to_implied_prob(oo), project.american_to_implied_prob(uo))
+            if onv is not None and unv is not None:
+                po = float(expit((1.0 - w_tot) * logit(p55[i] if tl_v == 5.5 else p65[i]) + w_tot * logit(onv)))
+                best = None
+                for s, pm, od in (("OVER", po, oo), ("UNDER", 1.0 - po, uo)):
+                    ev, imp, b = project.compute_true_ev(pm, od), project.american_to_implied_prob(od), project.american_to_profit_per_unit(od)
+                    if ev is not None and imp is not None and b is not None and ev >= 0.03 and (pm - imp) >= 0.015:
+                        if best is None or ev > best[0]: best = (ev, s, b)
+                if best:
+                    _, s, b = best
+                    win = ((hs + as_) > tl_v) if s == "OVER" else ((hs + as_) < tl_v)
+                    tw += int(win); tl += int(not win); tpnl += (b if win else -1.0)
+    return {"pl": (pw, pl, round(ppnl, 2)), "tot": (tw, tl, round(tpnl, 2))}
+
+
+def main() -> None:
+    config.ensure_directories()
+    games = _load_games_with_odds_cache()
+    mp_df = features._load_moneypuck_games()
+    feat_df = features.build_feature_table(games, mp_df=mp_df)
+    post = feat_df[feat_df["game_state"] == "post"].dropna(
+        subset=["target_home_reg", "target_away_reg", "target_official_total", "home_score", "away_score"]
+    ).sort_values(["game_date_et", "commence_time_utc", "game_id"]).reset_index(drop=True)
+
+    # 1. Modern OOF (season >= 2025) with Unpenalized is_home vs Baseline
+    t25 = post[pd.to_numeric(post["season"], errors="coerce") >= 2025].reset_index(drop=True)
+    rh_b, ra_b, pl_b = _run_oof_preds(t25, unpen_home=False, n_splits=5)
+    rh_u, ra_u, pl_u = _run_oof_preds(t25, unpen_home=True, n_splits=5)
+    ok = (~np.isnan(rh_u)) & (~np.isnan(ra_u)) & (~np.isnan(pl_u))
+    sub = t25.loc[ok].reset_index(drop=True)
+    rh_b, ra_b, pl_b = rh_b[ok], ra_b[ok], pl_b[ok]
+    rh_u, ra_u, pl_u = rh_u[ok], ra_u[ok], pl_u[ok]
+    sp = max(len(sub) // 2, 100)
+    te_df = sub.iloc[sp:].reset_index(drop=True)
+    yw_all = pd.to_numeric(sub["home_winner"], errors="coerce").fillna(0).to_numpy(dtype=int)
+    yo_all = pd.to_numeric(sub["is_ot_so"], errors="coerce").fillna(0).to_numpy(dtype=float)
+    hs_all = pd.to_numeric(sub["home_score"], errors="coerce").to_numpy(dtype=float)
+    as_all = pd.to_numeric(sub["away_score"], errors="coerce").to_numpy(dtype=float)
+    yw_te, hs_te, as_te = yw_all[sp:], hs_all[sp:], as_all[sp:]
+    tot_te = hs_te + as_te
+    m60 = tot_te != 6.0
+
+    lines = [
+        "# 🧪 NHL Round-2 Calibration & `v20` Validation Audit (Read-Only)",
+        "",
+        f"**Generated UTC:** `{datetime.now(timezone.utc).isoformat()[:19]}Z` | **Modern Holdout:** `{len(te_df):,}` games (`{te_df['game_date_et'].min()} → {te_df['game_date_et'].max()}`)",
+        "",
+        "## 1. Rolling Recalibration Test (Refit Every 150 Games Strictly on Past Data)",
+        "",
+        "| Variant | ML LL | ML Brier | Cal (a, b) | H-Bias | PL H/A Brier |",
+        "| :--- | :---: | :---: | :---: | :---: | :---: |",
+    ]
+    best_roll_p = None
+    for lbl, r_h, r_a, p_l, dec, s_ep in (
+        ("Static v19 (penalized, 750)", rh_b, ra_b, pl_b, 750.0, False),
+        ("Rolling v19 (penalized, 750)", rh_b, ra_b, pl_b, 750.0, False),
+        ("Rolling unpen_home (750)", rh_u, ra_u, pl_u, 750.0, False),
+        ("Rolling unpen_home (450)", rh_u, ra_u, pl_u, 450.0, False),
+        ("Rolling unpen_home (350)", rh_u, ra_u, pl_u, 350.0, False),
+        ("Rolling unpen_home (250)", rh_u, ra_u, pl_u, 250.0, False),
+        ("Rolling unpen_home (350, split_eps)", rh_u, ra_u, pl_u, 350.0, True),
+    ):
+        n_te = len(te_df)
+        pml = np.zeros(n_te); ph2 = np.zeros(n_te); pa2 = np.zeros(n_te)
+        lh_out = np.zeros(n_te); la_out = np.zeros(n_te); tau_last = eps_last = 0.0
+        if lbl.startswith("Static"):
+            cc = _fit_side_cal(r_h[:sp], r_a[:sp], p_l[:sp], yw_all[:sp], yo_all[:sp], hs_all[:sp], as_all[:sp], cal_decay=dec, split_eps=s_ep)
+            pml, ph2, pa2, lh_out, la_out = _apply_side_cal(r_h[sp:], r_a[sp:], p_l[sp:], cc)
+            tau_last, eps_last = cc["tau"], 0.5 * (cc["eh"] + cc["ea"])
+        else:
+            for start in range(sp, len(sub), 150):
+                end = min(start + 150, len(sub))
+                cc = _fit_side_cal(r_h[:start], r_a[:start], p_l[:start], yw_all[:start], yo_all[:start], hs_all[:start], as_all[:start], cal_decay=dec, split_eps=s_ep)
+                a1, a2, a3, a4, a5 = _apply_side_cal(r_h[start:end], r_a[start:end], p_l[start:end], cc)
+                pml[start-sp:end-sp], ph2[start-sp:end-sp], pa2[start-sp:end-sp] = a1, a2, a3
+                lh_out[start-sp:end-sp], la_out[start-sp:end-sp] = a4, a5
+                tau_last, eps_last = cc["tau"], 0.5 * (cc["eh"] + cc["ea"])
+        ca, cb = _calib_a_b(yw_te, pml)
+        hb = (pml.mean() - yw_te.mean()) * 100.0
+        lines.append(f"| {lbl} | `{_bce(yw_te, pml):.4f}` | `{brier_score_loss(yw_te, pml):.4f}` | `({ca},{cb})` | {hb:+.2f}pp | `{brier_score_loss(((hs_te-as_te)>=2).astype(int), ph2):.4f}/{brier_score_loss(((as_te-hs_te)>=2).astype(int), pa2):.4f}` |")
+        if lbl == "Rolling unpen_home (350)":
+            best_roll_p = (pml, ph2, pa2, lh_out, la_out, tau_last, eps_last)
+
+    assert best_roll_p is not None
+    pml_v20, ph2_v20, pa2_v20, lh_v20, la_v20, tau_v20, eps_v20 = best_roll_p
+
+    # 2. Exact OT-Adjusted Score-Grid Totals vs Plain Poisson vs NegBin
+    lines.extend(["", "## 2. Totals Distribution Battle (Same Unseen Holdout, Zero Leakage)", ""])
+    tot_tr = hs_all[:sp] + as_all[:sp]
+    rw_t = np.exp(-np.arange(sp - 1, -1, -1, dtype=float) / 450.0); rw_t /= np.mean(rw_t)
+    reg_sum_tr = rh_u[:sp] + ra_u[:sp]
+    obs_ratio = float(np.clip(np.average(tot_tr, weights=rw_t) / np.average(reg_sum_tr, weights=rw_t), 0.95, 1.15))
+
+    def _eval_tot_pmf(pmf_te: np.ndarray, lbl: str) -> Tuple[str, np.ndarray, np.ndarray]:
+        p55 = _probs_from_pmf(pmf_te, 5.5)
+        p60 = _probs_from_pmf(pmf_te, 6.0)
+        p65 = _probs_from_pmf(pmf_te, 6.5)
+        ll55 = _bce((tot_te > 5.5).astype(float), p55)
+        ll60 = _bce((tot_te[m60] > 6.0).astype(float), p60[m60])
+        ll65 = _bce((tot_te > 6.5).astype(float), p65)
+        exp_m = (pmf_te * np.arange(pmf_te.shape[1])[None, :]).sum(axis=1)
+        row = f"| **{lbl}** | `{(ll55+ll60+ll65)/3:.4f}` | `{ll55:.4f}` | `{ll60:.4f}` | `{ll65:.4f}` | `{exp_m.mean()-tot_te.mean():+.3f}g` | {p55.mean()*100:.1f}% vs {(tot_te>5.5).mean()*100:.1f}% | {p65.mean()*100:.1f}% vs {(tot_te>6.5).mean()*100:.1f}% |"
+        return row, p55, p65
+
+    # Compare NegBin, Plain Poisson, Parity Grid, Physical Goalie-Pull Grid
+    t_arr = np.arange(26)
+    shift_tr = float(np.average(tot_tr - reg_sum_tr, weights=rw_t))
+    mu_te = np.clip(rh_u[sp:] + ra_u[sp:] + shift_tr, 3.5, 9.5)
+    pmf_nb = nbinom.pmf(t_arr[None, :], mu_te[:, None] / 0.275, 1.0 / 1.275); pmf_nb /= pmf_nb.sum(axis=1, keepdims=True)
+    pmf_po = poisson.pmf(t_arr[None, :], mu_te[:, None]); pmf_po /= pmf_po.sum(axis=1, keepdims=True)
+    # Match exact weighted mean total for Parity & Physical grids
+    pmf_par_raw = _ot_adjusted_total_pmf(rh_u[:sp], ra_u[:sp], tau_v20, eps_v20, scale=1.0, mode="parity")
+    par_scale = float(np.clip(np.average(tot_tr, weights=rw_t) / np.average((pmf_par_raw * t_arr[None, :]).sum(axis=1), weights=rw_t), 0.90, 1.15))
+    pmf_par = _ot_adjusted_total_pmf(rh_u[sp:], ra_u[sp:], tau_v20, eps_v20, scale=par_scale, mode="parity")
+
+    pmf_phy_raw = _ot_adjusted_total_pmf(rh_u[:sp], ra_u[:sp], tau_v20, eps_v20, scale=1.0, mode="physical")
+    phy_scale = float(np.clip(np.average(tot_tr, weights=rw_t) / np.average((pmf_phy_raw * t_arr[None, :]).sum(axis=1), weights=rw_t), 0.90, 1.15))
+    pmf_phy = _ot_adjusted_total_pmf(rh_u[sp:], ra_u[sp:], tau_v20, eps_v20, scale=phy_scale, mode="physical")
+
+    # Also test Physical OT Grid with rolling mean scale (every 150 games)
+    pmf_phy_r = np.zeros((len(te_df), 26))
+    for start in range(sp, len(sub), 150):
+        end = min(start + 150, len(sub))
+        rwt = np.exp(-np.arange(start - 1, -1, -1, dtype=float) / 450.0); rwt /= np.mean(rwt)
+        raw_p = _ot_adjusted_total_pmf(rh_u[:start], ra_u[:start], tau_v20, eps_v20, scale=1.0, mode="physical")
+        sc_p = float(np.clip(np.average(hs_all[:start] + as_all[:start], weights=rwt) / np.average((raw_p * t_arr[None, :]).sum(axis=1), weights=rwt), 0.90, 1.15))
+        pmf_phy_r[start-sp:end-sp] = _ot_adjusted_total_pmf(rh_u[start:end], ra_u[start:end], tau_v20, eps_v20, scale=sc_p, mode="physical")
+
+    r_nb, _, _ = _eval_tot_pmf(pmf_nb, "NegBin (disp=1.275)")
+    r_po, _, _ = _eval_tot_pmf(pmf_po, "Plain Poisson (disp=1.0)")
+    r_pa, _, _ = _eval_tot_pmf(pmf_par, "Parity Grid (static scale)")
+    r_ph, _, _ = _eval_tot_pmf(pmf_phy, "Physical OT Grid (static)")
+    r_pr, p55_v20, p65_v20 = _eval_tot_pmf(pmf_phy_r, "Physical OT Grid (rolling)")
+
+    lines.extend([
+        "| Distribution | Avg LL | 5.5 LL | 6.0 LL | 6.5 LL | Bias | O5.5 Pred vs Act | O6.5 Pred vs Act |",
+        "| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |",
+        r_nb, r_po, r_pa, r_ph, r_pr,
+        "",
+        "**Exact PMF Check (`T=0..11+`, Actual vs. NegBin vs. Physical OT Grid):**",
+        "| Goals | Actual% | NegBin% | Phys OT Grid% | OT Diff |",
+        "| :---: | :---: | :---: | :---: | :---: |",
+    ])
+    for g_val in range(0, 12):
+        if g_val < 11:
+            act_p = float((tot_te == g_val).mean()) * 100.0
+            nb_p = float(pmf_nb[:, g_val].mean()) * 100.0
+            ot_p = float(pmf_phy_r[:, g_val].mean()) * 100.0
+            gl = str(g_val)
+        else:
+            act_p = float((tot_te >= 11).mean()) * 100.0
+            nb_p = float(pmf_nb[:, 11:].sum(axis=1).mean()) * 100.0
+            ot_p = float(pmf_phy_r[:, 11:].sum(axis=1).mean()) * 100.0
+            gl = "11+"
+        lines.append(f"| {gl} | {act_p:.1f}% | {nb_p:.1f}% | {ot_p:.1f}% | {ot_p - act_p:+.1f}pp |")
+
+    # 3. Real Closing-Odds Validation on Modern Holdout (v20)
+    ym, prm, pmm, yp, prp, pmp, yt, prt, pmt = [], [], [], [], [], [], [], [], []
+    for i, (_, r) in enumerate(te_df.iterrows()):
+        hs, as_ = espn_client.safe_int(r.get("home_score")), espn_client.safe_int(r.get("away_score"))
+        if hs is None or as_ is None or hs == as_: continue
+        hnv, _ = project.devig_two_way(project.american_to_implied_prob(espn_client.parse_american_odds(r.get("home_ml"))), project.american_to_implied_prob(espn_client.parse_american_odds(r.get("away_ml"))))
+        if hnv is not None: ym.append(1 if hs > as_ else 0); prm.append(float(pml_v20[i])); pmm.append(hnv)
+        hsp = espn_client.safe_float(r.get("home_spread"))
+        hpnv, _ = project.devig_two_way(project.american_to_implied_prob(espn_client.parse_american_odds(r.get("home_spread_odds"))), project.american_to_implied_prob(espn_client.parse_american_odds(r.get("away_spread_odds"))))
+        if hsp is not None and abs(abs(hsp) - 1.5) < 1e-4 and hpnv is not None:
+            yp.append(1 if ((hs - as_) + hsp > 0) else 0); prp.append(float(ph2_v20[i] if hsp < 0 else (1.0 - pa2_v20[i]))); pmp.append(hpnv)
+        tl_v = espn_client.safe_float(r.get("total_line"))
+        onv, _ = project.devig_two_way(project.american_to_implied_prob(espn_client.parse_american_odds(r.get("over_odds"))), project.american_to_implied_prob(espn_client.parse_american_odds(r.get("under_odds"))))
+        if tl_v is not None and tl_v in (5.5, 6.5) and onv is not None:
+            yt.append(1 if (hs + as_) > tl_v else 0); prt.append(float(p55_v20[i] if tl_v == 5.5 else p65_v20[i])); pmt.append(onv)
+
+    lines.extend(["", "## 3. `v20` vs. DraftKings Closing Odds (Modern Holdout)", "", "| Market | n | v20 Raw LL | DK No-Vig LL | Optimal `w*` | Blended LL |", "| :--- | :---: | :---: | :---: | :---: | :---: |"])
+    for lbl, yy, pr, pm in (("Moneyline", ym, prm, pmm), ("Puck Line ±1.5", yp, prp, pmp), ("Totals (OT Grid)", yt, prt, pmt)):
+        bw, bll, rll, mll = _optimal_w_mkt(np.array(yy, dtype=float), np.array(pr), np.array(pm))
+        lines.append(f"| {lbl} | {len(yy)} | `{rll}` | `{mll}` | **`{bw}`** | `{bll}` |")
+
+    pl_tot_85 = _sim_market_generic(te_df, ph2_v20, pa2_v20, p55_v20, p65_v20, 0.85, 0.90)
+    lines.extend(["", f"**`v20` High-Shrink Check (PL `w=0.85`, OT-Grid Tot `w=0.90`):** PL `{pl_tot_85['pl'][0]}-{pl_tot_85['pl'][1]} ({pl_tot_85['pl'][2]:+.2f}u)` · Totals `{pl_tot_85['tot'][0]}-{pl_tot_85['tot'][1]} ({pl_tot_85['tot'][2]:+.2f}u)`", ""])
+
+    # 4. ML Deep-Dive: Execution Fee Modes & Price Bands (Modern Holdout)
+    lines.extend(["## 4. Moneyline Deep-Dive (`w_ml = 0.55`, Modern Holdout n=1,412)", "", "| Execution Mode | Bets | W–L | Net Units | ROI% | z-score |", "| :--- | :---: | :---: | :---: | :---: | :---: |"])
+    for fm, lbl in (("maker0", "PMUS Maker ($0)"), ("kal_mk", "Kalshi ML Maker (0.0175)"), ("dk", "DraftKings Close"), ("kal_tk", "Kalshi Taker (0.07)"), ("pmus_tk", "PMUS Taker (0.11)")):
+        s = _sim_ml_slice(te_df, pml_v20, 0.55, fee_mode=fm)
+        lines.append(f"| {lbl} | {s['n']} | {s['w']}-{s['l']} | `{s['pnl']:+.2f}u` | `{s['roi']:+.1f}%` | `{s['z']:+.2f}σ` |")
+
+    lines.extend(["", "**ML Breakdown by Price Band (`w_ml = 0.55`, DK Close):**", "| Price Band | Bets | W–L | Net Units | ROI% | z-score |", "| :--- | :---: | :---: | :---: | :---: | :---: |"])
+    for pb, lbl in (("dog", "Dogs (+100+)"), ("coin", "Pick'em (-130..-100)"), ("sfav", "Small Fav (-175..-131)"), ("bfav", "Big Fav (<-176)")):
+        s = _sim_ml_slice(te_df, pml_v20, 0.55, fee_mode="dk", price_band=pb)
+        lines.append(f"| {lbl} | {s['n']} | {s['w']}-{s['l']} | `{s['pnl']:+.2f}u` | `{s['roi']:+.1f}%` | `{s['z']:+.2f}σ` |")
+
+    # 5. Multi-Season ML Replication Across ALL Real Odds (2024 + 2026 + 2027)
+    print("[audit] Running 3-season ML replication across 2024-2027...")
+    rh_a, ra_a, pl_a = _run_oof_preds(post, unpen_home=True, n_splits=8)
+    ok_a = (~np.isnan(rh_a)) & (~np.isnan(ra_a)) & (~np.isnan(pl_a))
+    sub_a = post.loc[ok_a].reset_index(drop=True)
+    rh_a, ra_a, pl_a = rh_a[ok_a], ra_a[ok_a], pl_a[ok_a]
+    yw_a = pd.to_numeric(sub_a["home_winner"], errors="coerce").fillna(0).to_numpy(dtype=int)
+    yo_a = pd.to_numeric(sub_a["is_ot_so"], errors="coerce").fillna(0).to_numpy(dtype=float)
+    hs_a = pd.to_numeric(sub_a["home_score"], errors="coerce").to_numpy(dtype=float)
+    as_a = pd.to_numeric(sub_a["away_score"], errors="coerce").to_numpy(dtype=float)
+
+    pml_a = np.full(len(sub_a), np.nan)
+    for start in range(450, len(sub_a), 150):
+        end = min(start + 150, len(sub_a))
+        cc = _fit_side_cal(rh_a[:start], ra_a[:start], pl_a[:start], yw_a[:start], yo_a[:start], hs_a[:start], as_a[:start], cal_decay=350.0)
+        pml_a[start:end], _, _, _, _ = _apply_side_cal(rh_a[start:end], ra_a[start:end], pl_a[start:end], cc)
+
+    lines.extend(["", "## 5. Multi-Season ML Replication (`2024`, `2026`, `2027` Real Closing Odds)", "", "| Season | Odds Games | Raw LL | DK No-Vig LL | `w*` | Blend LL | DK Bets (`w=0.55`) | Net Units | ROI% | z-score |", "| :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |"])
+    comb_idx = []
+    for szn in (2024, 2026, 2027):
+        smask = (pd.to_numeric(sub_a["season"]) == szn) & (~np.isnan(pml_a))
+        if smask.sum() < 50:
+            continue
+        sdf = sub_a.loc[smask].reset_index(drop=True)
+        spml = pml_a[smask]
+        yy, pr, pm = [], [], []
+        for i, (_, r) in enumerate(sdf.iterrows()):
+            hs, as_ = espn_client.safe_int(r.get("home_score")), espn_client.safe_int(r.get("away_score"))
+            hnv, _ = project.devig_two_way(project.american_to_implied_prob(espn_client.parse_american_odds(r.get("home_ml"))), project.american_to_implied_prob(espn_client.parse_american_odds(r.get("away_ml"))))
+            if hs is not None and as_ is not None and hs != as_ and hnv is not None:
+                yy.append(1 if hs > as_ else 0); pr.append(float(spml[i])); pm.append(hnv)
+        if len(yy) < 50:
+            continue
+        bw, bll, rll, mll = _optimal_w_mkt(np.array(yy, dtype=float), np.array(pr), np.array(pm))
+        sl = _sim_ml_slice(sdf, spml, 0.55, fee_mode="dk")
+        lines.append(f"| {szn} | {len(yy)} | `{rll}` | `{mll}` | `{bw}` | `{bll}` | {sl['w']}-{sl['l']} | `{sl['pnl']:+.2f}u` | `{sl['roi']:+.1f}%` | `{sl['z']:+.2f}σ` |")
+        comb_idx.extend(sub_a.index[smask].tolist())
+
+    if comb_idx:
+        cdf = sub_a.loc[comb_idx].reset_index(drop=True)
+        cpml = pml_a[comb_idx]
+        yy, pr, pm = [], [], []
+        for i, (_, r) in enumerate(cdf.iterrows()):
+            hs, as_ = espn_client.safe_int(r.get("home_score")), espn_client.safe_int(r.get("away_score"))
+            hnv, _ = project.devig_two_way(project.american_to_implied_prob(espn_client.parse_american_odds(r.get("home_ml"))), project.american_to_implied_prob(espn_client.parse_american_odds(r.get("away_ml"))))
+            if hs is not None and as_ is not None and hs != as_ and hnv is not None:
+                yy.append(1 if hs > as_ else 0); pr.append(float(cpml[i])); pm.append(hnv)
+        bw, bll, rll, mll = _optimal_w_mkt(np.array(yy, dtype=float), np.array(pr), np.array(pm))
+        sl = _sim_ml_slice(cdf, cpml, 0.55, fee_mode="dk")
+        sl_mk = _sim_ml_slice(cdf, cpml, 0.55, fee_mode="maker0")
+        lines.append(f"| **ALL** | **{len(yy)}** | `{rll}` | `{mll}` | **`{bw}`** | **`{bll}`** | **{sl['w']}-{sl['l']}** | **`{sl['pnl']:+.2f}u`** | **`{sl['roi']:+.1f}%`** | **`{sl['z']:+.2f}σ`** |")
+        lines.extend(["", f"**3-Season Combined ML at Maker `$0` (`w=0.55`):** `{sl_mk['w']}-{sl_mk['l']}` · **`{sl_mk['pnl']:+.2f}u`** (**`{sl_mk['roi']:+.1f}%` ROI**, **`{sl_mk['z']:+.2f}σ`**)"])
+
+    OUT_PATH.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    print(f"[audit] Round-2 report written to {OUT_PATH}.")
+
+
+if __name__ == "__main__":
+    main()
+```
+
+
+================================================================================
+FILE: probe_props.py
+================================================================================
+
+```python
+from __future__ import annotations
+
+import time
+from concurrent.futures import ThreadPoolExecutor, as_completed
+from datetime import datetime, timezone
+from typing import Any, Dict, List, Optional, Tuple
+from zoneinfo import ZoneInfo
+
+import numpy as np
+import pandas as pd
+import requests
+
+import config
+import espn_client
+import exchanges
+
+OUT_PATH = config.REPORTS_DIR / "PROP_LIQUIDITY_PROBE.md"
+ET_ZONE = ZoneInfo(config.TZ_ET)
+
+_HEADERS = {
+    "User-Agent": "NHLQuantDesk/1.0 (+https://github.com)",
+    "Accept": "application/json",
+}
+_KAL_BASE = config.KALSHI_API_BASE
+
+_FALLBACK_NHL_SERIES = [
+    "KXNHLGAME", "KXNHLSPREAD", "KXNHLTOTAL",
+    "KXNHLSAVE", "KXNHLSAVES", "KXNHLPTS", "KXNHLPOINTS",
+    "KXNHLGOAL", "KXNHLGOALS", "KXNHLANYTIME", "KXNHL1GOAL",
+    "KXNHLAST", "KXNHLASSISTS", "KXNHLSOG", "KXNHLSHOTS",
+    "KXNHLOT", "KXNHL3WAY", "KXNHLF10G", "KXNHL1P", "KXNHL1PTOTAL",
+    "KXNHLTEAMTOTAL", "KXNHLTT", "KXNHLPP",
+]
+
+_PMUS_TARGET_TYPES = (
+    "hockey_game_overtime",
+    "hockey_team_regulation_winner",
+    "hockey_team_total_goals",
+    "hockey_team_saves",
+    "hockey_player_points",
+    "hockey_player_assists",
+    "hockey_player_goals",
+)
+
+
+def _get_json(url: str, params: Optional[Dict[str, Any]] = None) -> Optional[Dict[str, Any]]:
+    try:
+        r = requests.get(url, params=params, headers=_HEADERS, timeout=config.REQUEST_TIMEOUT)
+        if r.status_code != 200:
+            return None
+        d = r.json()
+        return d if isinstance(d, dict) else None
+    except Exception:
+        return None
+
+
+def _discover_nhl_series() -> List[Dict[str, str]]:
+    found: Dict[str, Dict[str, str]] = {}
+    for cat in ("Sports", None):
+        cursor = ""
+        for _ in range(10):
+            params: Dict[str, Any] = {"limit": 500}
+            if cat:
+                params["category"] = cat
+            if cursor:
+                params["cursor"] = cursor
+            payload = _get_json(f"{_KAL_BASE}/series", params=params)
+            if not payload:
+                break
+            batch = payload.get("series") or payload.get("data") or []
+            if not isinstance(batch, list) or not batch:
+                break
+            for s in batch:
+                if not isinstance(s, dict):
+                    continue
+                tk = str(s.get("ticker") or "").upper()
+                title = str(s.get("title") or "")
+                if "NHL" in tk or "HOCKEY" in tk or "NHL" in title.upper():
+                    found[tk] = {"ticker": tk, "title": title, "freq": str(s.get("frequency") or "")}
+            cursor = str(payload.get("cursor") or "")
+            if not cursor:
+                break
+        if found:
+            break
+
+    for tk in _FALLBACK_NHL_SERIES:
+        found.setdefault(tk, {"ticker": tk, "title": "", "freq": ""})
+    return sorted(found.values(), key=lambda x: x["ticker"])
+
+
+def _fetch_open_events(series_ticker: str) -> List[Dict[str, Any]]:
+    events: List[Dict[str, Any]] = []
+    cursor = ""
+    for _ in range(4):
+        params: Dict[str, Any] = {
+            "series_ticker": series_ticker,
+            "status": "open",
+            "with_nested_markets": "true",
+            "limit": 200,
+        }
+        if cursor:
+            params["cursor"] = cursor
+        payload = _get_json(f"{_KAL_BASE}/events", params=params)
+        if not payload:
+            break
+        batch = payload.get("events") or []
+        if not isinstance(batch, list) or not batch:
+            break
+        events.extend(x for x in batch if isinstance(x, dict))
+        cursor = str(payload.get("cursor") or "")
+        if not cursor:
+            break
+    return events
+
+
+def _px(val: Any) -> Optional[float]:
+    f = espn_client.safe_float(val)
+    return float(f) if (f is not None and 0.0 < f < 1.0) else None
+
+
+def _fp(val: Any) -> float:
+    f = espn_client.safe_float(val)
+    return float(f) if (f is not None and f >= 0.0) else 0.0
+
+
+def _analyze_kalshi_series(series_meta: Dict[str, str]) -> Optional[Dict[str, Any]]:
+    tk = series_meta["ticker"]
+    events = _fetch_open_events(tk)
+    if not events:
+        return None
+
+    markets_rows: List[Dict[str, Any]] = []
+    fee_types = set()
+    for ev in events:
+        ev_title = str(ev.get("title") or "")
+        ev_tk = str(ev.get("event_ticker") or "")
+        for mk in ev.get("markets") or []:
+            if not isinstance(mk, dict):
+                continue
+            if str(mk.get("status") or "active").lower() not in ("active", "open", "initialized", ""):
+                continue
+            yb = _px(mk.get("yes_bid_dollars"))
+            ya = _px(mk.get("yes_ask_dollars"))
+            nb = _px(mk.get("no_bid_dollars"))
+            na = _px(mk.get("no_ask_dollars"))
+            if yb is None and na is not None:
+                yb = round(1.0 - na, 4)
+            if ya is None and nb is not None:
+                ya = round(1.0 - nb, 4)
+
+            sp_c = round((ya - yb) * 100.0, 1) if (yb is not None and ya is not None and ya >= yb) else None
+            markets_rows.append({
+                "ticker": str(mk.get("ticker") or ""),
+                "label": str(mk.get("yes_sub_title") or mk.get("title") or "").strip(),
+                "strike": str(mk.get("floor_strike") or ""),
+                "yb": yb,
+                "ya": ya,
+                "spread_c": sp_c,
+                "bid_sz": _fp(mk.get("yes_bid_size_fp")),
+                "ask_sz": _fp(mk.get("yes_ask_size_fp")),
+                "vol24": _fp(mk.get("volume_24h_fp")),
+                "oi": _fp(mk.get("open_interest_fp")),
+                "ev_title": ev_title,
+                "event": ev_tk,
+            })
+            fee_types.add(str(mk.get("fee_type") or "?"))
+
+    if not markets_rows:
+        return None
+
+    df = pd.DataFrame(markets_rows)
+    quoted = df[pd.to_numeric(df["spread_c"], errors="coerce").notna()].copy()
+    tight_4 = int((quoted["spread_c"] <= 4.0).sum()) if not quoted.empty else 0
+    tight_6 = int((quoted["spread_c"] <= 6.0).sum()) if not quoted.empty else 0
+    med_sp = round(float(quoted["spread_c"].median()), 1) if not quoted.empty else None
+    p25_sp = round(float(quoted["spread_c"].quantile(0.25)), 1) if not quoted.empty else None
+    med_sz = round(float(np.minimum(quoted["bid_sz"], quoted["ask_sz"]).median()), 0) if not quoted.empty else 0.0
+    top_samples = df.sort_values(by=["vol24", "oi", "spread_c"], ascending=[False, False, True], na_position="last").head(6).to_dict("records")
+
+    return {
+        "ticker": tk,
+        "title": series_meta["title"] or (events[0].get("title") or ""),
+        "n_events": len(events),
+        "n_markets": len(df),
+        "n_quoted": len(quoted),
+        "tight_4": tight_4,
+        "tight_6": tight_6,
+        "med_spread_c": med_sp,
+        "p25_spread_c": p25_sp,
+        "med_top_sz": int(med_sz),
+        "vol24_sum": int(round(df["vol24"].sum())),
+        "oi_sum": int(round(df["oi"].sum())),
+        "fee_types": ", ".join(sorted(fee_types)),
+        "samples": top_samples,
+    }
+
+
+def _pmus_bbo_detail(slug: str) -> Optional[Dict[str, float]]:
+    time.sleep(0.06)
+    d = _get_json(f"{config.PMUS_API_BASE}/v1/markets/{slug}/bbo")
+    if not d:
+        return None
+    md = d.get("marketData") if isinstance(d.get("marketData"), dict) else d
+    yb = exchanges._valid_px(md.get("bestBid"))
+    ya = exchanges._valid_px(md.get("bestAsk"))
+    book = exchanges._normalize_book_pair(yb, ya, None, None)
+    if not book:
+        return None
+    bsz = _fp(md.get("bestBidSize") or md.get("bidSize") or (md.get("bestBid", {}).get("size") if isinstance(md.get("bestBid"), dict) else 0))
+    asz = _fp(md.get("bestAskSize") or md.get("askSize") or (md.get("bestAsk", {}).get("size") if isinstance(md.get("bestAsk"), dict) else 0))
+    return {**book, "bid_sz": bsz, "ask_sz": asz}
+
+
+def _probe_pmus_props_bbo(today_et: str) -> List[str]:
+    listing = _get_json(f"{config.PMUS_API_BASE}/v2/leagues/nhl/events", params={"limit": 100, "active": "true", "closed": "false"})
+    if not listing:
+        return ["*PMUS `/v2/leagues/nhl/events` returned empty.*"]
+    raw_evs = listing.get("events") or listing.get("data") or []
+    evs = []
+    for e in raw_evs:
+        if not isinstance(e, dict):
+            continue
+        d_et, away, home, slug = exchanges._pmus_parse_event_key(e)
+        if slug and d_et >= today_et:
+            evs.append((d_et, away, home, slug))
+    evs.sort()
+    sample_evs = evs[:3]
+    if not sample_evs:
+        return [f"*No upcoming PMUS events found (raw={len(raw_evs)}).*"]
+
+    to_fetch: List[Tuple[str, str, str, float]] = []
+    for _, _, _, ev_sl in sample_evs:
+        time.sleep(0.06)
+        ev_d = _get_json(f"{config.PMUS_API_BASE}/v1/events/slug/{ev_sl}", params={"groups": "true"})
+        if not ev_d:
+            continue
+        per_type_count: Dict[str, int] = {}
+        for mk in exchanges._pmus_collect_markets(ev_d):
+            if mk.get("closed") is True or mk.get("active") is False:
+                continue
+            smt = str(mk.get("sportsMarketType") or mk.get("sportsMarketTypeV2") or mk.get("marketType") or "").lower()
+            if smt not in _PMUS_TARGET_TYPES:
+                continue
+            if per_type_count.get(smt, 0) >= 6:
+                continue
+            sl = str(mk.get("slug") or "")
+            if not sl:
+                continue
+            per_type_count[smt] = per_type_count.get(smt, 0) + 1
+            q = str(mk.get("question") or mk.get("title") or sl)[:58]
+            fc = exchanges._pmus_fee_coef(mk)
+            to_fetch.append((smt, sl, q, fc))
+
+    if not to_fetch:
+        return [f"*Sampled {len(sample_evs)} PMUS events, 0 target prop markets found.*"]
+
+    bbo_map: Dict[str, Dict[str, float]] = {}
+    with ThreadPoolExecutor(max_workers=3) as ex:
+        futs = {ex.submit(_pmus_bbo_detail, item[1]): item[1] for item in to_fetch}
+        for fut in as_completed(futs):
+            sl = futs[fut]
+            try:
+                res = fut.result()
+                if res:
+                    bbo_map[sl] = res
+            except Exception:
+                continue
+
+    by_type: Dict[str, List[Dict[str, Any]]] = {}
+    for smt, sl, q, fc in to_fetch:
+        bk = bbo_map.get(sl)
+        row = {
+            "slug": sl, "q": q, "fee_coef": fc,
+            "yb": bk["yes_bid"] if bk else None,
+            "ya": bk["yes_ask"] if bk else None,
+            "sp_c": round(bk["spread"] * 100.0, 1) if bk else None,
+            "bsz": int(bk["bid_sz"]) if bk else 0,
+            "asz": int(bk["ask_sz"]) if bk else 0,
+        }
+        by_type.setdefault(smt, []).append(row)
+
+    lines = [
+        f"Sampled **{len(sample_evs)}** upcoming PMUS NHL games (`{', '.join(s[3] for s in sample_evs)}`):",
+        "",
+        "| Prop Type (`sportsMarketType`) | Checked | Quoted | ≤4¢ | ≤6¢ | Med Spread | Taker Coef |",
+        "| :--- | :---: | :---: | :---: | :---: | :---: | :---: |",
+    ]
+    for smt in _PMUS_TARGET_TYPES:
+        rows = by_type.get(smt, [])
+        if not rows:
+            continue
+        q_rows = [r for r in rows if r["sp_c"] is not None]
+        t4 = sum(1 for r in q_rows if r["sp_c"] <= 4.0)
+        t6 = sum(1 for r in q_rows if r["sp_c"] <= 6.0)
+        msp = f"{np.median([r['sp_c'] for r in q_rows]):.1f}¢" if q_rows else "—"
+        fc_s = f"{rows[0]['fee_coef']:.2f}"
+        lines.append(f"| `{smt}` | {len(rows)} | {len(q_rows)} | **{t4}** | {t6} | {msp} | `{fc_s}` |")
+
+    lines.extend(["", "### Sample Live PMUS Prop Order Books", "", "| Type | Sample Question | Bid / Ask | Spread |", "| :--- | :--- | :---: | :---: |"])
+    for smt in _PMUS_TARGET_TYPES:
+        q_rows = sorted([r for r in by_type.get(smt, []) if r["sp_c"] is not None], key=lambda x: x["sp_c"])
+        for r in q_rows[:3]:
+            yb_s = f"{int(round(r['yb'] * 100))}¢" if r["yb"] is not None else "—"
+            ya_s = f"{int(round(r['ya'] * 100))}¢" if r["ya"] is not None else "—"
+            lines.append(f"| `{smt.replace('hockey_', '')}` | {r['q']} | `{yb_s}/{ya_s}` | {r['sp_c']:.1f}¢ |")
+    return lines
+
+
+def main() -> None:
+    config.ensure_directories()
+    now_utc = datetime.now(timezone.utc).isoformat()[:19]
+    now_et_dt = datetime.now(ET_ZONE)
+    now_et = now_et_dt.strftime("%Y-%m-%d %H:%M ET")
+    today_et = now_et_dt.strftime("%Y-%m-%d")
+    print(f"[probe] Scanning Kalshi + Polymarket US NHL props ({now_et})...")
+
+    series_list = _discover_nhl_series()
+    results = [res for sm in series_list if (res := _analyze_kalshi_series(sm))]
+    results.sort(key=lambda x: (x["vol24_sum"], x["tight_6"], x["n_markets"]), reverse=True)
+
+    lines = [
+        "# 🔎 NHL Props Liquidity & Spread Probe (Kalshi + PMUS)",
+        "",
+        f"**Run Time:** `{now_et}` (`{now_utc}Z`) | **Active Kalshi NHL Series:** `{len(results)}` (scanned `{len(series_list)}`)",
+        "",
+        "## 1. Kalshi Active NHL Series Summary",
+        "",
+        "| Series | Title | Events | Mkts | Quoted | ≤4¢ | ≤6¢ | Med Spread (p25) | Med Top Sz | 24h Vol | OI |",
+        "| :--- | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |",
+    ]
+    for r in results:
+        sp_s = f"{r['med_spread_c']}¢ ({r['p25_spread_c']}¢)" if r["med_spread_c"] is not None else "—"
+        lines.append(
+            f"| `{r['ticker']}` | {str(r['title'])[:28]} | {r['n_events']} | {r['n_markets']} | {r['n_quoted']} | "
+            f"**{r['tight_4']}** | {r['tight_6']} | {sp_s} | {r['med_top_sz']} | {r['vol24_sum']:,} | {r['oi_sum']:,} |"
+        )
+
+    prop_results = [r for r in results if r["ticker"] not in ("KXNHLGAME", "KXNHLSPREAD", "KXNHLTOTAL")]
+    if prop_results:
+        lines.extend(["", "## 2. Kalshi Sample Prop Contracts", ""])
+        for r in prop_results:
+            lines.extend([
+                f"### `{r['ticker']}` — {r['title']}",
+                "",
+                "| Ticker | Label (Strike) | Bid / Ask | Spread | Depth (B/A) | 24h Vol | OI |",
+                "| :--- | :--- | :---: | :---: | :---: | :---: | :---: |",
+            ])
+            for s in r["samples"]:
+                yb_f = espn_client.safe_float(s.get("yb"))
+                ya_f = espn_client.safe_float(s.get("ya"))
+                sp_f = espn_client.safe_float(s.get("spread_c"))
+                bsz = int(espn_client.safe_float(s.get("bid_sz")) or 0)
+                asz = int(espn_client.safe_float(s.get("ask_sz")) or 0)
+                v24 = int(espn_client.safe_float(s.get("vol24")) or 0)
+                oiv = int(espn_client.safe_float(s.get("oi")) or 0)
+                yb_s = f"{int(round(yb_f * 100))}¢" if yb_f is not None else "—"
+                ya_s = f"{int(round(ya_f * 100))}¢" if ya_f is not None else "—"
+                sp_s = f"{sp_f:.1f}¢" if sp_f is not None else "—"
+                stk_raw = str(s.get("strike") or "")
+                stk = f" ({stk_raw})" if stk_raw and stk_raw not in ("None", "nan", "") else ""
+                lines.append(f"| `{s['ticker']}` | {str(s.get('label') or '')[:36]}{stk} | `{yb_s}/{ya_s}` | {sp_s} | `{bsz}/{asz}` | {v24:,} | {oiv:,} |")
+            lines.append("")
+
+    lines.extend(["## 3. Polymarket US Live Prop Spreads & BBO Depth", ""])
+    lines.extend(_probe_pmus_props_bbo(today_et))
+
+    OUT_PATH.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    print(f"[probe] Saved liquidity report to {OUT_PATH}.")
+
+
+if __name__ == "__main__":
+    main()
+```
+
+
+================================================================================
+FILE: props_desk.py
+================================================================================
+
+```python
+from __future__ import annotations
+
+import re
+import time
+import unicodedata
+from concurrent.futures import ThreadPoolExecutor, as_completed
+from datetime import datetime, timezone
+from typing import Any, Dict, List, Optional, Tuple
+from zoneinfo import ZoneInfo
+
+import numpy as np
+import pandas as pd
+from scipy.special import expit, logit
+from scipy.stats import poisson
+from sklearn.linear_model import LogisticRegression
+from sklearn.preprocessing import StandardScaler
+
+import config
+import espn_client
+import exchanges
+import features
+import goalies
+import injuries
+import model
+import project
+
+ET_ZONE = ZoneInfo(config.TZ_ET)
+CT_ZONE = ZoneInfo(config.TZ_CT)
+
+PROPS_MD = config.REPORTS_DIR / "PROPS.md"
+PROPS_LOG_CSV = config.DATA_DIR / "props_log.csv"
+
+# Real-money-grade prop risk & edge parameters
+W_MKT_SKATER = 0.60         # 60% PMUS midpoint / 40% Quant skater model
+W_MKT_OT = 0.50             # 50% PMUS midpoint / 50% v20 p_reg_tie
+W_MKT_TEAM_TOT = 0.70       # 70% PMUS midpoint / 30% v20 OT-adjusted team PMF
+MIN_EV_MAKER = 0.035        # >= +3.5% $0-fee Maker EV at bid
+MIN_EDGE_VS_MID = 0.020     # >= +2.0pp real disagreement vs MID
+MAX_SPREAD_SKATER = 0.04
+MAX_SPREAD_TT = 0.04
+MAX_SPREAD_OT = 0.06
+MIN_ENTRY_PX = 0.12         # Avoid <12c lottery-tick & hidden-scratch noise
+MIN_PRIOR_GP = 8
+MAX_TEAM_GAMES_MISSED = 1   # Skip AHL/inactive players
+MIN_SKATER_MKT_MID = 0.10
+MAX_SKATER_PROB_GAP = 0.12
+NAIVE_UNPEN_SCALE = 5.0
+
+PROP_KELLY_FRAC = 0.10
+PROP_MIN_U = 0.15
+PROP_MAX_U = 0.75
+PROP_MAX_TICKETS = 10       # Strict top-10 daily card so heat never exceeds 2.50u
+PROP_DAY_CAP_U = 2.50
+PROP_READY_N = 150
+
+_FEAT_COLS_NH = [
+    "log_team_gf_mult", "log_toi_10g", "toi_trend",
+    "log_pp_10g", "pp_trend", "log_sog_10g", "sh_pct_eb",
+    "opp_xga", "opp_ga", "team_pp", "opp_pk",
+    "is_home", "team_b2b", "opp_b2b", "pos_is_d",
+]
+
+_STR_LOG_COLS = (
+    "game_id", "game_date_et", "away_team", "home_team", "market_type",
+    "entity", "side", "slug", "logged_utc", "final_state", "result",
+)
+_NUM_LOG_COLS = (
+    "line", "model_raw_prob", "mkt_mid", "shrunk_prob", "edge_vs_mid",
+    "bid_px", "ask_px", "entry_px", "entry_mid", "max_px", "stake_u",
+    "ev_maker", "ev_taker", "close_mid", "clv_prob", "actual_val", "pnl_u", "pnl_1u",
+)
+PROPS_LOG_COLS = [
+    "game_id", "game_date_et", "away_team", "home_team", "market_type",
+    "entity", "line", "side", "slug", "logged_utc",
+    "model_raw_prob", "mkt_mid", "shrunk_prob", "edge_vs_mid",
+    "bid_px", "ask_px", "entry_px", "entry_mid", "max_px", "stake_u",
+    "ev_maker", "ev_taker", "close_mid", "clv_prob",
+    "final_state", "actual_val", "result", "pnl_u", "pnl_1u",
+]
+
+
+def _coerce_log_dtypes(df: pd.DataFrame) -> pd.DataFrame:
+    out = df.copy()
+    for c in PROPS_LOG_COLS:
+        if c not in out.columns:
+            out[c] = pd.NA
+    out = out[PROPS_LOG_COLS].copy()
+    for c in _STR_LOG_COLS:
+        out[c] = out[c].astype(object)
+    for c in _NUM_LOG_COLS:
+        out[c] = pd.to_numeric(out[c], errors="coerce").astype("float64")
+    return out
+
+
+def _norm_name(s: Any) -> str:
+    txt = unicodedata.normalize("NFKD", str(s or "")).encode("ascii", "ignore").decode("ascii")
+    return " ".join(re.sub(r"[^a-zA-Z\s]", " ", txt).lower().split())
+
+
+def _get_json(url: str, params: Optional[Dict[str, Any]] = None) -> Optional[Dict[str, Any]]:
+    return exchanges._http_get_json(url, params=params, tag="")
+
+
+def _predict_skater_bundle(bundle: Dict[str, Any], X_df: pd.DataFrame, logit_naive: np.ndarray) -> np.ndarray:
+    Xn = bundle["scaler"].transform(X_df[_FEAT_COLS_NH].astype(float))
+    Xa = np.column_stack([Xn, logit_naive * NAIVE_UNPEN_SCALE])
+    return np.clip(bundle["clf"].predict_proba(Xa)[:, 1], 0.01, 0.99)
+
+
+def _prop_kelly_u(p_win: float, entry_px: float) -> float:
+    if entry_px <= 0.01 or entry_px >= 0.99:
+        return 0.0
+    b = (1.0 - entry_px) / entry_px
+    f_full = (p_win * b - (1.0 - p_win)) / b
+    if f_full <= 0.0:
+        return 0.0
+    clamped = float(np.clip(100.0 * PROP_KELLY_FRAC * f_full, PROP_MIN_U, PROP_MAX_U))
+    return float(np.clip(round(round(clamped / 0.05) * 0.05, 2), PROP_MIN_U, PROP_MAX_U))
+
+
+def _fit_skater_models(feat_df: pd.DataFrame) -> Tuple[Dict[str, Dict[str, Any]], Dict[Tuple[str, str], Dict[str, Any]]]:
+    if not config.PLAYER_LOGS_CSV.exists():
+        return {}, {}
+    pl = pd.read_csv(config.PLAYER_LOGS_CSV, dtype={"game_id": str, "athlete_id": str})
+    pl = pl[pd.to_numeric(pl["is_goalie"], errors="coerce").fillna(0) == 0].copy()
+    for c in ("toi_min", "pp_toi_min", "goals", "assists", "points", "sog"):
+        pl[c] = pd.to_numeric(pl[c], errors="coerce").fillna(0.0)
+    pl = pl[pl["toi_min"] > 0.5].copy()
+    pl["pos_is_d"] = (pl["position"].astype(str).str.upper() == "D").astype(float)
+    pl["is_home"] = (pl["home_away"].astype(str).str.lower() == "home").astype(float)
+    pl["game_date_et"] = pl["game_date_et"].astype(str)
+    pl["team_norm"] = pl["team"].apply(lambda x: config.normalize_team(abbr=x))
+    pl["name_norm"] = pl["player_name"].apply(_norm_name)
+    pl = pl.sort_values(["athlete_id", "game_date_et", "game_id"]).reset_index(drop=True)
+
+    team_recent_dts: Dict[str, List[str]] = {}
+    tg = pl[["team_norm", "game_id", "game_date_et"]].drop_duplicates(subset=["team_norm", "game_id"])
+    for tm, grp in tg.groupby("team_norm"):
+        team_recent_dts[str(tm)] = sorted(grp["game_date_et"].astype(str).tolist())
+
+    g = pl.groupby("athlete_id", sort=False)
+    pl["gp_prior"] = g.cumcount()
+    pl["g_pri"] = np.where(pl["pos_is_d"] > 0.5, 0.08, 0.22)
+    pl["a_pri"] = np.where(pl["pos_is_d"] > 0.5, 0.22, 0.30)
+    pl["p_pri"] = np.where(pl["pos_is_d"] > 0.5, 0.30, 0.52)
+
+    for col, sh, k_eb, pri_c in (("goals", "g", 16.0, "g_pri"), ("assists", "a", 12.0, "a_pri"), ("points", "p", 10.0, "p_pri")):
+        scum = g[col].transform(lambda s: s.shift(1).fillna(0.0).cumsum())
+        eb = (k_eb * pl[pri_c] + scum) / (k_eb + pl["gp_prior"])
+        ewm = g[col].transform(lambda s: s.shift(1).ewm(halflife=18.0, min_periods=1).mean()).fillna(pl[pri_c])
+        we = (pl["gp_prior"] / (pl["gp_prior"] + k_eb)).clip(0.0, 0.75)
+        pl[f"{sh}_rate"] = (1.0 - we) * eb + we * ewm
+        pl[f"y_{sh}_1p"] = (pl[col] >= 1.0).astype(int)
+
+    pl["sog_eb"] = (10.0 * 1.5 + g["sog"].transform(lambda s: s.shift(1).fillna(0.0).cumsum())) / (10.0 + pl["gp_prior"])
+    pl["sog_10g"] = g["sog"].transform(lambda s: s.shift(1).rolling(10, min_periods=1).mean()).fillna(pl["sog_eb"])
+    pl["toi_szn"] = g["toi_min"].transform(lambda s: s.shift(1).expanding(min_periods=1).mean()).fillna(14.0)
+    pl["toi_10g"] = g["toi_min"].transform(lambda s: s.shift(1).rolling(10, min_periods=1).mean()).fillna(pl["toi_szn"])
+    pl["toi_3g"] = g["toi_min"].transform(lambda s: s.shift(1).rolling(3, min_periods=1).mean()).fillna(pl["toi_10g"])
+    pl["toi_trend"] = (pl["toi_3g"] - pl["toi_szn"]).clip(-8.0, 8.0)
+    pl["pp_szn"] = g["pp_toi_min"].transform(lambda s: s.shift(1).expanding(min_periods=1).mean()).fillna(0.5)
+    pl["pp_10g"] = g["pp_toi_min"].transform(lambda s: s.shift(1).rolling(10, min_periods=1).mean()).fillna(pl["pp_szn"])
+    pl["pp_3g"] = g["pp_toi_min"].transform(lambda s: s.shift(1).rolling(3, min_periods=1).mean()).fillna(pl["pp_10g"])
+    pl["pp_trend"] = (pl["pp_3g"] - pl["pp_szn"]).clip(-4.0, 4.0)
+    pl["sh_pct_eb"] = (12.0 + g["goals"].transform(lambda s: s.shift(1).fillna(0.0).cumsum())) / (120.0 + g["sog"].transform(lambda s: s.shift(1).fillna(0.0).cumsum()))
+
+    snaps: Dict[Tuple[str, str], Dict[str, Any]] = {}
+    for aid, grp in pl.groupby("athlete_id", sort=False):
+        gp = len(grp)
+        if gp < MIN_PRIOR_GP:
+            continue
+        last = grp.iloc[-1]
+        team = str(last["team_norm"])
+        if not team:
+            continue
+        last_dt = str(last["game_date_et"])
+        if sum(1 for d in team_recent_dts.get(team, []) if d > last_dt) > MAX_TEAM_GAMES_MISSED:
+            continue
+        pos_d = float(last["pos_is_d"])
+        t10, t3, tszn = float(grp["toi_min"].tail(10).mean()), float(grp["toi_min"].tail(3).mean()), float(grp["toi_min"].mean())
+        p10, p3, pszn = float(grp["pp_toi_min"].tail(10).mean()), float(grp["pp_toi_min"].tail(3).mean()), float(grp["pp_toi_min"].mean())
+        rates: Dict[str, float] = {}
+        for col, sh, k_eb, pri_v in (("goals", "g", 16.0, 0.08 if pos_d > 0.5 else 0.22), ("assists", "a", 12.0, 0.22 if pos_d > 0.5 else 0.30), ("points", "p", 10.0, 0.30 if pos_d > 0.5 else 0.52)):
+            eb = (k_eb * pri_v + float(grp[col].sum())) / (k_eb + gp)
+            ewm = float(grp[col].ewm(halflife=18.0, min_periods=1).mean().iloc[-1])
+            we = min(gp / (gp + k_eb), 0.75)
+            rates[sh] = (1.0 - we) * eb + we * ewm
+        snaps[(team, str(last["name_norm"]))] = {
+            "athlete_id": str(aid), "player_name": str(last["player_name"]), "team": team,
+            "pos_is_d": pos_d, "gp": gp, "g_rate": rates["g"], "a_rate": rates["a"], "p_rate": rates["p"],
+            "toi_10g": t10, "toi_trend": float(np.clip(t3 - tszn, -8.0, 8.0)),
+            "pp_10g": p10, "pp_trend": float(np.clip(p3 - pszn, -4.0, 4.0)),
+            "sog_10g": float(grp["sog"].tail(10).mean()),
+            "sh_pct_eb": (12.0 + float(grp["goals"].sum())) / (120.0 + float(grp["sog"].sum())),
+        }
+
+    ctx_cols = [
+        "game_id", "h_att_sos_xgf_side", "h_def_sos_xga_side", "h_att_pp_pct_side", "h_def_pk_pct_side",
+        "h_att_is_b2b", "h_def_is_b2b", "h_def_sos_ga_side",
+        "a_att_sos_xgf_side", "a_def_sos_xga_side", "a_att_pp_pct_side", "a_def_pk_pct_side",
+        "a_att_is_b2b", "a_def_is_b2b", "a_def_sos_ga_side",
+    ]
+    ctx = feat_df[[c for c in ctx_cols if c in feat_df.columns]].drop_duplicates("game_id", keep="last")
+    tr = pl[pl["gp_prior"] >= MIN_PRIOR_GP].merge(ctx, on="game_id", how="inner")
+    is_h = tr["is_home"] > 0.5
+    tr["team_xgf"] = np.where(is_h, tr["h_att_sos_xgf_side"], tr["a_att_sos_xgf_side"])
+    tr["opp_xga"] = np.where(is_h, tr["h_def_sos_xga_side"], tr["a_def_sos_xga_side"])
+    tr["opp_ga"] = np.where(is_h, tr["h_def_sos_ga_side"], tr["a_def_sos_ga_side"])
+    tr["team_pp"] = np.where(is_h, tr["h_att_pp_pct_side"], tr["a_att_pp_pct_side"])
+    tr["opp_pk"] = np.where(is_h, tr["h_def_pk_pct_side"], tr["a_def_pk_pct_side"])
+    tr["team_b2b"] = np.where(is_h, tr["h_att_is_b2b"], tr["a_att_is_b2b"])
+    tr["opp_b2b"] = np.where(is_h, tr["h_def_is_b2b"], tr["a_def_is_b2b"])
+    gf_est = (0.5 * (tr["team_xgf"] + tr["opp_xga"]) + np.where(is_h, 0.08, -0.08) - 0.12 * tr["team_b2b"] + 0.08 * tr["opp_b2b"]).clip(1.6, 4.6)
+    tr["log_team_gf_mult"] = np.log((gf_est / 3.00).clip(0.60, 1.45))
+    tr["log_toi_10g"] = np.log(np.clip(tr["toi_10g"], 1.0, 35.0))
+    tr["log_pp_10g"] = np.log(np.clip(tr["pp_10g"] + 0.5, 0.5, 12.0))
+    tr["log_sog_10g"] = np.log(np.clip(tr["sog_10g"] + 0.5, 0.5, 10.0))
+
+    scaler = StandardScaler()
+    Xn = scaler.fit_transform(tr[_FEAT_COLS_NH].astype(float))
+    models_out: Dict[str, Dict[str, Any]] = {}
+    for sh, c_val in (("p", 0.05), ("a", 0.05), ("g", 0.03)):
+        z_nv = logit(np.clip(1.0 - np.exp(-np.clip(tr[f"{sh}_rate"].to_numpy(dtype=float), 0.01, 3.5)), 0.01, 0.99))
+        clf = LogisticRegression(C=c_val, max_iter=500)
+        clf.fit(np.column_stack([Xn, z_nv * NAIVE_UNPEN_SCALE]), tr[f"y_{sh}_1p"].to_numpy(dtype=int))
+        models_out[sh] = {"scaler": scaler, "clf": clf}
+    return models_out, snaps
+
+
+def _marginal_team_pmfs(lh: float, la: float, tau: float, eps: float) -> Tuple[np.ndarray, np.ndarray, float]:
+    k = np.arange(0, 11)
+    ph = poisson.pmf(k, lh); ph /= ph.sum()
+    pa = poisson.pmf(k, la); pa /= pa.sum()
+    g = np.outer(ph, pa)
+    margin = k[:, None] - k[None, :]
+    p_reg_h = float(g[margin >= 2].sum() + (1.0 - tau) * g[margin == 1].sum())
+    p_reg_a = float(g[margin <= -2].sum() + (1.0 - tau) * g[margin == -1].sum())
+    ot_h = float(np.clip(0.50 + config.OT_SKILL_TILT * (p_reg_h - p_reg_a), 0.38, 0.62))
+    ot_a = 1.0 - ot_h
+    p_tie = float(g[margin == 0].sum() + tau * (g[margin == 1].sum() + g[margin == -1].sum()))
+
+    pmf_h, pmf_a = np.zeros(16, dtype=float), np.zeros(16, dtype=float)
+    for i in range(11):
+        for j in range(11):
+            pij = float(g[i, j])
+            if i == j:
+                pmf_h[i + 1] += ot_h * pij; pmf_a[j] += ot_h * pij
+                pmf_h[i] += ot_a * pij; pmf_a[j + 1] += ot_a * pij
+            elif i - j == 1:
+                pmf_h[i] += (1.0 - eps - tau) * pij; pmf_a[j] += (1.0 - eps - tau) * pij
+                pmf_h[i + 1] += eps * pij; pmf_a[j] += eps * pij
+                pmf_h[i + 1] += ot_h * tau * pij; pmf_a[j + 1] += ot_h * tau * pij
+                pmf_h[i] += ot_a * tau * pij; pmf_a[j + 2] += ot_a * tau * pij
+            elif j - i == 1:
+                pmf_h[i] += (1.0 - eps - tau) * pij; pmf_a[j] += (1.0 - eps - tau) * pij
+                pmf_h[i] += eps * pij; pmf_a[j + 1] += eps * pij
+                pmf_h[i + 1] += ot_h * tau * pij; pmf_a[j + 1] += ot_h * tau * pij
+                pmf_h[i + 2] += ot_a * tau * pij; pmf_a[j] += ot_a * tau * pij
+            else:
+                pmf_h[i] += pij; pmf_a[j] += pij
+    pmf_h /= max(float(pmf_h.sum()), 1e-12)
+    pmf_a /= max(float(pmf_a.sum()), 1e-12)
+    return pmf_h, pmf_a, p_tie
+
+
+def _pmus_fetch_prop_bbo(slug: str) -> Optional[Dict[str, float]]:
+    time.sleep(0.05)
+    d = _get_json(f"{config.PMUS_API_BASE}/v1/markets/{slug}/bbo")
+    if not d:
+        return None
+    md = d.get("marketData") if isinstance(d.get("marketData"), dict) else d
+    return exchanges._normalize_book_pair(exchanges._valid_px(md.get("bestBid")), exchanges._valid_px(md.get("bestAsk")), None, None)
+
+
+def _match_player_snap(q: str, away: str, home: str, snaps: Dict[Tuple[str, str], Dict[str, Any]], out_names: set) -> Optional[Dict[str, Any]]:
+    m = re.match(r"^will\s+(.+?)\s+record\s+at\s+least\s+1\s+(?:point|points|assist|assists|goal|goals)", q.strip().lower())
+    if not m:
+        return None
+    p_norm = _norm_name(m.group(1))
+    if not p_norm or p_norm in out_names:
+        return None
+    for t in (away, home):
+        if (t, p_norm) in snaps:
+            return snaps[(t, p_norm)]
+    return None
+
+
+def _bayes_shrink(p_mod: float, p_mkt: float, w_mkt: float) -> float:
+    return float(np.clip(expit((1.0 - w_mkt) * logit(np.clip(p_mod, 0.005, 0.995)) + w_mkt * logit(np.clip(p_mkt, 0.005, 0.995))), 0.01, 0.99))
+
+
+def _load_props_log() -> pd.DataFrame:
+    if not PROPS_LOG_CSV.exists():
+        return _coerce_log_dtypes(pd.DataFrame(columns=PROPS_LOG_COLS))
+    try:
+        df = _coerce_log_dtypes(pd.read_csv(PROPS_LOG_CSV, dtype={c: str for c in _STR_LOG_COLS}))
+        # Enforce real-money filter across ALL rows so v1 pre-shield 1c-10c morning tests don't pollute live paper P&L
+        e_px = pd.to_numeric(df["entry_px"], errors="coerce")
+        ed_m = pd.to_numeric(df["edge_vs_mid"], errors="coerce")
+        valid_row = e_px.notna() & (e_px >= MIN_ENTRY_PX) & ed_m.notna() & (ed_m >= MIN_EDGE_VS_MID)
+        return df[valid_row].reset_index(drop=True)
+    except Exception:
+        return _coerce_log_dtypes(pd.DataFrame(columns=PROPS_LOG_COLS))
+
+
+def _grade_props_log(log_df: pd.DataFrame, games_df: pd.DataFrame) -> pd.DataFrame:
+    if log_df.empty:
+        return _coerce_log_dtypes(log_df)
+    out = _coerce_log_dtypes(log_df)
+    g_idx = {espn_client.clean_str(r["game_id"]): r.to_dict() for _, r in games_df.iterrows()}
+    p_idx: Dict[Tuple[str, str], Dict[str, float]] = {}
+    if config.PLAYER_LOGS_CSV.exists():
+        pl = pd.read_csv(config.PLAYER_LOGS_CSV, dtype={"game_id": str})
+        for _, r in pl[pd.to_numeric(pl["is_goalie"], errors="coerce").fillna(0) == 0].iterrows():
+            p_idx[(str(r["game_id"]), _norm_name(r["player_name"]))] = {
+                "p": float(espn_client.safe_float(r.get("points")) or 0.0),
+                "a": float(espn_client.safe_float(r.get("assists")) or 0.0),
+                "g": float(espn_client.safe_float(r.get("goals")) or 0.0),
+            }
+
+    for idx, r in out.iterrows():
+        gid = espn_client.clean_str(r.get("game_id"))
+        gr = g_idx.get(gid)
+        if not gr or str(gr.get("game_state") or "").lower() != "post":
+            continue
+        hs, as_ = espn_client.safe_int(gr.get("home_score")), espn_client.safe_int(gr.get("away_score"))
+        if hs is None or as_ is None:
+            continue
+        out.at[idx, "final_state"] = "post"
+        mt, side, ent = str(r.get("market_type") or ""), str(r.get("side") or "YES").upper(), str(r.get("entity") or "")
+        ln = espn_client.safe_float(r.get("line")) or 0.5
+        act_v: Optional[float] = None
+        hit: Optional[bool] = None
+        if mt == "OT":
+            is_ot = float(espn_client.safe_int(gr.get("is_ot_so")) or 0)
+            act_v, hit = is_ot, ((is_ot >= 1.0) if side == "YES" else (is_ot < 1.0))
+        elif mt == "TT":
+            team_g = float(hs if ent == str(gr.get("home_team")) else as_)
+            act_v, hit = team_g, ((team_g > ln) if side == "YES" else (team_g < ln))
+        elif mt in ("PTS", "AST", "GOAL"):
+            st = p_idx.get((gid, _norm_name(ent)))
+            if st is None:
+                out.at[idx, "result"] = "VOID"
+                continue
+            k_c = "p" if mt == "PTS" else ("a" if mt == "AST" else "g")
+            act_v, hit = st[k_c], ((st[k_c] >= 1.0) if side == "YES" else (st[k_c] < 1.0))
+        if hit is None:
+            continue
+        e_px = espn_client.safe_float(r.get("entry_px")) or 0.5
+        st_u = espn_client.safe_float(r.get("stake_u")) or PROP_MIN_U
+        pnl_1 = ((1.0 - e_px) / e_px) if hit else -1.0
+        out.at[idx, "actual_val"] = float(act_v) if act_v is not None else np.nan
+        out.at[idx, "result"] = "W" if hit else "L"
+        out.at[idx, "pnl_1u"] = round(float(pnl_1), 4)
+        out.at[idx, "pnl_u"] = round(float(st_u * pnl_1), 4)
+        e_mid, c_mid = espn_client.safe_float(r.get("entry_mid")), espn_client.safe_float(r.get("close_mid"))
+        if e_mid is not None and c_mid is not None:
+            out.at[idx, "clv_prob"] = round(float((c_mid - e_mid) if side == "YES" else (e_mid - c_mid)), 4)
+    return out
+
+
+def _apply_prop_heat_cap(picks: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+    if not picks:
+        return picks
+    tot = sum(p["stake_u"] for p in picks)
+    if tot <= PROP_DAY_CAP_U + 1e-6:
+        return picks
+    sc = PROP_DAY_CAP_U / tot
+    out = []
+    for p in picks:
+        pc = dict(p)
+        pc["stake_u"] = round(max(0.10, round((p["stake_u"] * sc) / 0.05) * 0.05), 2)
+        out.append(pc)
+    return out
+
+
+def main() -> None:
+    config.ensure_directories()
+    now_ct = datetime.now(CT_ZONE).strftime("%b %d, %Y · %I:%M %p CT").replace(" 0", " ")
+    now_utc = datetime.now(timezone.utc).isoformat()
+    today_et = datetime.now(ET_ZONE).strftime("%Y-%m-%d")
+
+    games_df = pd.read_csv(config.GAMES_CSV, dtype={"game_id": str})
+    mp_df = features._load_moneypuck_games()
+    feat_df = features.build_feature_table(games_df, mp_df=mp_df)
+    sk_models, snaps = _fit_skater_models(feat_df)
+
+    slate = feat_df[(feat_df["game_date_et"].astype(str) == today_et) & (feat_df["game_state"].astype(str).str.lower() == "pre")].copy()
+    inj_report = injuries.compute_team_injury_report(today_et) if not slate.empty else {}
+    out_names = {_norm_name(it["player_name"]) for rep in inj_report.values() for it in rep.get("items", []) if it.get("is_out")}
+
+    proj_map: Dict[Tuple[str, str], Dict[str, Any]] = {}
+    if not slate.empty:
+        goal_b, _, _, model_ml = model.load_models()
+        cal = project.load_calibration_params()
+        b2b_eff = model.extract_b2b_def_effect(goal_b, fallback=goalies.AVG_B2B_BACKUP_PENALTY)
+        g_map = goalies.resolve_slate_goalies(slate, today_et, inj_report, use_dailyfaceoff=True, model_b2b_def_effect=b2b_eff)
+        Xh = features.get_side_feature_matrix(slate, "home")[model.SIDE_TRAIN_COLS].copy()
+        Xa = features.get_side_feature_matrix(slate, "away")[model.SIDE_TRAIN_COLS].copy()
+        Xhu, Xau = Xh.copy(), Xa.copy(); Xhu["is_home"], Xau["is_home"] = 1.0, 0.0
+        rlh, rla = model.predict_goal_model(goal_b, Xhu), model.predict_goal_model(goal_b, Xau)
+        plog = model_ml.predict_proba((Xh - Xa)[model.ML_DIFF_COLS].astype(float))[:, 1]
+        tau, eps = cal["tau_tie_pull"], cal["eps_empty_net"]
+        for i, (_, r) in enumerate(slate.iterrows()):
+            h, a = str(r["home_team"]), str(r["away_team"])
+            hi, ai = inj_report.get(h, {}), inj_report.get(a, {})
+            hg, ag = g_map.get(h, {}), g_map.get(a, {})
+            lsum = float(rlh[i]) + float(rla[i])
+            cd = cal["margin_intercept"] + cal["margin_slope"] * (float(rlh[i]) - float(rla[i]))
+            ch = float(np.clip(0.5 * (lsum + cd), config.MIN_EXPECTED_GOALS, config.MAX_EXPECTED_GOALS))
+            ca = float(np.clip(0.5 * (lsum - cd), config.MIN_EXPECTED_GOALS, config.MAX_EXPECTED_GOALS))
+            lhi = float(np.clip(ch - float(hi.get("off_loss", 0)) + float(ai.get("def_loss", 0)) + float(ag.get("goalie_ga_adj", 0)), config.MIN_EXPECTED_GOALS, config.MAX_EXPECTED_GOALS))
+            lai = float(np.clip(ca - float(ai.get("off_loss", 0)) + float(hi.get("def_loss", 0)) + float(hg.get("goalie_ga_adj", 0)), config.MIN_EXPECTED_GOALS, config.MAX_EXPECTED_GOALS))
+            bg = project.build_poisson_grid(ch, ca, tau_tie=tau, eps_en=eps)
+            ag_p = project.build_poisson_grid(lhi, lai, tau_tie=tau, eps_en=eps)
+            rb = float(np.clip(cal["w_logit_ml"] * float(plog[i]) + (1.0 - cal["w_logit_ml"]) * bg["home_win_prob"], 0.01, 0.99))
+            tp = float(np.clip(expit(cal["temp_a"] + cal["temp_b"] * logit(rb)), 0.02, 0.98))
+            bml = float(np.clip(expit(logit(tp) + float(logit(np.clip(ag_p["home_win_prob"], 0.02, 0.98)) - logit(np.clip(bg["home_win_prob"], 0.02, 0.98)))), 0.02, 0.98))
+            lh, la, _ = project._solve_coherent_lambdas(lhi, lai, bml, tau=tau, eps=eps)
+            pmf_h, pmf_a, p_tie = _marginal_team_pmfs(lh, la, tau, eps)
+            proj_map[(a, h)] = {"gid": str(r["game_id"]), "tip": str(r.get("commence_time_ct") or ""), "lh": lh, "la": la, "pmf_h": pmf_h, "pmf_a": pmf_a, "p_tie": p_tie, "row": r}
+
+    raw_picks: List[Dict[str, Any]] = []
+    bbo_map: Dict[str, Dict[str, float]] = {}
+    filtered_scratches = filtered_spread_illusions = 0
+    if proj_map:
+        listing = _get_json(f"{config.PMUS_API_BASE}/v2/leagues/nhl/events", params={"limit": 100, "active": "true", "closed": "false"})
+        evs = (listing or {}).get("events") or (listing or {}).get("data") or []
+        cands: List[Dict[str, Any]] = []
+        for ev in evs:
+            if not isinstance(ev, dict):
+                continue
+            d_et, a, h, ev_sl = exchanges._pmus_parse_event_key(ev)
+            pm = proj_map.get((a, h)) or proj_map.get((h, a))
+            if d_et != today_et or not pm or not ev_sl:
+                continue
+            if (h, a) in proj_map:
+                a, h = h, a
+            time.sleep(0.05)
+            ed = _get_json(f"{config.PMUS_API_BASE}/v1/events/slug/{ev_sl}", params={"groups": "true"})
+            if not ed:
+                continue
+            for mk in exchanges._pmus_collect_markets(ed):
+                if mk.get("closed") is True or mk.get("active") is False:
+                    continue
+                smt = str(mk.get("sportsMarketType") or mk.get("sportsMarketTypeV2") or "").lower()
+                sl = str(mk.get("slug") or "")
+                q = str(mk.get("question") or mk.get("title") or "").strip()
+                if not sl:
+                    continue
+                ln = espn_client.safe_float(mk.get("line"))
+                if smt == "hockey_game_overtime":
+                    cands.append({"mt": "OT", "a": a, "h": h, "ent": f"{a}@{h}", "ln": 0.5, "sl": sl, "p_raw": pm["p_tie"], "w_mkt": W_MKT_OT, "max_sp": MAX_SPREAD_OT, "t_coef": exchanges._pmus_fee_coef(mk)})
+                elif smt == "hockey_team_total_goals" and ln in (1.5, 2.5, 3.5):
+                    tm = exchanges._match_team_from_text(q, a, h)
+                    if tm not in (a, h):
+                        continue
+                    pmf_t = pm["pmf_h"] if tm == h else pm["pmf_a"]
+                    cands.append({"mt": "TT", "a": a, "h": h, "ent": tm, "ln": ln, "sl": sl, "p_raw": float(pmf_t[np.arange(16) > ln].sum()), "w_mkt": W_MKT_TEAM_TOT, "max_sp": MAX_SPREAD_TT, "t_coef": exchanges._pmus_fee_coef(mk)})
+                elif smt in ("hockey_player_points", "hockey_player_assists", "hockey_player_goals") and (ln is None or abs(ln - 0.5) < 1e-4 or abs(ln - 1.0) < 1e-4) and ("gte1" in sl.lower() or "at least 1 " in q.lower()):
+                    sn = _match_player_snap(q, a, h, snaps, out_names)
+                    if not sn:
+                        continue
+                    sh = "p" if "points" in smt else ("a" if "assists" in smt else "g")
+                    mt = "PTS" if sh == "p" else ("AST" if sh == "a" else "GOAL")
+                    is_h = 1.0 if sn["team"] == h else 0.0
+                    rr = pm["row"]
+                    team_lam = pm["lh"] if is_h else pm["la"]
+                    x_row = pd.DataFrame([{
+                        "log_team_gf_mult": float(np.log(np.clip(team_lam / 3.00, 0.60, 1.45))),
+                        "log_toi_10g": float(np.log(np.clip(sn["toi_10g"], 1.0, 35.0))),
+                        "toi_trend": sn["toi_trend"],
+                        "log_pp_10g": float(np.log(np.clip(sn["pp_10g"] + 0.5, 0.5, 12.0))),
+                        "pp_trend": sn["pp_trend"],
+                        "log_sog_10g": float(np.log(np.clip(sn["sog_10g"] + 0.5, 0.5, 10.0))),
+                        "sh_pct_eb": sn["sh_pct_eb"],
+                        "opp_xga": float(rr.get("h_def_sos_xga_side" if is_h else "a_def_sos_xga_side", 3.0)),
+                        "opp_ga": float(rr.get("h_def_sos_ga_side" if is_h else "a_def_sos_ga_side", 3.0)),
+                        "team_pp": float(rr.get("h_att_pp_pct_side" if is_h else "a_att_pp_pct_side", 0.21)),
+                        "opp_pk": float(rr.get("h_def_pk_pct_side" if is_h else "a_def_pk_pct_side", 0.79)),
+                        "is_home": is_h,
+                        "team_b2b": float(rr.get("h_att_is_b2b" if is_h else "a_att_is_b2b", 0.0)),
+                        "opp_b2b": float(rr.get("h_def_is_b2b" if is_h else "a_def_is_b2b", 0.0)),
+                        "pos_is_d": sn["pos_is_d"],
+                    }])
+                    z_nv = np.array([float(logit(np.clip(1.0 - np.exp(-sn[f"{sh}_rate"]), 0.01, 0.99)))])
+                    cands.append({"mt": mt, "a": a, "h": h, "ent": sn["player_name"], "ln": 0.5, "sl": sl, "p_raw": float(_predict_skater_bundle(sk_models[sh], x_row, z_nv)[0]), "w_mkt": W_MKT_SKATER, "max_sp": MAX_SPREAD_SKATER, "t_coef": exchanges._pmus_fee_coef(mk)})
+
+        with ThreadPoolExecutor(max_workers=4) as ex:
+            futs = {ex.submit(_pmus_fetch_prop_bbo, c["sl"]): c["sl"] for c in cands}
+            for fut in as_completed(futs):
+                try:
+                    res = fut.result()
+                    if res:
+                        bbo_map[futs[fut]] = res
+                except Exception:
+                    continue
+
+        for c in cands:
+            bk = bbo_map.get(c["sl"])
+            if not bk or bk["spread"] > c["max_sp"]:
+                continue
+            if c["mt"] in ("PTS", "AST", "GOAL"):
+                if not (MIN_SKATER_MKT_MID <= bk["yes_mid"] <= (1.0 - MIN_SKATER_MKT_MID)) or abs(c["p_raw"] - bk["yes_mid"]) > MAX_SKATER_PROB_GAP:
+                    filtered_scratches += 1
+                    continue
+
+            p_shr = _bayes_shrink(c["p_raw"], bk["yes_mid"], c["w_mkt"])
+            best: Optional[Dict[str, Any]] = None
+            for side, p_w, bid_s, ask_s, side_mid in (
+                ("YES", p_shr, bk["yes_bid"], bk["yes_ask"], bk["yes_mid"]),
+                ("NO", 1.0 - p_shr, bk["no_bid"], bk["no_ask"], 1.0 - bk["yes_mid"]),
+            ):
+                mk_px = exchanges.maker_limit_price(bid_s, ask_s)
+                if mk_px < MIN_ENTRY_PX:
+                    continue
+                edge_vs_mid = p_w - side_mid
+                ev_mk, _, _ = exchanges.calc_ev_for_price(p_w, mk_px, 0.0)
+                ev_tk, _, _ = exchanges.calc_ev_for_price(p_w, ask_s, c["t_coef"])
+                if edge_vs_mid < MIN_EDGE_VS_MID:
+                    if ev_mk >= MIN_EV_MAKER:
+                        filtered_spread_illusions += 1
+                    continue
+                if ev_mk >= MIN_EV_MAKER:
+                    if best is None or edge_vs_mid > best["edge_vs_mid"] or (abs(edge_vs_mid - best["edge_vs_mid"]) <= 1e-4 and ev_mk > best["ev_mk"]):
+                        best = {
+                            "game_id": proj_map[(c["a"], c["h"])]["gid"], "game_date_et": today_et,
+                            "tip": proj_map[(c["a"], c["h"])]["tip"], "away_team": c["a"], "home_team": c["h"],
+                            "market_type": c["mt"], "entity": c["ent"], "line": c["ln"], "side": side, "slug": c["sl"],
+                            "model_raw_prob": round(c["p_raw"], 4), "mkt_mid": bk["yes_mid"], "shrunk_prob": round(p_shr, 4),
+                            "edge_vs_mid": round(edge_vs_mid, 4), "bid_px": bid_s, "ask_px": ask_s,
+                            "entry_px": mk_px, "entry_mid": bk["yes_mid"],
+                            "max_px": exchanges.solve_max_buy_price(p_w, 0.0, MIN_EV_MAKER),
+                            "stake_u": _prop_kelly_u(p_w, mk_px), "ev_mk": ev_mk, "ev_tk": ev_tk,
+                        }
+            if best:
+                raw_picks.append(best)
+
+    raw_picks.sort(key=lambda x: (x["edge_vs_mid"], x["ev_mk"]), reverse=True)
+    seen_ent = set()
+    deduped: List[Dict[str, Any]] = []
+    for pk in raw_picks:
+        ekey = (pk["game_id"], pk["market_type"] if pk["market_type"] in ("OT", "TT") else "SKATER", pk["entity"], pk["line"] if pk["market_type"] == "TT" else 0.0)
+        if ekey in seen_ent:
+            continue
+        seen_ent.add(ekey)
+        deduped.append(pk)
+    picks = _apply_prop_heat_cap(deduped[:PROP_MAX_TICKETS])
+
+    log_df = _load_props_log()
+    log_map = {(espn_client.clean_str(r["game_id"]), str(r["slug"]), str(r["side"])): r.to_dict() for _, r in log_df.iterrows()}
+
+    # Refresh close_mid for ALL still-open logged props (even if steamed off Top 10 before lock!)
+    for key, row_d in list(log_map.items()):
+        if str(row_d.get("final_state") or "pre").lower() == "pre":
+            bk = bbo_map.get(str(row_d.get("slug") or ""))
+            if bk:
+                row_d["close_mid"] = bk["yes_mid"]
+
+    for pk in picks:
+        key = (pk["game_id"], pk["slug"], pk["side"])
+        prev = log_map.get(key)
+        row_d = {col: pd.NA for col in PROPS_LOG_COLS}
+        if prev:
+            row_d.update(prev)
+        row_d.update({
+            "game_id": pk["game_id"], "game_date_et": today_et, "away_team": pk["away_team"], "home_team": pk["home_team"],
+            "market_type": pk["market_type"], "entity": pk["entity"], "line": pk["line"], "side": pk["side"], "slug": pk["slug"],
+            "logged_utc": prev["logged_utc"] if (prev and espn_client.clean_str(prev.get("logged_utc"))) else now_utc,
+            "model_raw_prob": pk["model_raw_prob"], "mkt_mid": pk["mkt_mid"], "shrunk_prob": pk["shrunk_prob"],
+            "edge_vs_mid": pk["edge_vs_mid"], "bid_px": pk["bid_px"], "ask_px": pk["ask_px"],
+            "entry_px": prev["entry_px"] if (prev and espn_client.safe_float(prev.get("entry_px")) is not None) else pk["entry_px"],
+            "entry_mid": prev["entry_mid"] if (prev and espn_client.safe_float(prev.get("entry_mid")) is not None) else pk["entry_mid"],
+            "max_px": pk["max_px"], "stake_u": pk["stake_u"], "ev_maker": round(pk["ev_mk"], 4), "ev_taker": round(pk["ev_tk"], 4),
+            "close_mid": pk["mkt_mid"], "final_state": "pre",
+        })
+        log_map[key] = row_d
+
+    out_log = _coerce_log_dtypes(pd.DataFrame(list(log_map.values())) if log_map else pd.DataFrame(columns=PROPS_LOG_COLS))
+    out_log = _grade_props_log(out_log, games_df)
+    if not out_log.empty:
+        out_log = out_log.sort_values(["game_date_et", "market_type", "entity"]).reset_index(drop=True)
+    out_log.to_csv(PROPS_LOG_CSV, index=False)
+
+    gr = out_log[out_log["result"].isin(["W", "L"])] if not out_log.empty else pd.DataFrame()
+    pw = int((gr["result"] == "W").sum()) if not gr.empty else 0
+    pl_n = int((gr["result"] == "L").sum()) if not gr.empty else 0
+    ppnl_u = float(pd.to_numeric(gr["pnl_u"], errors="coerce").fillna(0).sum()) if not gr.empty else 0.0
+    clvs = pd.to_numeric(gr["clv_prob"], errors="coerce").dropna() if not gr.empty else pd.Series(dtype=float)
+    clv_s = f"`{len(clvs)}` · Avg **`{clvs.mean()*100:+.2f}pp`** · Beat **`{(clvs>0).mean()*100:.0f}%`**" if not clvs.empty else "Collecting first clean slate."
+    tot_u = sum(p["stake_u"] for p in picks)
+    g_ic = "🟢" if len(gr) >= PROP_READY_N and not clvs.empty and float(clvs.mean()) > 0.0 else "🟡"
+
+    lines = [
+        "# 🎯 NHL Props Desk (Polymarket US · `$0` Maker Fee)",
+        "",
+        f"**Last Sync:** {now_ct} | **Mode:** `PAPER TRACK` *(separate from `v20`)* | **Gate:** {g_ic} `{len(gr)} / {PROP_READY_N}` graded props",
+        f"**Paper P&L:** **`{pw}W–{pl_n}L`** (`{ppnl_u:+.2f}u` · `0.10×` Kelly, `{tot_u:.2f}u / {PROP_DAY_CAP_U:.2f}u` heat) · **CLV:** {clv_s}",
+        f"**Shields:** `Edge vs Mid ≥ +{MIN_EDGE_VS_MID*100:.1f}pp` · `Sp ≤ 4¢` (`OT ≤ 6¢`) · `Px ≥ 12¢` · `Top {PROP_MAX_TICKETS}` · *(Dropped: `{filtered_scratches}` scratch, `{filtered_spread_illusions}` spread-only)*",
+        "",
+        "---",
+        "",
+        "### Top 10 Actionable Limit Tickets (`$0`-Fee Maker · Chosen-Side Bid/Mid/Ask)",
+        "",
+    ]
+    if not picks:
+        lines.append("No open tight-spread props right now — waiting for tomorrow's slate.")
+    else:
+        lines.extend(["| Type | Pick (`Game`) | Bid/Mid/Ask | Edge vs Mid | Maker EV (Taker) | Size (`Max`) |", "| :---: | :--- | :---: | :---: | :---: | :---: |"])
+        for pk in picks:
+            ln_s = f" >{pk['line']:g}" if pk["market_type"] == "TT" else (" 1+" if pk["market_type"] in ("PTS", "AST", "GOAL") else "")
+            b_c = int(round(pk["bid_px"] * 100))
+            m_c = int(round((pk["mkt_mid"] if pk["side"] == "YES" else (1.0 - pk["mkt_mid"])) * 100))
+            a_c = int(round(pk["ask_px"] * 100))
+            mx_c = f"{int(round(pk['max_px']*100))}¢" if pk["max_px"] is not None else "—"
+            warn = " ⚠️" if pk["ev_mk"] >= 0.15 else ""
+            lines.append(
+                f"| `{pk['market_type']}` | **{pk['side']} {pk['entity']}{ln_s}**{warn}<br>*{pk['away_team']}@{pk['home_team']} ({pk['tip']})* | `{b_c}/{m_c}/{a_c}¢` | **`+{pk['edge_vs_mid']*100:.1f}pp`** | **`{pk['ev_mk']*100:+.1f}%`** (`{pk['ev_tk']*100:+.1f}%`) | `{pk['stake_u']:.2f}u` (`≤{mx_c}`) |"
+            )
+        lines.append("")
+        lines.append("*(Before ever risking real money on `OT`, confirm inside PMUS app rules that tied-after-60-min incl. shootout resolves **YES**.)*")
+
+    if not gr.empty:
+        lines.extend(["", "---", "", "### Paper Record by Prop Type", "", "| Type | W–L | Net (u) | Avg CLV |", "| :---: | :---: | :---: | :---: |"])
+        for mt, mg in gr.groupby("market_type"):
+            mw, ml = int((mg["result"] == "W").sum()), int((mg["result"] == "L").sum())
+            mp = float(pd.to_numeric(mg["pnl_u"], errors="coerce").fillna(0).sum())
+            mc = pd.to_numeric(mg["clv_prob"], errors="coerce").dropna()
+            mcs = f"{mc.mean()*100:+.2f}pp" if not mc.empty else "—"
+            lines.append(f"| `{mt}` | {mw}-{ml} | `{mp:+.2f}u` | `{mcs}` |")
+
+        lines.extend(["", "### Recent Graded Props (Last 12)", "", "| Date | Type | Pick | Entry | Res | Net | CLV |", "| :---: | :---: | :--- | :---: | :---: | :---: | :---: |"])
+        rec_gr = gr.sort_values(["game_date_et", "market_type", "entity"], ascending=[False, True, True]).head(12)
+        for _, rr in rec_gr.iterrows():
+            ds = str(rr["game_date_et"])[5:]
+            epx = espn_client.safe_float(rr.get("entry_px"))
+            epx_s = f"{int(round(epx * 100))}¢" if epx is not None else "—"
+            pv = float(espn_client.safe_float(rr.get("pnl_u")) or 0.0)
+            cv = espn_client.safe_float(rr.get("clv_prob"))
+            cv_s = f"{cv * 100:+.1f}pp" if cv is not None else "—"
+            lines.append(f"| {ds} | `{rr['market_type']}` | {rr['side']} {rr['entity']} | {epx_s} | {rr['result']} | `{pv:+.2f}u` | `{cv_s}` |")
+
+    PROPS_MD.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    print(f"[props_desk] Saved {len(picks)} signals to {PROPS_MD} ({len(out_log)} total paper rows; dropped {filtered_scratches} scratch, {filtered_spread_illusions} spread-only).")
+
+
+if __name__ == "__main__":
+    main()
+```
+
+
+================================================================================
 FILE: bundle_code.py
 ================================================================================
 
@@ -7947,8 +9787,12 @@ import config
 
 EXPORT_PATH = config.REPORTS_DIR / "CODEBASE_EXPORT.md"
 
+# Complete list of all 23 repo source code & workflow files (data CSVs & .pkl binaries excluded)
 SOURCE_FILES: List[Path] = [
     config.BASE_DIR / ".github" / "workflows" / "nhl_pipeline.yml",
+    config.BASE_DIR / ".github" / "workflows" / "backtest_audit.yml",
+    config.BASE_DIR / ".github" / "workflows" / "probe_props.yml",
+    config.BASE_DIR / ".github" / "workflows" / "props_desk.yml",
     config.BASE_DIR / "requirements.txt",
     config.BASE_DIR / ".gitignore",
     config.BASE_DIR / "config.py",
@@ -7963,24 +9807,35 @@ SOURCE_FILES: List[Path] = [
     config.BASE_DIR / "project.py",
     config.BASE_DIR / "forward_log.py",
     config.BASE_DIR / "signals.py",
+    config.BASE_DIR / "backtest_audit.py",
+    config.BASE_DIR / "probe_props.py",
+    config.BASE_DIR / "props_desk.py",
     config.BASE_DIR / "bundle_code.py",
     config.BASE_DIR / "main.py",
 ]
 
 MASTER_PROMPT_HEADER = """# 🏒 NHL QUANTITATIVE TRADING PIPELINE — MASTER CODEBASE DOSSIER
 
-Act as an elite Sports Data Scientist, Quantitative Hedge Fund Risk Manager, and Senior Python Engineer. We run a fully automated, cloud-hosted machine learning pipeline trading NHL Moneyline, Puck Line (-1.5/+1.5), and Totals (5.5/6.5) across Kalshi and Polymarket US (100% free, keyless), with ESPN DraftKings retained as a silent benchmark/fallback.
+Act as an elite Sports Data Scientist, Quantitative Hedge Fund Risk Manager, and Senior Python Engineer. We run a fully automated, cloud-hosted machine learning pipeline trading NHL Moneyline, Puck Line (-1.5/+1.5), and Totals (5.5/6.5) across Kalshi and Polymarket US (100% free, keyless), with ESPN DraftKings retained as a silent benchmark/fallback — plus a separate paper-tracked Polymarket US Props sidecar (1+ PTS/AST/GOAL, Game OT, Team Totals).
 
-=== STRICT MOBILE (IPHONE) ENGINEERING RULES ===
-1. I work entirely from my iPhone. Always provide full, complete files as plain text in code blocks whenever editing code — never partial diffs or snippets.
-2. Guide me 1 file per message (max 2 small files under ~18KB total).
-3. 100% free, unblocked, keyless cloud-safe data only: ESPN public NHL APIs + MoneyPuck public CSVs + DailyFaceoff (__NEXT_DATA__) + Kalshi (external-api.kalshi.com/trade-api/v2, Mar 2026 fixed-point dollar fields) + Polymarket US (gateway.polymarket.us).
+=== STRICT MOBILE (IPHONE) & ENGINEERING RULES ===
+1. I work entirely from my iPhone on GitHub Mobile Safari. Always provide 100% full, complete files as plain text in code blocks whenever editing code — never partial diffs or snippets.
+2. Send 1 file per message (max 2 tiny files under ~18KB total).
+3. GitHub Actions runs Python 3.11 on ubuntu-latest — NEVER put nested double quotes inside f-strings.
+4. 100% free, unblocked, keyless cloud-safe data only: ESPN public NHL APIs + MoneyPuck public CSVs + DailyFaceoff (__NEXT_DATA__) + Kalshi (external-api.kalshi.com/trade-api/v2, Mar 2026 fixed-point *_dollars/*_fp fields) + Polymarket US (gateway.polymarket.us, polite User-Agent).
 
-=== CURRENT ARCHITECTURE (v19 DUAL-VENUE EXCHANGE EDITION) ===
-- Model (model.py, CAL_VERSION = 19): Strictly causal within-season .shift(1) MoneyPuck xG/HD-xG/5v5 Corsi + Two-Pass SOS features; time-decayed Unified Symmetric Team-Goal Ridge (2xN) + deduplicated ML Logistic + Totals Ridge; coherent 11x11 Poisson grid + Negative Binomial Totals with faster scalar tot_mean_shift recency (scale=450).
-- Goalies & Injuries (goalies.py, injuries.py): K=25 multi-season Bayesian pooling, smooth replacement-level rookie prior, dynamic learned def_is_b2b cancellation on sides, team-games-missed injury decay + unpenalized DTD watch.
-- Execution & Risk (exchanges.py, project.py): Keyless Kalshi + Polymarket US live order-book shopping with exact quadratic Maker vs. Taker fee math (QUICK_OK vs LIMIT_ONLY), Max Buy c solver, tight-midpoint Bayesian priors (W_MKT_SIDE=0.50, W_MKT_TOTAL=0.55; DK fallback), Single-Best-Side rule, 0.15x capped Fractional Kelly (0.25u-1.50u, 1.75u game cap, 8.00u daily cap), outlier-EV CHECK NEWS flag (>=10%).
-- Blotter & Self-Contained README (forward_log.py, signals.py): Exact net-of-fee exchange grading, frozen entry_* vs close CLV, data/odds_snapshots.csv & data/exchange_quotes.csv archives, live Optimal W_MKT LogLoss solver, Real-Money Readiness Gate, compact off-days, and a full self-contained Calibration & Audit Dossier inside README.md.
+=== CURRENT ARCHITECTURE (v20 DUAL-VENUE EXCHANGE + PROPS SIDECAR) ===
+- Main v20 Pipeline (nhl_pipeline.yml -> model.py CAL_VERSION=20, project.py, forward_log.py, signals.py):
+  * Strictly causal within-season .shift(1) MoneyPuck xG/HD-xG/5v5 Corsi + Two-Pass SOS features (ARI->UTA lineage).
+  * 2xN Unified Symmetric Team-Goal Ridge with unpenalized is_home (HOME_UNPEN_SCALE=10.0, pickle-safe dict bundle) + deduplicated ML Logistic + cal_decay=750.0.
+  * Physical OT-Adjusted 11x11 Score-Grid Totals (single scalar tot_grid_scale; replaces NegBin/Platt).
+  * Empirical per-market Bayesian shrinkage: W_MKT_ML=0.55, W_MKT_PL=0.85 (primary fav -1.5 / dog +1.5 only), W_MKT_TOTAL=0.90.
+  * Keyless Kalshi + Polymarket US execution (YES tie-break, goalies_ready strictly "Confirmed", QUICK_OK vs LIMIT_ONLY fee-adjusted gating, strict PMUS prefixes aec-/asc-/tsc- + 20c cross-venue shield, Max Buy c, Single-Best-Side, 0.15x Kelly [0.25-1.50u, 1.75u game cap, 8.00u day cap], CHECK NEWS at >=10% EV).
+  * Self-contained README.md (model_meta.json snapshot, pinned bounds, top weights, Closing-Line LogLoss, Optimal w* solver, CLV, recent v20 tickets, forward-log integrity, and per-game attribution).
+- Standalone Sidecars (separate workflows, zero interference with v20):
+  * backtest_audit.py (backtest_audit.yml -> reports/CALIBRATION_AUDIT.md, manual)
+  * probe_props.py (probe_props.yml -> reports/PROP_LIQUIDITY_PROBE.md, manual)
+  * props_desk.py (props_desk.yml -> reports/PROPS.md & data/props_log.csv, PAPER TRACK, un-shrunk logit_naive, edge_vs_mid >= +2.0pp, Sp <= 4c [OT <= 6c], Px >= 12c, 1/player, Top 10, 0.10x Kelly [2.50u cap], all-open close_mid CLV backfill, strict object/float64 dtypes).
 
 Confirm you understand all rules and architecture, then await my next instruction.
 
@@ -7989,7 +9844,7 @@ Confirm you understand all rules and architecture, then await my next instructio
 
 
 def export_codebase() -> None:
-    """Concatenate all repo Python and YAML source files into reports/CODEBASE_EXPORT.md."""
+    """Concatenate all repo Python, YAML, and config files into reports/CODEBASE_EXPORT.md."""
     config.ensure_directories()
     lines = [MASTER_PROMPT_HEADER]
 
@@ -8011,7 +9866,7 @@ def export_codebase() -> None:
         lines.append("```\n")
 
     EXPORT_PATH.write_text("\n".join(lines), encoding="utf-8")
-    print(f"[bundle] Exported complete source codebase to {EXPORT_PATH} ({EXPORT_PATH.stat().st_size / 1024:.1f} KB).")
+    print(f"[bundle] Exported complete source codebase ({len(SOURCE_FILES)} listed) to {EXPORT_PATH} ({EXPORT_PATH.stat().st_size / 1024:.1f} KB).")
 
 
 if __name__ == "__main__":
