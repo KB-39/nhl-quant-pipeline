@@ -30,10 +30,11 @@ FORWARD_LOG_COLUMNS = [
     "total_pick", "total_side", "total_odds", "total_prob", "total_imp_prob", "total_ev", "total_sweet", "total_stake",
     "total_venue", "total_exec_mode", "total_contract", "total_price", "total_max_price", "total_fee_c",
     "total_taker_ev", "total_maker_ev", "total_min_odds", "total_outlier",
-    "ml_entry_utc", "ml_entry_side", "ml_entry_venue", "ml_entry_price", "ml_entry_odds", "ml_entry_nv", "ml_entry_stake",
-    "pl_entry_utc", "pl_entry_side", "pl_entry_line", "pl_entry_venue", "pl_entry_price", "pl_entry_odds", "pl_entry_nv", "pl_entry_stake",
-    "total_entry_utc", "total_entry_side", "total_entry_line", "total_entry_venue", "total_entry_price", "total_entry_odds", "total_entry_nv", "total_entry_stake",
+    "ml_entry_utc", "ml_entry_side", "ml_entry_venue", "ml_entry_price", "ml_entry_odds", "ml_entry_nv", "ml_entry_mid", "ml_entry_stake",
+    "pl_entry_utc", "pl_entry_side", "pl_entry_line", "pl_entry_venue", "pl_entry_price", "pl_entry_odds", "pl_entry_nv", "pl_entry_mid", "pl_entry_stake",
+    "total_entry_utc", "total_entry_side", "total_entry_line", "total_entry_venue", "total_entry_price", "total_entry_odds", "total_entry_nv", "total_entry_mid", "total_entry_stake",
     "ml_clv_prob", "pl_clv_prob", "total_clv_prob",
+    "ml_clv_mid", "pl_clv_mid", "total_clv_mid",
     "final_state", "home_score", "away_score", "home_reg_goals", "away_reg_goals", "is_ot_so",
     "ml_result", "ml_risk", "ml_pnl",
     "pl_result", "pl_risk", "pl_pnl",
@@ -56,9 +57,18 @@ _SNAPSHOT_DIFF_KEYS = (
     "home_ml", "away_ml", "home_spread", "total_line", "mkt_home_nv", "mkt_over_nv",
     "away_goalie", "home_goalie", "ml_pick", "ml_price", "pl_pick", "pl_price", "total_pick", "total_price",
 )
-_ML_ENTRY_COLS = ("ml_entry_utc", "ml_entry_side", "ml_entry_venue", "ml_entry_price", "ml_entry_odds", "ml_entry_nv", "ml_entry_stake")
-_PL_ENTRY_COLS = ("pl_entry_utc", "pl_entry_side", "pl_entry_line", "pl_entry_venue", "pl_entry_price", "pl_entry_odds", "pl_entry_nv", "pl_entry_stake")
-_TOT_ENTRY_COLS = ("total_entry_utc", "total_entry_side", "total_entry_line", "total_entry_venue", "total_entry_price", "total_entry_odds", "total_entry_nv", "total_entry_stake")
+_ML_ENTRY_COLS = (
+    "ml_entry_utc", "ml_entry_side", "ml_entry_venue", "ml_entry_price",
+    "ml_entry_odds", "ml_entry_nv", "ml_entry_mid", "ml_entry_stake",
+)
+_PL_ENTRY_COLS = (
+    "pl_entry_utc", "pl_entry_side", "pl_entry_line", "pl_entry_venue", "pl_entry_price",
+    "pl_entry_odds", "pl_entry_nv", "pl_entry_mid", "pl_entry_stake",
+)
+_TOT_ENTRY_COLS = (
+    "total_entry_utc", "total_entry_side", "total_entry_line", "total_entry_venue", "total_entry_price",
+    "total_entry_odds", "total_entry_nv", "total_entry_mid", "total_entry_stake",
+)
 
 
 def _imp_prob(odds: Any) -> Optional[float]:
@@ -172,64 +182,82 @@ def _update_entry_freeze(
 
     if not _has_entry(rec, "ml_entry_side") and (espn_client.clean_str(rec.get("ml_pick")) or "PASS") != "PASS":
         side = espn_client.clean_str(rec.get("ml_side")).lower()
+        e_mid = _side_nv_from_row(rec, "ml", side)
         e_px = espn_client.safe_float(rec.get("ml_price"))
-        e_nv = e_px if (e_px is not None and 0.01 <= e_px <= 0.99) else _side_nv_from_row(rec, "ml", side)
+        e_nv = e_px if (e_px is not None and 0.01 <= e_px <= 0.99) else e_mid
         rec["ml_entry_utc"], rec["ml_entry_side"] = now_utc, side
         rec["ml_entry_venue"] = espn_client.clean_str(rec.get("ml_venue")) or "DK"
         rec["ml_entry_price"] = e_px
         rec["ml_entry_odds"] = espn_client.parse_american_odds(rec.get("ml_odds"))
         rec["ml_entry_nv"] = e_nv
+        rec["ml_entry_mid"] = e_mid
         rec["ml_entry_stake"] = espn_client.safe_float(rec.get("ml_stake"))
 
     if not _has_entry(rec, "pl_entry_side") and (espn_client.clean_str(rec.get("pl_pick")) or "PASS") != "PASS":
         side = espn_client.clean_str(rec.get("pl_side")).lower()
+        e_mid = _side_nv_from_row(rec, "pl", side)
         e_px = espn_client.safe_float(rec.get("pl_price"))
-        e_nv = e_px if (e_px is not None and 0.01 <= e_px <= 0.99) else _side_nv_from_row(rec, "pl", side)
+        e_nv = e_px if (e_px is not None and 0.01 <= e_px <= 0.99) else e_mid
         rec["pl_entry_utc"], rec["pl_entry_side"] = now_utc, side
         rec["pl_entry_line"] = espn_client.safe_float(rec.get("pl_line"))
         rec["pl_entry_venue"] = espn_client.clean_str(rec.get("pl_venue")) or "DK"
         rec["pl_entry_price"] = e_px
         rec["pl_entry_odds"] = espn_client.parse_american_odds(rec.get("pl_odds"))
         rec["pl_entry_nv"] = e_nv
+        rec["pl_entry_mid"] = e_mid
         rec["pl_entry_stake"] = espn_client.safe_float(rec.get("pl_stake"))
 
     if not _has_entry(rec, "total_entry_side") and (espn_client.clean_str(rec.get("total_pick")) or "PASS") != "PASS":
         side = espn_client.clean_str(rec.get("total_side")).upper()
+        e_mid = _side_nv_from_row(rec, "total", side)
         e_px = espn_client.safe_float(rec.get("total_price"))
-        e_nv = e_px if (e_px is not None and 0.01 <= e_px <= 0.99) else _side_nv_from_row(rec, "total", side)
+        e_nv = e_px if (e_px is not None and 0.01 <= e_px <= 0.99) else e_mid
         rec["total_entry_utc"], rec["total_entry_side"] = now_utc, side
         rec["total_entry_line"] = espn_client.safe_float(rec.get("total_line"))
         rec["total_entry_venue"] = espn_client.clean_str(rec.get("total_venue")) or "DK"
         rec["total_entry_price"] = e_px
         rec["total_entry_odds"] = espn_client.parse_american_odds(rec.get("total_odds"))
         rec["total_entry_nv"] = e_nv
+        rec["total_entry_mid"] = e_mid
         rec["total_entry_stake"] = espn_client.safe_float(rec.get("total_stake"))
 
 
 def _compute_row_clv(row: Dict[str, Any]) -> None:
     if _has_entry(row, "ml_entry_side"):
         side = espn_client.clean_str(row.get("ml_entry_side")).lower()
-        e_nv, c_nv = espn_client.safe_float(row.get("ml_entry_nv")), _side_nv_from_row(row, "ml", side)
+        c_nv = _side_nv_from_row(row, "ml", side)
+        e_nv = espn_client.safe_float(row.get("ml_entry_nv"))
+        e_mid = espn_client.safe_float(row.get("ml_entry_mid"))
         if e_nv is not None and c_nv is not None:
             row["ml_clv_prob"] = round(c_nv - e_nv, 4)
+        if e_mid is not None and c_nv is not None:
+            row["ml_clv_mid"] = round(c_nv - e_mid, 4)
 
     if _has_entry(row, "pl_entry_side"):
         side = espn_client.clean_str(row.get("pl_entry_side")).lower()
-        e_nv, e_ln = espn_client.safe_float(row.get("pl_entry_nv")), espn_client.safe_float(row.get("pl_entry_line"))
+        e_ln = espn_client.safe_float(row.get("pl_entry_line"))
         c_ln = espn_client.safe_float(row.get("pl_line"))
         if e_ln is not None and c_ln is not None and abs(e_ln - c_ln) < 1e-6:
             c_nv = _side_nv_from_row(row, "pl", side)
+            e_nv = espn_client.safe_float(row.get("pl_entry_nv"))
+            e_mid = espn_client.safe_float(row.get("pl_entry_mid"))
             if e_nv is not None and c_nv is not None:
                 row["pl_clv_prob"] = round(c_nv - e_nv, 4)
+            if e_mid is not None and c_nv is not None:
+                row["pl_clv_mid"] = round(c_nv - e_mid, 4)
 
     if _has_entry(row, "total_entry_side"):
         side = espn_client.clean_str(row.get("total_entry_side")).upper()
-        e_nv, e_ln = espn_client.safe_float(row.get("total_entry_nv")), espn_client.safe_float(row.get("total_entry_line"))
+        e_ln = espn_client.safe_float(row.get("total_entry_line"))
         c_ln = espn_client.safe_float(row.get("total_line"))
         if e_ln is not None and c_ln is not None and abs(e_ln - c_ln) < 1e-6:
             c_nv = _side_nv_from_row(row, "total", side)
+            e_nv = espn_client.safe_float(row.get("total_entry_nv"))
+            e_mid = espn_client.safe_float(row.get("total_entry_mid"))
             if e_nv is not None and c_nv is not None:
                 row["total_clv_prob"] = round(c_nv - e_nv, 4)
+            if e_mid is not None and c_nv is not None:
+                row["total_clv_mid"] = round(c_nv - e_mid, 4)
 
 
 def _append_odds_snapshots(proj_df: pd.DataFrame, now_utc: str) -> None:
@@ -416,23 +444,38 @@ def _solve_best_w(y_list: List[int], p_raw_list: List[float], p_mkt_list: List[f
     }
 
 
-def compute_closing_line_audit(log_df: pd.DataFrame) -> Dict[str, Any]:
+def _pack_clv_stats(vals: List[float]) -> Tuple[int, Optional[float], Optional[float]]:
+    if not vals:
+        return (0, None, None)
+    arr = np.array(vals, dtype=float)
+    return (int(len(arr)), round(float(arr.mean() * 100.0), 2), round(float((arr > 0.0).mean() * 100.0), 1))
+
+
+def _compute_audit_core(log_df: pd.DataFrame, regime: Optional[str] = None) -> Dict[str, Any]:
     out: Dict[str, Any] = {
         "ml_n": 0, "ml_market_ll": None, "ml_posted_ll": None, "ml_raw_ll": None, "ml_raw_n": 0,
         "tot_n": 0, "tot_market_ll": None, "tot_posted_ll": None, "tot_raw_ll": None, "tot_raw_n": 0,
         "clv_n": 0, "avg_clv_pp": None, "beat_close_pct": None,
+        "mid_clv_n": 0, "avg_mid_clv_pp": None, "beat_mid_close_pct": None,
+        "bet_clv_n": 0, "avg_bet_clv_pp": None, "beat_bet_close_pct": None,
+        "bet_mid_clv_n": 0, "avg_bet_mid_clv_pp": None, "beat_bet_mid_close_pct": None,
         "opt_ml": {"n": 0, "best_w": None, "best_ll": None, "raw_ll": None, "mkt_ll": None, "cur_ll": None},
         "opt_tot": {"n": 0, "best_w": None, "best_ll": None, "raw_ll": None, "mkt_ll": None, "cur_ll": None},
     }
     if log_df is None or log_df.empty:
         return out
     graded = log_df[(log_df["logged_game_state"].astype(str).str.lower() == "pre") & (log_df["final_state"] == "post")].copy()
+    if regime is not None and "regime" in graded.columns:
+        graded = graded[graded["regime"].astype(str) == str(regime)].copy()
     if graded.empty:
         return out
 
     y_ml, pm_ml, pp_ml, y_ml_r, pr_ml, pm_ml_r = [], [], [], [], [], []
     y_t, pm_t, pp_t, y_t_r, pr_t, pm_t_r = [], [], [], [], [], []
     clvs: List[float] = []
+    mid_clvs: List[float] = []
+    bet_clvs: List[float] = []
+    bet_mid_clvs: List[float] = []
 
     for _, r in graded.iterrows():
         hs, as_ = espn_client.safe_int(r.get("home_score")), espn_client.safe_int(r.get("away_score"))
@@ -459,10 +502,26 @@ def compute_closing_line_audit(log_df: pd.DataFrame) -> Dict[str, Any]:
             if o_nv is not None and orr is not None:
                 y_t_r.append(ov); pr_t.append(orr); pm_t_r.append(o_nv)
 
-        for cc in ("ml_clv_prob", "pl_clv_prob", "total_clv_prob"):
+        for cc, cm, res_c, e_side_c, f_side_c in (
+            ("ml_clv_prob", "ml_clv_mid", "ml_result", "ml_entry_side", "ml_side"),
+            ("pl_clv_prob", "pl_clv_mid", "pl_result", "pl_entry_side", "pl_side"),
+            ("total_clv_prob", "total_clv_mid", "total_result", "total_entry_side", "total_side"),
+        ):
             cv = espn_client.safe_float(r.get(cc))
+            mv = espn_client.safe_float(r.get(cm))
+            rs = espn_client.clean_str(r.get(res_c))
+            same_side = (
+                bool(espn_client.clean_str(r.get(e_side_c)))
+                and espn_client.clean_str(r.get(e_side_c)).lower() == espn_client.clean_str(r.get(f_side_c)).lower()
+            )
             if cv is not None:
                 clvs.append(cv)
+                if rs in ("W", "L", "P") and same_side:
+                    bet_clvs.append(cv)
+            if mv is not None:
+                mid_clvs.append(mv)
+                if rs in ("W", "L", "P") and same_side:
+                    bet_mid_clvs.append(mv)
 
     out["ml_n"] = len(y_ml)
     out["ml_market_ll"] = round(_bce(np.array(y_ml), np.array(pm_ml)), 4) if y_ml else None
@@ -478,11 +537,17 @@ def compute_closing_line_audit(log_df: pd.DataFrame) -> Dict[str, Any]:
     out["tot_raw_ll"] = round(_bce(np.array(y_t_r), np.array(pr_t)), 4) if y_t_r else None
     out["opt_tot"] = _solve_best_w(y_t_r, pr_t, pm_t_r, config.W_MKT_TOTAL)
 
-    if clvs:
-        arr = np.array(clvs, dtype=float)
-        out["clv_n"] = int(len(arr))
-        out["avg_clv_pp"] = round(float(arr.mean() * 100.0), 2)
-        out["beat_close_pct"] = round(float((arr > 0.0).mean() * 100.0), 1)
+    out["clv_n"], out["avg_clv_pp"], out["beat_close_pct"] = _pack_clv_stats(clvs)
+    out["mid_clv_n"], out["avg_mid_clv_pp"], out["beat_mid_close_pct"] = _pack_clv_stats(mid_clvs)
+    out["bet_clv_n"], out["avg_bet_clv_pp"], out["beat_bet_close_pct"] = _pack_clv_stats(bet_clvs)
+    out["bet_mid_clv_n"], out["avg_bet_mid_clv_pp"], out["beat_bet_mid_close_pct"] = _pack_clv_stats(bet_mid_clvs)
+    return out
+
+
+def compute_closing_line_audit(log_df: pd.DataFrame, regime: Optional[str] = None) -> Dict[str, Any]:
+    out = _compute_audit_core(log_df, regime=regime)
+    if regime is None:
+        out["cur_regime"] = _compute_audit_core(log_df, regime=config.REGIME_VERSION)
     return out
 
 
