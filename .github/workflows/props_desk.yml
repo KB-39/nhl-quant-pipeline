@@ -3,7 +3,7 @@ name: NHL Props Paper Desk
 on:
   workflow_dispatch:
   schedule:
-    - cron: '48 16,22 * * *'   # 10:48 AM CT & 4:48 PM CT (staggered from v20 :35 runs)
+    - cron: '48 16,22,23,1 * * *'   # 10:48 AM, 4:48 PM, 5:48 PM & 7:48 PM CT (staggered from v20 :35 runs)
 
 permissions:
   contents: write
