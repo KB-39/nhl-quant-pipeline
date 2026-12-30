@@ -227,22 +227,45 @@ def _readiness_gate(perf_cur: Dict[str, Any], cl_audit: Dict[str, Any]) -> List[
     t_g = config.READINESS_TARGET_GAMES
     g_ic = "🟢" if n_g >= t_g else "🟡"
 
-    ml_ll = cl_audit["ml_posted_ll"]
-    dk_ml = cl_audit["ml_market_ll"]
-    raw_ml = cl_audit["ml_raw_ll"]
-    ll_ic = "🟢" if (ml_ll is not None and dk_ml is not None and ml_ll < dk_ml) else "🟡"
-    raw_part = f" (Raw `{raw_ml}`)" if raw_ml is not None else ""
-    ll_txt = f"ML `{ml_ll}` vs Mkt `{dk_ml}`{raw_part}" if (ml_ll is not None and dk_ml is not None) else "Pending"
+    cur_a = cl_audit.get("cur_regime") or {}
+    c_ml_n = int(cur_a.get("ml_n") or 0)
+    c_ml_ll = cur_a.get("ml_posted_ll")
+    c_mkt_ll = cur_a.get("ml_market_ll")
+    c_raw_ll = cur_a.get("ml_raw_ll")
+    all_ml_ll = cl_audit.get("ml_posted_ll")
+    all_mkt_ll = cl_audit.get("ml_market_ll")
+    all_ml_n = int(cl_audit.get("ml_n") or 0)
 
-    clv_n = cl_audit["clv_n"]
-    avg_clv = cl_audit["avg_clv_pp"]
-    beat_p = cl_audit["beat_close_pct"]
-    t_clv = config.READINESS_TARGET_CLV_BETS
-    c_ic = "🟢" if (clv_n >= t_clv and avg_clv is not None and avg_clv > 0.5) else "🟡"
-    if clv_n > 0 and avg_clv is not None and beat_p is not None:
-        clv_txt = f"`{clv_n} / {t_clv}` · `{avg_clv:+.2f}pp` ({beat_p:.0f}% beat)"
+    ll_ic = "🟢" if (c_ml_n >= 30 and c_ml_ll is not None and c_mkt_ll is not None and c_ml_ll < c_mkt_ll) else "🟡"
+    if c_ml_ll is not None and c_mkt_ll is not None:
+        raw_p = f" · Raw `{c_raw_ll}`" if c_raw_ll is not None else ""
+        all_p = f" *(All-Time n={all_ml_n}: `{all_ml_ll}` vs `{all_mkt_ll}`)*" if (all_ml_ll is not None and all_mkt_ll is not None) else ""
+        ll_txt = f"`{config.REGIME_VERSION}` n={c_ml_n}: `{c_ml_ll}` vs Mkt `{c_mkt_ll}`{raw_p}{all_p}"
     else:
-        clv_txt = f"`0 / {t_clv}` *(arms next active slate)*"
+        ll_txt = "Pending"
+
+    clv_n = int(cl_audit.get("clv_n") or 0)
+    avg_clv = cl_audit.get("avg_clv_pp")
+    beat_p = cl_audit.get("beat_close_pct")
+    mid_n = int(cl_audit.get("mid_clv_n") or 0)
+    avg_mid = cl_audit.get("avg_mid_clv_pp")
+    beat_mid = cl_audit.get("beat_mid_close_pct")
+    bet_n = int(cl_audit.get("bet_clv_n") or 0)
+    avg_bet = cl_audit.get("avg_bet_clv_pp")
+    t_clv = config.READINESS_TARGET_CLV_BETS
+
+    # Gate evaluates true Mid->Close-Mid CLV once armed so spread capture cannot inflate status
+    c_ic = "🟢" if (mid_n >= t_clv and avg_mid is not None and avg_mid > 0.0) else "🟡"
+    if mid_n > 0 and avg_mid is not None and beat_mid is not None:
+        mid_s = f"Mid `{mid_n}/{t_clv}`: `{avg_mid:+.2f}pp` ({beat_mid:.0f}% beat)"
+    else:
+        mid_s = f"Mid `0/{t_clv}` *(arming)*"
+
+    if clv_n > 0 and avg_clv is not None and beat_p is not None:
+        bet_p = f" · Bets n={bet_n} `{avg_bet:+.2f}pp`" if (bet_n > 0 and avg_bet is not None) else ""
+        clv_txt = f"{mid_s} · EntryPx n={clv_n} `{avg_clv:+.2f}pp`{bet_p}"
+    else:
+        clv_txt = mid_s
 
     return [
         "### 🚦 Real-Money Readiness Gate",
@@ -250,8 +273,8 @@ def _readiness_gate(perf_cur: Dict[str, Any], cl_audit: Dict[str, Any]) -> List[
         "| Gate | Progress | Status |",
         "| :--- | :--- | :---: |",
         f"| **`{config.REGIME_VERSION}` Sample Size** | `{n_g} / {t_g}` graded games | {g_ic} |",
-        f"| **Closing-Line LogLoss** | {ll_txt} *(all-time n={cl_audit['ml_n']})* | {ll_ic} |",
-        f"| **Entry-vs-Close CLV** | {clv_txt} | {c_ic} |",
+        f"| **Closing-Line LogLoss** | {ll_txt} | {ll_ic} |",
+        f"| **CLV (Mid & EntryPx)** | {clv_txt} | {c_ic} |",
     ]
 
 
@@ -404,6 +427,15 @@ def _format_team_injuries(team: str, rep: Dict[str, Any]) -> Optional[str]:
     return f"**{team}**{cap_s}{body_s}"
 
 
+def _cl_row(lbl: str, m_n: int, m_ll: Any, p_ll: Any, r_ll: Any, r_n: int, opt: Dict[str, Any]) -> str:
+    m_s = m_ll if m_ll is not None else "—"
+    p_s = p_ll if p_ll is not None else "—"
+    r_s = r_ll if r_ll is not None else "—"
+    opt_s = f"`{opt['best_w']}` (`{opt['best_ll']}`)" if opt.get("n", 0) > 0 else "—"
+    cur_s = f"`{opt['cur_ll']}`" if opt.get("n", 0) > 0 else "—"
+    return f"| {lbl} | {m_n} | `{m_s}` | `{p_s}` | `{r_s}` ({r_n}) | {opt_s} | {cur_s} |"
+
+
 def _calibration_dossier_drawer(
     meta: Dict[str, Any], proj_df: pd.DataFrame, log_df: pd.DataFrame,
     cl_audit: Dict[str, Any], today_et: str,
@@ -455,6 +487,7 @@ def _calibration_dossier_drawer(
         items = list((wdict or {}).items())[:top_n]
         return ", ".join(f"`{k}:{v:+.4f}`" for k, v in items) if items else "—"
 
+    cur_a = cl_audit.get("cur_regime") or {}
     lines.extend([
         "### 2. Top Feature Weights",
         f"- **Goal Ridge:** {_fmt_w(hm.get('weights') or {}, 12)}",
@@ -462,25 +495,25 @@ def _calibration_dossier_drawer(
         "",
         "### 3. Closing-Line Benchmark, CLV & Live Optimal `W_MKT` Solver",
         "",
-        "| Market | All-Time n | Mkt No-Vig LL | Posted LL | Raw LL (n) | Optimal `w*` (LL) | Current `w` LL |",
+        "| Market (Cohort) | n | Mkt No-Vig LL | Posted LL | Raw LL (n) | Optimal `w*` (LL) | Current `w` LL |",
         "| :--- | :---: | :---: | :---: | :---: | :---: | :---: |",
+        _cl_row(f"ML ({config.REGIME_VERSION})", cur_a.get("ml_n", 0), cur_a.get("ml_market_ll"), cur_a.get("ml_posted_ll"), cur_a.get("ml_raw_ll"), cur_a.get("ml_raw_n", 0), cur_a.get("opt_ml") or {}),
+        _cl_row(f"Totals ({config.REGIME_VERSION})", cur_a.get("tot_n", 0), cur_a.get("tot_market_ll"), cur_a.get("tot_posted_ll"), cur_a.get("tot_raw_ll"), cur_a.get("tot_raw_n", 0), cur_a.get("opt_tot") or {}),
+        _cl_row("ML (All-Time)", cl_audit["ml_n"], cl_audit["ml_market_ll"], cl_audit["ml_posted_ll"], cl_audit["ml_raw_ll"], cl_audit["ml_raw_n"], cl_audit["opt_ml"]),
+        _cl_row("Totals (All-Time)", cl_audit["tot_n"], cl_audit["tot_market_ll"], cl_audit["tot_posted_ll"], cl_audit["tot_raw_ll"], cl_audit["tot_raw_n"], cl_audit["opt_tot"]),
+        "",
     ])
-    for lbl, m_n, m_ll, p_ll, r_ll, r_n, opt in (
-        ("Moneyline", cl_audit["ml_n"], cl_audit["ml_market_ll"], cl_audit["ml_posted_ll"], cl_audit["ml_raw_ll"], cl_audit["ml_raw_n"], cl_audit["opt_ml"]),
-        ("Totals", cl_audit["tot_n"], cl_audit["tot_market_ll"], cl_audit["tot_posted_ll"], cl_audit["tot_raw_ll"], cl_audit["tot_raw_n"], cl_audit["opt_tot"]),
-    ):
-        m_s = m_ll if m_ll is not None else "—"
-        p_s = p_ll if p_ll is not None else "—"
-        r_s = r_ll if r_ll is not None else "—"
-        opt_s = f"`{opt['best_w']}` (`{opt['best_ll']}`)" if opt["n"] > 0 else "—"
-        cur_s = f"`{opt['cur_ll']}`" if opt["n"] > 0 else "—"
-        lines.append(f"| {lbl} | {m_n} | `{m_s}` | `{p_s}` | `{r_s}` ({r_n}) | {opt_s} | {cur_s} |")
 
-    if cl_audit["clv_n"] > 0:
-        clv_s = f"`{cl_audit['clv_n']}` tickets · Avg **`{cl_audit['avg_clv_pp']:+.2f}pp`** · Beat **`{cl_audit['beat_close_pct']:.1f}%`**"
-    else:
-        clv_s = "Awaiting next active slate."
-    lines.extend(["", f"**Entry-vs-Close CLV:** {clv_s}"])
+    all_epx = f"`{cl_audit['clv_n']}` tickets · Avg **`{cl_audit['avg_clv_pp']:+.2f}pp`** · Beat **`{cl_audit['beat_close_pct']:.1f}%`** *(incl. steamed-off & limit spread)*" if cl_audit.get("clv_n", 0) > 0 else "Awaiting next active slate."
+    all_mid = f"`{cl_audit['mid_clv_n']}` tickets · Avg **`{cl_audit['avg_mid_clv_pp']:+.2f}pp`** · Beat **`{cl_audit['beat_mid_close_pct']:.1f}%`** *(zero spread credit)*" if cl_audit.get("mid_clv_n", 0) > 0 else "Arming on new entries (no fake backfill)."
+    bet_epx = f"EntryPx `{cl_audit['bet_clv_n']}`: `{cl_audit['avg_bet_clv_pp']:+.2f}pp` ({cl_audit['beat_bet_close_pct']:.1f}% beat)" if cl_audit.get("bet_clv_n", 0) > 0 else "EntryPx `0`"
+    bet_mid = f"True Mid `{cl_audit['bet_mid_clv_n']}`: `{cl_audit['avg_bet_mid_clv_pp']:+.2f}pp` ({cl_audit['beat_bet_mid_close_pct']:.1f}% beat)" if cl_audit.get("bet_mid_clv_n", 0) > 0 else "True Mid `0` *(arming)*"
+
+    lines.extend([
+        f"- **All Posted Entry-Px→Close-Mid:** {all_epx}",
+        f"- **All Posted True Mid→Close-Mid:** {all_mid}",
+        f"- **Graded-Bet Only (excl. steamed-off):** {bet_epx} · {bet_mid}",
+    ])
 
     if log_df is not None and not log_df.empty:
         tot_r = int(len(log_df))
@@ -495,24 +528,31 @@ def _calibration_dossier_drawer(
     if proj_df is not None and not proj_df.empty and "mkt_source_ml" in proj_df.columns:
         vc = proj_df["mkt_source_ml"].fillna("DK").astype(str).value_counts().to_dict()
         ex_mix = ", ".join(f"{k}:{v}" for k, v in vc.items())
-    lines.extend([f"**Forward Log Integrity:** `{tot_r}` rows (`{cur_n}` {config.REGIME_VERSION} · `{pend}` pending · `{grad}` graded · `{stale}` stale) · **Today Prior Mix:** `{ex_mix}`", ""])
+    lines.extend(["", f"**Forward Log Integrity:** `{tot_r}` rows (`{cur_n}` {config.REGIME_VERSION} · `{pend}` pending · `{grad}` graded · `{stale}` stale) · **Today Prior Mix:** `{ex_mix}`", ""])
 
     if log_df is not None and not log_df.empty:
         cur_g = log_df[(log_df["regime"].astype(str) == config.REGIME_VERSION) & (log_df["final_state"] == "post")].sort_values("game_date_et", ascending=False)
         t_rows = []
         for _, r in cur_g.iterrows():
-            for pfx, res_c, risk_c, pnl_c, clv_c in (("pl", "pl_result", "pl_risk", "pl_pnl", "pl_clv_prob"), ("total", "total_result", "total_risk", "total_pnl", "total_clv_prob"), ("ml", "ml_result", "ml_risk", "ml_pnl", "ml_clv_prob")):
+            for pfx, res_c, risk_c, pnl_c, clv_c, mid_c in (
+                ("pl", "pl_result", "pl_risk", "pl_pnl", "pl_clv_prob", "pl_clv_mid"),
+                ("total", "total_result", "total_risk", "total_pnl", "total_clv_prob", "total_clv_mid"),
+                ("ml", "ml_result", "ml_risk", "ml_pnl", "ml_clv_prob", "ml_clv_mid"),
+            ):
                 rs = _cs(r.get(res_c))
                 if rs in ("W", "L", "P"):
                     cv = espn_client.safe_float(r.get(clv_c))
+                    mv = espn_client.safe_float(r.get(mid_c))
                     clv_cell = f"{cv * 100:+.1f}pp" if cv is not None else "—"
+                    if mv is not None:
+                        clv_cell = f"{clv_cell} ({mv * 100:+.1f}m)"
                     d_short = str(r["game_date_et"])[5:]
                     pk_s = _cs(r.get(f"{pfx}_pick"))
                     rk_v = float(r.get(risk_c) or 0)
                     pn_v = float(r.get(pnl_c) or 0)
                     t_rows.append(f"| {d_short} | {r['away_team']}@{r['home_team']} | {pk_s} | {rs} | `{rk_v:.2f}u` / `{pn_v:+.2f}u` | `{clv_cell}` |")
         if t_rows:
-            lines.extend([f"### 4. Recent Graded `{config.REGIME_VERSION}` Tickets (Last 12)", "", "| Date | Game | Pick | Res | Risk / P&L | CLV |", "| :---: | :---: | :--- | :---: | :---: | :---: |", *t_rows[:12], ""])
+            lines.extend([f"### 4. Recent Graded `{config.REGIME_VERSION}` Tickets (Last 12)", "", "| Date | Game | Pick | Res | Risk / P&L | CLV *(m=Mid)* |", "| :---: | :---: | :--- | :---: | :---: | :---: |", *t_rows[:12], ""])
 
     if proj_df is not None and not proj_df.empty:
         lines.extend(["### 5. Per-Game Feature, Goalie & Injury Attribution", "", "| Matchup | Prior | 5v5 xG% (A/H) | Goalies (SV%, GSAx, Adj) | Inj O/D | Raw λ → Final λ |", "| :--- | :---: | :---: | :--- | :---: | :---: |"])
