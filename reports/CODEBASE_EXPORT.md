@@ -4083,11 +4083,13 @@ def _classify_strict_status(entry: Dict[str, Any]) -> Tuple[str, bool]:
 def fetch_espn_injuries() -> List[Dict[str, Any]]:
     payload = espn_client.fetch_json(config.ESPN_INJURIES_URL)
     if not payload or not isinstance(payload, dict):
+        print("[injuries] Warning: ESPN /injuries returned empty or invalid payload.")
         return []
 
     records: List[Dict[str, Any]] = []
     team_blocks = payload.get("injuries") or []
     if not isinstance(team_blocks, list):
+        print("[injuries] Warning: ESPN /injuries payload missing team list.")
         return records
 
     for block in team_blocks:
@@ -4145,6 +4147,8 @@ def fetch_espn_injuries() -> List[Dict[str, Any]]:
                 }
             )
 
+    if not records:
+        print("[injuries] Warning: ESPN /injuries parsed 0 injury records.")
     return records
 
 
@@ -4300,7 +4304,7 @@ def compute_team_injury_report(
     """
     Compute strictly causal empirical skater & defenseman replacement adjustments
     from ESPN /injuries and trailing 15-game boxscores strictly prior to slate_date_et.
-    Also logs multi-game DTD/Questionable key players in `dtd_items` (unpenalized).
+    Also logs key DTD/Questionable players (1+ GP missed) in `dtd_items` (unpenalized).
     """
     _ = b2b_teams
     slate_dt = pd.to_datetime(slate_date_et)
@@ -4460,7 +4464,7 @@ def compute_team_injury_report(
             not is_out
             and not is_ghost
             and not p_logs.empty
-            and games_missed >= 2
+            and games_missed >= 1
             and str(inj["status"]).lower() in {"day-to-day", "day to day", "questionable"}
             and (avg_toi_watch >= 17.0 or is_goalie_player)
         ):
