@@ -2,14 +2,14 @@
 
 ![Engine](https://img.shields.io/badge/Engine-v20-0284c7?style=flat-square) ![v20 P&L](https://img.shields.io/badge/v20%20P%26L---2.87u-red?style=flat-square) ![Slate](https://img.shields.io/badge/Slate-12--30-334155?style=flat-square)
 
-`Dec 30 · 5:11 AM CT` · 5 Open · **2 Plays** · Heat **`1.65u / 8.0u`**
+`Dec 30 · 9:35 AM CT` · 5 Open · **2 Plays** · Heat **`1.80u / 8.0u`**
 
 ### Action Card
 > **`BOS ML`** · PMUS **`NO EDM` @ `44¢`** *(Max `46¢` · $0 fee)*
-> **`+8.9% EV`** · `1.05u → +1.34u` · Limit Only · 6:30p · 🟡 Levi / DiPietro
+> **`+8.5% EV`** · `1.00u → +1.27u` · Limit Only · 6:30p · 🟡 Levi / DiPietro
 
-> **`VAN ML`** · PMUS **`NO SEA` @ `49¢`** *(Max `49¢` · $0 fee)*
-> **`+4.0% EV`** · `0.60u → +0.62u` · Limit Only · 8:30p · 🟡 Daccord / Merilainen
+> **`VAN ML`** · PMUS **`NO SEA` @ `49¢`** *(Max `50¢` · $0 fee)*
+> **`+5.5% EV`** · `0.80u → +0.83u` · Limit Only · 8:30p · 🟡 Daccord / Merilainen
 
 ### Scorecard
 | Metric | Live `v20` | Gate / Bench |
@@ -23,11 +23,11 @@
 ### Slate
 | Matchup | Tip / G | Best Signal |
 | :--- | :---: | :--- |
-| **EDM @ BOS** | 6:30p 🟡 | **`BOS 44¢ (+8.9%)`** |
-| **SEA @ VAN** | 8:30p 🟡 | **`VAN 49¢ (+4.0%)`** |
-| **WSH @ NYI** | 3:00p 🟡 | WSH 56¢ (+2.7%) |
+| **EDM @ BOS** | 6:30p 🟡 | **`BOS 44¢ (+8.5%)`** |
+| **SEA @ VAN** | 8:30p 🟡 | **`VAN 49¢ (+5.5%)`** |
+| **WSH @ NYI** | 3:00p 🟡 | WSH 57¢ (+2.1%) |
 | **BUF @ FLA** | 6:00p 🟡 | U5.5 37¢ (+1.8%) |
-| **TOR @ LAK** | 9:00p 🟡 | LAK 62¢ (+1.9%) |
+| **TOR @ LAK** | 9:00p 🟡 | LAK 61¢ (+2.6%) |
 
 **Yesterday (12-29):** **`0W–1L`** (`-0.75u`) — ❌ ANA
 
@@ -38,11 +38,11 @@
 
 | Matchup / Goalies | Model (Prior) | Plays, Leans & Taker Skip |
 | :--- | :---: | :--- |
-| **WSH@NYI**<br>✅Thompson / 🟡Sorokin<br>`DK -142/+120` | **WSH 58%** *(KAL+PMUS)* (raw 40.9% H)<br>Tot `6.2` vs 6.5 | *WSH -1.5 (34¢ KAL)* `+2.1%`<br>*OVER 6.5 (43¢ KAL)* `+1.5%`<br>*WSH ML (56¢ KAL)* `+2.7%` |
-| **BUF@FLA**<br>🟡Luukkonen / 🟡Markstrom<br>`DK +142/-170` | **FLA 60%** *(KAL+PMUS)* (raw 59.5% H)<br>Tot `6.5` vs 5.5 | *BUF +1.5 (61¢ KAL)* `+1.3%`<br>*UNDER 5.5 (37¢ KAL)* `+1.8%` |
-| **EDM@BOS**<br>🟡Levi / ✅DiPietro<br>`DK -135/+114` | **EDM 52%** *(KAL+PMUS)* (raw 51.7% H)<br>Tot `6.2` vs 5.5 | *BOS +1.5 (67¢ KAL)* `+2.1%`<br>*UNDER 5.5 (42¢ KAL)* `+1.2%`<br>**BOS ML (44¢ PMUS)** `1.05u` `+8.9% EV` [skip KAL 45¢: +2.5%] |
-| **SEA@VAN** (SEA B2B)<br>🟡Daccord / 🟡Merilainen<br>`DK -112/-108` | **VAN 51%** *(KAL+PMUS)* (raw 52.8% H)<br>Tot `6.0` vs 5.5 | *VAN +1.5 (70¢ KAL)* `+1.6%`<br>*UNDER 5.5 (38¢ KAL)* `+3.2%`<br>**VAN ML (49¢ PMUS)** `0.60u` `+4.0% EV` [skip KAL 50¢: -1.5%] |
-| **TOR@LAK** (TOR B2B)<br>🟡Bobrovsky / 🟡Forsberg<br>`DK +145/-175` | **LAK 63%** *(KAL+PMUS)* (raw 64.0% H)<br>Tot `6.3` vs 6.5 | *TOR +1.5 (58¢ KAL)* `+1.1%`<br>*UNDER 6.5 (52¢ KAL)* `+1.2%`<br>*LAK ML (62¢ PMUS)* `+1.9%` |
+| **WSH@NYI**<br>✅Thompson / 🟡Sorokin<br>`DK -142/+120` | **WSH 58%** *(KAL+PMUS)* (raw 40.9% H)<br>Tot `6.2` vs 6.5 | *WSH -1.5 (34¢ KAL)* `+2.1%`<br>*OVER 6.5 (42¢ KAL)* `+1.7%`<br>*WSH ML (57¢ PMUS)* `+2.1%` |
+| **BUF@FLA**<br>🟡Luukkonen / 🟡Markstrom<br>`DK +142/-170` | **FLA 60%** *(KAL+PMUS)* (raw 59.5% H)<br>Tot `6.5` vs 5.5 | *BUF +1.5 (60¢ KAL)* `+1.6%`<br>*UNDER 5.5 (37¢ KAL)* `+1.8%` |
+| **EDM@BOS**<br>🟡Levi / ✅DiPietro<br>`DK -135/+114` | **EDM 52%** *(KAL+PMUS)* (raw 51.7% H)<br>Tot `6.2` vs 5.5 | *BOS +1.5 (66¢ KAL)* `+2.3%`<br>*UNDER 5.5 (42¢ KAL)* `+1.2%`<br>**BOS ML (44¢ PMUS)** `1.00u` `+8.5% EV` [skip KAL 45¢: +2.1%] |
+| **SEA@VAN** (SEA B2B)<br>🟡Daccord / 🟡Merilainen<br>`DK -112/-108` | **VAN 52%** *(KAL+PMUS)* (raw 53.6% H)<br>Tot `6.0` vs 5.5 | *VAN -1.5 (29¢ KAL)* `+2.4%`<br>*UNDER 5.5 (38¢ KAL)* `+3.2%`<br>**VAN ML (49¢ PMUS)** `0.80u` `+5.5% EV` [skip KAL 51¢: -2.0%] |
+| **TOR@LAK** (TOR B2B)<br>🟡Bobrovsky / 🟡Forsberg<br>`DK +145/-175` | **LAK 63%** *(KAL+PMUS)* (raw 63.1% H)<br>Tot `6.3` vs 6.5 | *TOR +1.5 (59¢ KAL)* `+1.0%`<br>*UNDER 6.5 (52¢ KAL)* `+1.2%`<br>*LAK ML (61¢ PMUS)* `+2.6%` |
 
 </details>
 
@@ -83,14 +83,14 @@
 
 | Matchup | Tip / G | Best Signal |
 | :--- | :---: | :--- |
-| **STL @ VGK** | 2:00p 🟡 | **`STL 38¢ (+10.9%)`** ⚠️ |
-| **MTL @ TBL** | 1:00p 🟡 | **`MTL 45¢ (+10.7%)`** ⚠️ |
-| **NYR @ DAL** | 8:00p 🟡 | **`NYR 39¢ (+8.3%)`** |
-| **WPG @ CGY** | 7:00p 🟡 | **`CGY 43¢ (+4.2%)`** |
-| **PIT @ OTT** | 1:00p 🟡 | PIT +1.5 58¢ (+2.0%) |
-| **CAR @ DET** | 1:00p 🟡 | CAR 70¢ (+2.8%) |
-| **WSH @ CBJ** | 1:00p 🟡 | U5.5 39¢ (+2.7%) |
-| **COL @ UTA** | 5:00p 🟡 | UTA 45¢ (+1.4%) |
+| **STL @ VGK** | 2:00p 🟡 | **`STL 38¢ (+8.8%)`** |
+| **MTL @ TBL** | 1:00p 🟡 | **`MTL 46¢ (+8.5%)`** |
+| **WPG @ CGY** | 7:00p 🟡 | **`CGY 42¢ (+4.4%)`** |
+| **CAR @ DET** | 1:00p 🟡 | **`CAR 70¢ (+3.4%)`** |
+| **PIT @ OTT** | 1:00p 🟡 | **`PIT +1.5 57¢ (+3.3%)`** |
+| **WSH @ CBJ** | 1:00p 🟡 | CBJ 46¢ (+2.0%) |
+| **COL @ UTA** | 5:00p 🟡 | COL -1.5 33¢ (+2.6%) |
+| **NYR @ DAL** | 8:00p 🟡 | NYR 38¢ (+8.6%) |
 
 </details>
 
@@ -198,8 +198,8 @@ xychart-beta
 | **WSH@NYI** | KAL+PMUS | 56.9/48.2% | Thompson (0.897,+0.04,+0.00) vs Sorokin (0.910,+0.36,-0.07) | `-0.12/-0.00` vs `-0.04/-0.00` | `3.3-2.8`(6.4)→`3.2-2.7`(6.2) |
 | **BUF@FLA** | KAL+PMUS | 52.6/52.1% | Luukkonen (0.896,+0.04,-0.00) vs Markstrom (0.902,+0.17,-0.02) | `-0.13/-0.02` vs `-0.00/-0.00` | `2.9-3.3`(6.6)→`2.8-3.3`(6.5) |
 | **EDM@BOS** | KAL+PMUS | 47.9/49.1% | Levi (0.904,+0.14,-0.00) vs DiPietro (0.909,+0.34,-0.13) | `-0.00/-0.00` vs `-0.00/-0.01` | `3.0-3.0`(6.3)→`2.9-3.0`(6.2) |
-| **SEA@VAN** | KAL+PMUS | 44.6/41.5% | Daccord (0.891,-0.18,+0.02) vs Merilainen (0.893,-0.27,-0.07) | `-0.00/-0.05` vs `-0.09/-0.02` | `2.8-2.9`(6.1)→`2.8-2.9`(6.0) |
-| **TOR@LAK** | KAL+PMUS | 49.2/50.0% | Bobrovsky (0.893,-0.10,+0.06) vs Forsberg (0.904,+0.04,-0.07) | `-0.00/-0.00` vs `-0.00/-0.05` | `2.7-3.3`(6.3)→`2.6-3.4`(6.3) |
+| **SEA@VAN** | KAL+PMUS | 44.1/41.5% | Daccord (0.891,-0.18,+0.02) vs Merilainen (0.893,-0.27,-0.07) | `-0.00/-0.05` vs `-0.09/-0.02` | `2.8-3.0`(6.1)→`2.7-2.9`(6.0) |
+| **TOR@LAK** | KAL+PMUS | 49.7/50.1% | Bobrovsky (0.893,-0.10,+0.06) vs Forsberg (0.904,+0.04,-0.07) | `-0.00/-0.00` vs `-0.00/-0.05` | `2.7-3.3`(6.3)→`2.6-3.4`(6.3) |
 
 </details>
 

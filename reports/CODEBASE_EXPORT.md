@@ -10032,6 +10032,8 @@ from __future__ import annotations
 
 import argparse
 import json
+from datetime import datetime, timezone
+from zoneinfo import ZoneInfo
 
 import pandas as pd
 
@@ -10045,6 +10047,8 @@ import model
 import moneypuck_client
 import project
 import signals
+
+CT_ZONE = ZoneInfo(config.TZ_CT)
 
 
 def _needs_training(feat_df: pd.DataFrame, force_retrain: bool = False) -> bool:
@@ -10064,6 +10068,21 @@ def _needs_training(feat_df: pd.DataFrame, force_retrain: bool = False) -> bool:
         cal = meta.get("calibration") or {}
         if cal.get("cal_version") != model.CAL_VERSION or "temp_b" not in cal:
             return True
+
+        # Retrain at most once per CT calendar day (immune to GitHub cron lag)
+        # so evening/mid-slate runs stay fast and use identical weights all day.
+        trained_raw = str(meta.get("trained_utc") or "").strip()
+        if trained_raw:
+            try:
+                trained_dt = datetime.fromisoformat(trained_raw.replace("Z", "+00:00"))
+                if trained_dt.tzinfo is None:
+                    trained_dt = trained_dt.replace(tzinfo=timezone.utc)
+                trained_date_ct = trained_dt.astimezone(CT_ZONE).strftime("%Y-%m-%d")
+                today_ct = datetime.now(CT_ZONE).strftime("%Y-%m-%d")
+                if trained_date_ct >= today_ct:
+                    return False
+            except Exception:
+                pass
 
         train_valid = feat_df[
             (feat_df["game_state"] == "post")
@@ -10109,11 +10128,11 @@ def run_pipeline(
     if feat_df.empty:
         raise RuntimeError("Feature table is empty — check ESPN ingestion data.")
 
-    # 4. Train or refresh Time-Decayed Unified Ridge + Logistic ML models
+    # 4. Train or refresh daily Time-Decayed Unified Ridge + Logistic ML models (once per CT day)
     if _needs_training(feat_df, force_retrain=force_retrain):
         model.train_models(feat_df)
     else:
-        print("[main] Models up-to-date; loading persisted artifacts.")
+        print("[main] Models up-to-date for today's slate; loading persisted artifacts.")
 
     # 5. Fetch live keyless Kalshi & Polymarket US order books (skip on empty/historical slates)
     has_today = bool((feat_df["game_date_et"].astype(str) == str(slate_date_et)).any())
@@ -10121,7 +10140,7 @@ def run_pipeline(
     today_ex = exchanges.fetch_exchange_quotes(slate_date_et) if (has_today and not is_historical_override) else {}
     tmrw_ex = exchanges.fetch_exchange_quotes(tomorrow_et) if (has_tomorrow and not is_historical_override) else {}
 
-    # 6. Run calibrated v19 projections priced across Kalshi & Polymarket US (DK silent fallback)
+    # 6. Run calibrated v20 projections priced across Kalshi & Polymarket US (DK silent fallback)
     proj_df, inj_report = project.project_slate(
         feat_df,
         slate_date_et,
@@ -10143,10 +10162,10 @@ def run_pipeline(
         print(f"[main] Historical --date ({slate_date_et}) run complete; skipping live forward_log & README overwrite.")
         return
 
-    # 7. Update forward_log.csv (frozen entry_*, exchange CLV, snapshots) + grade finished games
+    # 7. Update forward_log.csv (frozen entry_*, entry_mid, exchange CLV, snapshots) + grade finished games
     log_df = forward_log.update_forward_log(proj_df, games_df)
 
-    # 8. Sync revamped Exchange-First self-contained dashboard to reports/nhl_signals.md & README.md
+    # 8. Sync Trading Terminal self-contained dashboard to reports/nhl_signals.md & README.md
     signals.render_dashboard(
         proj_df,
         log_df,
