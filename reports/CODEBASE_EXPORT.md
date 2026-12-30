@@ -237,7 +237,7 @@ name: NHL Props Paper Desk
 on:
   workflow_dispatch:
   schedule:
-    - cron: '48 16,22,23,1 * * *'   # 10:48 AM, 4:48 PM, 5:48 PM & 7:48 PM CT (staggered from v20 :35 runs)
+    - cron: '28 16,22,23,1 * * *'   # 10:28 AM, 4:28 PM, 5:28 PM & 7:28 PM CT (32-min buffer before 6/8 PM waves)
 
 permissions:
   contents: write
