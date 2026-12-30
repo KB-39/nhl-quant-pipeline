@@ -1,82 +1,77 @@
-# 🏒 NHL Quant Trading Desk (Kalshi · Polymarket US)
+# NHL Quant Desk
 
-![Engine](https://img.shields.io/badge/Engine-v20%20KAL%2BPMUS-0284c7?style=flat-square) ![Slate ET](https://img.shields.io/badge/Slate%20ET-2026--12--29-334155?style=flat-square) ![v20 P&L](https://img.shields.io/badge/v20%20P%26L---2.12u-red?style=flat-square) ![OOF ML](https://img.shields.io/badge/OOF%20ML-56.9%25-7c3aed?style=flat-square) ![Sample](https://img.shields.io/badge/Sample-3%2C424g-475569?style=flat-square)
+![Engine](https://img.shields.io/badge/Engine-v20-0284c7?style=flat-square) ![v20 P&L](https://img.shields.io/badge/v20%20P%26L---2.12u-red?style=flat-square) ![Slate](https://img.shields.io/badge/Slate-12--29-334155?style=flat-square)
 
-**Last Sync:** Dec 29, 2026 · 8:58 PM CT | **Shrink:** `ML 55% / PL 85% / Tot 90%` | **Risk:** 0.15× Kelly (`0.25–1.50u`, Game `1.75u`, Day `8.0u`)
+`Dec 29 · 9:00 PM CT` · 1 Open · 6 Live · 4 Final · **1 Plays** · Heat **`0.80u / 8.0u`**
 
-⚡ **Slate Pulse:** 11 Games (1 Open · 6 Live · 4 Final) · 🎯 **1 +EV Plays** (0 ⭐) · 👀 2 Leans · ⚠️ 6 B2B
+### Action Card
+> **`ANA ML`** · PMUS **`NO TOR` @ `48¢`** *(Max `49¢` · $0 fee)*
+> **`+5.7% EV`** · `0.80u → +0.87u` · Limit Only · 9:00p · ✅ Stolarz / Dostal
 
----
+### Scorecard
+| Metric | Live `v20` | Gate / Bench |
+| :--- | :--- | :--- |
+| **Record** | **6W–6L** (`-2.12u` · `-20.1%`) | `29 / 200` games |
+| **ML LL** | `0.6786` *(raw `0.6845`)* | Mkt `0.6752` *(n=29)* |
+| **CLV** | Mid arming | Px **`+2.17pp`** (`24/100`) |
 
-### 🎯 Active +EV Action Card (Exchange-First · Fee-Adjusted)
-- 🐶 **ANA ML (48¢ PMUS)** · **+5.5% EV** 🔥 · **🟡 LIMIT ONLY** · 🟢 Goalies OK<br>  *TOR @ ANA (9:00 PM CT)* · 🥅 ✅Stolarz/✅Dostal<br>  `Bid NO @ 48¢ PMUS (Max 49¢ · $0 fee | Skip KAL 49¢: -0.2%)` · `Risk 0.75u → +0.81u` · `~16 sh/$1000`
+*All-time: `40W–31L` (`+7.93u`) · `v20`: ML `5-6` · PL `1-0` · Tot `0-0` · Sweet `0-1`*
 
-*Kelly Heat: **0.75u / 8.00u** daily cap (Game cap: `1.75u` · 🟢 0.75u Ready · 🟡 0.00u Wait Goalie)*
-
----
-
-### 🚦 Real-Money Readiness Gate
-
-| Gate | Progress | Status |
-| :--- | :--- | :---: |
-| **`v20` Sample Size** | `29 / 200` graded games | 🟡 |
-| **Closing-Line LogLoss** | `v20` n=29: `0.6786` vs Mkt `0.6752` · Raw `0.6845` *(All-Time n=131: `0.6741` vs `0.6853`)* | 🟡 |
-| **CLV (Mid & EntryPx)** | Mid `0/100` *(arming)* · EntryPx n=24 `+2.17pp` · Bets n=16 `+1.36pp` | 🟡 |
-
----
-
-### 📈 Performance: `v20` Live Cohort (Active Strategy)
-
-| Segment | Record | Win % | Profit (ROI) |
-| :--- | :---: | :---: | :---: |
-| ⭐ **Sweet Spot (≥6%)** | **0W–1L (0P)** | **0.0%** | **-1.25u** (-100.0%) |
-| 🛡️ **Puck Lines** | **1W–0L (0P)** | **100.0%** | **+0.49u** (+75.4%) |
-| 🔺 **Totals** | **0W–0L (0P)** | **0.0%** | **0.00u** (0.0%) |
-| 🐶 **Moneylines** | **5W–6L (0P)** | **45.5%** | **-2.61u** (-26.4%) |
-| 🏆 **v20 Combined** | **6W–6L (0P)** | **50.0%** | **-2.12u** (-20.1%) |
-
-*(All-Time incl. legacy/v19: **40W–31L (0P)** · **+7.93u** (+8.6%) · Outright: 72W–59L [55.0%] · MAE: 1.295/1.748)*
-
----
-
-### 📋 Today's Slate Board
-
-| Matchup (CT) | Model (Prior) | Plays & Leans |
+### Slate
+| Matchup | Tip / G | Best Signal |
 | :--- | :---: | :--- |
-| **CBJ @ MTL**<br>*🏁 4–3*<br>🥅 ✅Greaves / ✅Dobes | 🏒 **MTL 54%** *(DK)*<br>Tot **6.3** vs 5.5 | 🔒 *Pass (Locked)* |
-| **DAL @ OTT**<br>*🏁 2–5*<br>🥅 ✅Oettinger / ✅Ullmark | 🏒 **OTT 58%** *(DK)*<br>Tot **5.4** vs 5.5 | 🔒 *Pass (Locked)* |
-| **NSH @ TBL**<br>*🔴 In SO* · ⚠️NSH ⚠️TBL B2B<br>🥅 ✅Saros / ✅Hildeby | 🏒 **NSH 50%** *(DK)*<br>Tot **5.7** vs 5.5 | 🔒 *Pass (Locked)* |
-| **DET @ NYR**<br>*🏁 4–5* · ⚠️DET B2B<br>🥅 ✅Tarasov / ✅Garand | 🏒 **NYR 58%** *(DK)*<br>Tot **6.1** vs 5.5 | 🔒 *Pass (Locked)* |
-| **CAR @ PIT**<br>*🏁 7–4* · ⚠️CAR B2B<br>🥅 ✅Bussi / ✅Murashov | 🏒 **CAR 66%** *(DK)*<br>Tot **6.3** vs 6.5 | 🔒 *Pass (Locked)* |
-| **VGK @ CHI**<br>*🔴 19:21 - 3rd* · ⚠️VGK B2B<br>🥅 ✅Hill / ✅Knight | 🏒 **VGK 71%** *(KAL+PMUS)*<br>Tot **6.2** vs 6.5 | 🔒 *Pass (Locked)* |
-| **SJS @ CGY**<br>*🔴 End of 2nd* · ⚠️SJS B2B<br>🥅 ✅Comrie / ✅Wolf | 🏒 **CGY 55%** *(DK)*<br>Tot **6.4** vs 6.5 | 🔒 *Pass (Locked)* |
-| **STL @ COL**<br>*🔴 End of 1st*<br>🥅 ✅Hofer / ✅Wedgewood | 🏒 **COL 74%** *(KAL+PMUS)*<br>Tot **6.4** vs 5.5 | 🔒 *Pass (Locked)* |
-| **NJD @ UTA**<br>*🔴 End of 1st*<br>🥅 ✅Hellebuyck / ✅Vejmelka | 🏒 **UTA 53%** *(KAL+PMUS)*<br>Tot **6.2** vs 5.5 | 🔒 *Pass (Locked)* |
-| **PHI @ SEA**<br>*🔴 12:27 - 1st*<br>🥅 ✅Vladar / ✅Grubauer | 🏒 **PHI 55%** *(KAL+PMUS)*<br>Tot **6.2** vs 6.5 | 🔒 *Pass (Locked)* |
-| **TOR @ ANA**<br>*9:00 PM CT*<br>🥅 ✅Stolarz / ✅Dostal | 🏒 **ANA 51%** *(KAL+PMUS)*<br>Tot **6.4** vs 5.5 | 👀 *ANA +1.5 (69¢ KAL)* · `+1.8%`<br>👀 *UNDER 5.5 (36¢ KAL)* · `+2.3%`<br>🐶 **ANA ML (48¢ PMUS)** `[L 0.75u]` · `+5.5% EV` 🔥 |
+| **TOR @ ANA** | 9:00p ✅ | **`ANA 48¢ (+5.7%)`** |
+| NSH @ TBL | Live End SO | Pass |
+| VGK @ CHI | Live 16:44 3rd | Pass |
+| SJS @ CGY | Live End 2nd | Pass |
+| STL @ COL | Live End 1st | Pass |
+| NJD @ UTA | Live End 1st | Pass |
+| PHI @ SEA | Live 12:05 1st | Pass |
+| CBJ @ MTL | 4–3 | Pass |
+| DAL @ OTT | 2–5 | Pass |
+| DET @ NYR | 4–5 | Pass |
+| CAR @ PIT | 7–4 | Pass |
 
-> **Key:** `Q`=Quick OK (Taker clears +3%) · `L`=Limit Only (resting Maker) · `B`=DK Fallback · 💎 ≥8.5% · ⭐ ≥6% · 🔥 ≥4% · ⚠️ CHECK NEWS (≥10% outlier) · 🥅 (✅Conf 🟡Prob 🔄Proj)
-
----
-
-### 📅 Previous Slate Results (2026-12-28)
-
-| Matchup | Final (Tot) | Graded Bets | Winner |
-| :--- | :---: | :--- | :---: |
-| **VGK @ MIN** | 3–4 OT/SO *(7)* | ❌ **VGK ML (41¢ PMUS)** | ✅ MIN |
-| **DET @ BUF** | 6–2 *(8)* | ✅ **DET ML (46¢ PMUS)** | ❌ BUF |
-| **NSH @ FLA** | 2–3 OT/SO *(5)* | — | ✅ FLA |
-| **EDM @ WSH** | 2–4 *(6)* | — | ✅ WSH |
-| **TBL @ CAR** | 2–6 *(8)* | ✅ **CAR ML (69¢ PMUS)** | ✅ CAR |
-| **SJS @ WPG** | 5–0 *(5)* | ✅ **SJS ML (44¢ PMUS)** | ❌ WPG |
-| **LAK @ VAN** | 3–2 *(5)* | — | ✅ LAK |
-
-*(Slate Bets: **3W–1L · +1.22u**)*
+**Yesterday (12-28):** **`3W–1L`** (`+1.22u`) — ❌ VGK · ✅ DET · ✅ CAR · ✅ SJS
 
 ---
 
 <details>
-<summary><b>🚨 Active Line-Moving Injuries & DTD Watch</b></summary>
+<summary><b>Full Slate, Goalies & All Leans</b></summary>
+
+| Matchup / Goalies | Model (Prior) | Plays, Leans & Taker Skip |
+| :--- | :---: | :--- |
+| **CBJ@MTL**<br>✅Greaves / ✅Dobes<br>`DK +114/-135` | **MTL 54%** *(DK)* (raw 53.6% H)<br>Tot `6.3` vs 5.5 | Pass |
+| **DAL@OTT**<br>✅Oettinger / ✅Ullmark<br>`DK +130/-155` | **OTT 58%** *(DK)* (raw 56.7% H)<br>Tot `5.4` vs 5.5 | Pass |
+| **NSH@TBL** (NSH B2B · TBL B2B)<br>✅Saros / ✅Hildeby<br>`DK +100/-120` | **NSH 50%** *(DK)* (raw 47.0% H)<br>Tot `5.7` vs 5.5 | Pass |
+| **DET@NYR** (DET B2B)<br>✅Tarasov / ✅Garand<br>`DK +130/-155` | **NYR 58%** *(DK)* (raw 57.6% H)<br>Tot `6.1` vs 5.5 | Pass |
+| **CAR@PIT** (CAR B2B)<br>✅Bussi / ✅Murashov<br>`DK -225/+185` | **CAR 66%** *(DK)* (raw 33.8% H)<br>Tot `6.3` vs 6.5 | Pass |
+| **VGK@CHI** (VGK B2B)<br>✅Hill / ✅Knight<br>`DK -166/+140` | **VGK 59%** *(KAL+PMUS)* (raw 39.1% H)<br>Tot `6.2` vs 5.5 | Pass |
+| **SJS@CGY** (SJS B2B)<br>✅Comrie / ✅Wolf<br>`DK +110/-130` | **CGY 55%** *(DK)* (raw 55.2% H)<br>Tot `6.4` vs 6.5 | Pass |
+| **STL@COL**<br>✅Hofer / ✅Wedgewood<br>`DK +180/-218` | **COL 74%** *(KAL+PMUS)* (raw 64.5% H)<br>Tot `6.4` vs 5.5 | Pass |
+| **NJD@UTA**<br>✅Hellebuyck / ✅Vejmelka<br>`DK -102/-118` | **UTA 53%** *(KAL+PMUS)* (raw 53.6% H)<br>Tot `6.2` vs 5.5 | Pass |
+| **PHI@SEA**<br>✅Vladar / ✅Grubauer<br>`DK -135/+114` | **PHI 55%** *(KAL+PMUS)* (raw 43.9% H)<br>Tot `6.2` vs 6.5 | Pass |
+| **TOR@ANA**<br>✅Stolarz / ✅Dostal<br>`DK -112/-108` | **ANA 51%** *(KAL+PMUS)* (raw 53.2% H)<br>Tot `6.4` vs 5.5 | *ANA +1.5 (69¢ KAL)* `+1.8%`<br>*UNDER 5.5 (36¢ KAL)* `+2.3%`<br>**ANA ML (48¢ PMUS)** `0.80u` `+5.7% EV` [skip KAL 49¢: -0.1%] |
+
+</details>
+
+<details>
+<summary><b>Yesterday's Scores (2026-12-28)</b></summary>
+
+| Matchup | Final (Tot) | Bets |
+| :--- | :---: | :--- |
+| **VGK@MIN** | 3–4 OT *(7)* | ❌ VGK 41¢ |
+| **DET@BUF** | 6–2 *(8)* | ✅ DET 46¢ |
+| **NSH@FLA** | 2–3 OT *(5)* | — |
+| **EDM@WSH** | 2–4 *(6)* | — |
+| **TBL@CAR** | 2–6 *(8)* | ✅ CAR 69¢ |
+| **SJS@WPG** | 5–0 *(5)* | ✅ SJS 44¢ |
+| **LAK@VAN** | 3–2 *(5)* | — |
+
+</details>
+
+<details>
+<summary><b>Injuries & DTD Watch</b></summary>
 
 | Matchup | Impact |
 | :--- | :--- |
@@ -86,8 +81,8 @@
 | **DET@NYR** | **DET** **[-0.06 Off]**: Viktor Arvidsson (-0.06) (2GP) |
 | **CAR@PIT** | **PIT** **[-0.04 Off, -0.04 Def]**: Rickard Rakell (-0.04) (3GP), Samuel Girard (-0.04) (2GP) |
 | **VGK@CHI** | **VGK** **[-0.03 Off]**<br>**CHI** **[-0.09 Off]**: Patrick Kane (-0.09) (0GP) |
-| **SJS@CGY** | No Fresh Impacts |
-| **STL@COL** | No Fresh Impacts |
+| **SJS@CGY** | None |
+| **STL@COL** | None |
 | **NJD@UTA** | **NJD** **[-0.11 Off, -0.10 Def]**: Luke Hughes (-0.20) (0GP) |
 | **PHI@SEA** | **PHI** **[-0.10 Off]**: Owen Tippett (-0.10) (3GP)<br>**SEA** **[-0.04 Off, -0.05 Def]**: Ryker Evans (-0.05) (0GP) |
 | **TOR@ANA** | **ANA** **[-0.00 Off]**: Ville Husso (-0.40 G) (0GP) |
@@ -95,39 +90,20 @@
 </details>
 
 <details>
-<summary><b>🔬 Full Model Math & Exchange vs. Book Prices</b></summary>
+<summary><b>Tomorrow · 5 Games (2026-12-30)</b></summary>
 
-| Matchup | Proj Reg | Tot vs Line | Raw→Shrunk H% | Prior | DK ML (A/H) | Goalies |
-| :--- | :---: | :---: | :---: | :---: | :---: | :---: |
-| **CBJ@MTL** | 2.8–3.1 | 6.3 vs 5.5 | 53.6%→**54.5%** | DK | `CBJ +114 / MTL -135` | ✅Greaves/✅Dobes |
-| **DAL@OTT** | 2.4–2.7 | 5.4 vs 5.5 | 56.7%→**57.6%** | DK | `DAL +130 / OTT -155` | ✅Oettinger/✅Ullmark |
-| **NSH@TBL** | 2.7–2.6 | 5.7 vs 5.5 | 47.0%→**49.8%** | DK | `NSH +100 / TBL -120` | ✅Saros/✅Hildeby |
-| **DET@NYR** | 2.7–3.1 | 6.1 vs 5.5 | 57.6%→**58.0%** | DK | `DET +130 / NYR -155` | ✅Tarasov/✅Garand |
-| **CAR@PIT** | 3.5–2.5 | 6.3 vs 6.5 | 33.8%→**33.7%** | DK | `CAR -225 / PIT +185` | ✅Bussi/✅Murashov |
-| **VGK@CHI** | 3.2–2.6 | 6.2 vs 6.5 | 39.1%→**28.7%** | KAL+PMUS | `VGK -166 / CHI +140` | ✅Hill/✅Knight |
-| **SJS@CGY** | 2.9–3.2 | 6.4 vs 6.5 | 55.2%→**54.7%** | DK | `SJS +110 / CGY -130` | ✅Comrie/✅Wolf |
-| **STL@COL** | 2.6–3.5 | 6.4 vs 5.5 | 64.5%→**74.1%** | KAL+PMUS | `STL +180 / COL -218` | ✅Hofer/✅Wedgewood |
-| **NJD@UTA** | 2.8–3.1 | 6.2 vs 5.5 | 53.6%→**53.0%** | KAL+PMUS | `NJD -102 / UTA -118` | ✅Hellebuyck/✅Vejmelka |
-| **PHI@SEA** | 3.1–2.7 | 6.2 vs 6.5 | 43.9%→**44.8%** | KAL+PMUS | `PHI -135 / SEA +114` | ✅Vladar/✅Grubauer |
-| **TOR@ANA** | 2.9–3.1 | 6.4 vs 5.5 | 53.2%→**50.6%** | KAL+PMUS | `TOR -112 / ANA -108` | ✅Stolarz/✅Dostal |
-
-</details>
-
-<details>
-<summary><b>📅 Tomorrow's Early Look (2026-12-30) — 5 Games</b></summary>
-
-| Matchup (CT) | Model (Prior) | Plays & Leans |
+| Matchup | Tip / G | Best Signal |
 | :--- | :---: | :--- |
-| **WSH @ NYI**<br>*3:00 PM CT*<br>🥅 ✅Thompson / ✅Sorokin | 🏒 **WSH 58%** *(KAL+PMUS)*<br>Tot **6.2** vs 6.5 | 👀 *WSH -1.5 (34¢ KAL)* · `+2.1%`<br>👀 *OVER 6.5 (43¢ KAL)* · `+1.4%`<br>👑 **WSH ML (55¢ KAL)** `[L 0.75u]` · `+3.9% EV` |
-| **BUF @ FLA**<br>*6:00 PM CT*<br>🥅 🟡Luukkonen / 🟡Markstrom | 🏒 **FLA 60%** *(KAL+PMUS)*<br>Tot **6.5** vs 5.5 | 👀 *BUF +1.5 (61¢ KAL)* · `+1.3%`<br>👀 *UNDER 5.5 (37¢ KAL)* · `+1.8%` |
-| **EDM @ BOS**<br>*6:30 PM CT*<br>🥅 🟡Levi / ✅DiPietro | 🏒 **EDM 52%** *(KAL+PMUS)*<br>Tot **6.2** vs 5.5 | 👀 *BOS +1.5 (67¢ KAL)* · `+2.0%`<br>👀 *UNDER 5.5 (41¢ KAL)* · `+1.5%`<br>🐶 **BOS ML (45¢ PMUS)** `[L 0.85u]` · `+6.9% EV` ⭐ |
-| **SEA @ VAN**<br>*8:30 PM CT* · ⚠️SEA B2B<br>🥅 🟡Daccord / 🟡Merilainen | 🏒 **VAN 53%** *(KAL+PMUS)*<br>Tot **6.0** vs 5.5 | 👀 *VAN -1.5 (30¢ KAL)* · `+2.7%`<br>👀 *UNDER 5.5 (37¢ KAL)* · `+3.8%`<br>🐶 **VAN ML (49¢ KAL)** `[L 1.00u]` · `+6.8% EV` ⭐ |
-| **TOR @ LAK**<br>*9:00 PM CT* · ⚠️TOR B2B<br>🥅 🟡Bobrovsky / 🟡Forsberg | 🏒 **LAK 63%** *(KAL+PMUS)*<br>Tot **6.3** vs 5.5 | 👀 *LAK -1.5 (39¢ KAL)* · `+2.9%`<br>👀 *OVER 5.5 (55¢ KAL)* · `+2.2%`<br>👀 *LAK ML (62¢ PMUS)* · `+1.8%` |
+| **EDM @ BOS** | 6:30p 🟡 | **`BOS 45¢ (+6.9%)`** |
+| **SEA @ VAN** | 8:30p 🟡 | **`VAN 49¢ (+6.8%)`** |
+| **WSH @ NYI** | 3:00p ✅ | **`WSH 55¢ (+3.9%)`** |
+| **BUF @ FLA** | 6:00p 🟡 | U5.5 37¢ (+1.8%) |
+| **TOR @ LAK** | 9:00p 🟡 | LAK -1.5 39¢ (+2.9%) |
 
 </details>
 
 <details>
-<summary><b>🧪 Out-of-Sample Validation & P&L Curves</b></summary>
+<summary><b>Validation & P&L Charts</b></summary>
 
 | OOS Holdout Metric | Result |
 | :--- | :--- |
@@ -169,7 +145,7 @@ xychart-beta
 </details>
 
 <details>
-<summary><b>🛠️ Full Calibration, Weights & Quant Audit (Self-Contained)</b></summary>
+<summary><b>Quant Audit Dossier (Self-Contained)</b></summary>
 
 ### 1. Model & Calibration Parameters (`model_meta.json` Snapshot)
 
@@ -240,3 +216,5 @@ xychart-beta
 | **TOR@ANA** | KAL+PMUS | 49.2/47.2% | Stolarz (0.904,+0.10,-0.06) vs Dostal (0.882,-0.30,+0.13) | `-0.00/-0.00` vs `-0.00/-0.00` | `2.8-3.2`(6.4)→`2.9-3.1`(6.4) |
 
 </details>
+
+*Outright All-Time: 72W–59L (55.0%) · Shrink: ML 55% / PL 85% / Tot 90%*
