@@ -2,14 +2,17 @@
 
 ![Engine](https://img.shields.io/badge/Engine-v20-0284c7?style=flat-square) ![v20 P&L](https://img.shields.io/badge/v20%20P%26L---2.87u-red?style=flat-square) ![Slate](https://img.shields.io/badge/Slate-12--30-334155?style=flat-square)
 
-`Dec 30 · 9:41 AM CT` · 5 Open · **2 Plays** · Heat **`1.80u / 8.0u`**
+`Dec 30 · 2:49 PM CT` · 5 Open · **3 Plays** · Heat **`2.10u / 8.0u`**
 
 ### Action Card
-> **`BOS ML`** · PMUS **`NO EDM` @ `44¢`** *(Max `46¢` · $0 fee)*
-> **`+8.5% EV`** · `1.00u → +1.27u` · Limit Only · 6:30p · 🟡 Levi / DiPietro
+> **`VAN ML`** · PMUS **`NO SEA` @ `48¢`** *(Max `49¢` · $0 fee)*
+> **`+6.0% EV`** · `0.85u → +0.92u` · Limit Only · 8:30p · 🟡 Daccord / Merilainen
 
-> **`VAN ML`** · PMUS **`NO SEA` @ `49¢`** *(Max `50¢` · $0 fee)*
-> **`+5.5% EV`** · `0.80u → +0.83u` · Limit Only · 8:30p · 🟡 Daccord / Merilainen
+> **`LAK ML`** · PMUS **`NO TOR` @ `59¢`** *(Max `59¢` · $0 fee)*
+> **`+3.7% EV`** · `0.80u → +0.56u` · Limit Only · 9:00p · 🟡 Bobrovsky / Forsberg
+
+> **`BOS ML`** · KAL **`NO EDM` @ `44¢`** *(Max `44¢` · 1.7¢ fee)*
+> **`+3.5% EV`** · `0.45u → +0.53u` · Quick OK · 6:30p · 🟡 Levi / DiPietro
 
 ### Scorecard
 | Metric | Live `v20` | Gate / Bench |
@@ -23,11 +26,11 @@
 ### Slate
 | Matchup | Tip / G | Best Signal |
 | :--- | :---: | :--- |
-| **EDM @ BOS** | 6:30p 🟡 | **`BOS 44¢ (+8.5%)`** |
-| **SEA @ VAN** | 8:30p 🟡 | **`VAN 49¢ (+5.5%)`** |
-| **WSH @ NYI** | 3:00p 🟡 | WSH 57¢ (+2.1%) |
-| **BUF @ FLA** | 6:00p 🟡 | U5.5 37¢ (+1.8%) |
-| **TOR @ LAK** | 9:00p 🟡 | LAK 61¢ (+2.6%) |
+| **SEA @ VAN** | 8:30p 🟡 | **`VAN 48¢ (+6.0%)`** |
+| **TOR @ LAK** | 9:00p 🟡 | **`LAK 59¢ (+3.7%)`** |
+| **EDM @ BOS** | 6:30p 🟡 | **`BOS 44¢ (+3.5%)`** |
+| **WSH @ NYI** | 3:00p ✅ | WSH 57¢ (+2.0%) |
+| **BUF @ FLA** | 6:00p ✅ | U5.5 37¢ (+2.0%) |
 
 **Yesterday (12-29):** **`0W–1L`** (`-0.75u`) — ❌ ANA
 
@@ -38,11 +41,11 @@
 
 | Matchup / Goalies | Model (Prior) | Plays, Leans & Taker Skip |
 | :--- | :---: | :--- |
-| **WSH@NYI**<br>✅Thompson / 🟡Sorokin<br>`DK -142/+120` | **WSH 58%** *(KAL+PMUS)* (raw 40.9% H)<br>Tot `6.2` vs 6.5 | *WSH -1.5 (34¢ KAL)* `+2.1%`<br>*OVER 6.5 (42¢ KAL)* `+1.7%`<br>*WSH ML (57¢ PMUS)* `+2.1%` |
-| **BUF@FLA**<br>🟡Luukkonen / 🟡Markstrom<br>`DK +142/-170` | **FLA 60%** *(KAL+PMUS)* (raw 59.5% H)<br>Tot `6.5` vs 5.5 | *BUF +1.5 (60¢ KAL)* `+1.6%`<br>*UNDER 5.5 (37¢ KAL)* `+1.8%` |
-| **EDM@BOS**<br>🟡Levi / ✅DiPietro<br>`DK -135/+114` | **EDM 52%** *(KAL+PMUS)* (raw 51.7% H)<br>Tot `6.2` vs 5.5 | *BOS +1.5 (66¢ KAL)* `+2.3%`<br>*UNDER 5.5 (42¢ KAL)* `+1.2%`<br>**BOS ML (44¢ PMUS)** `1.00u` `+8.5% EV` [skip KAL 45¢: +2.1%] |
-| **SEA@VAN** (SEA B2B)<br>🟡Daccord / 🟡Merilainen<br>`DK -112/-108` | **VAN 52%** *(KAL+PMUS)* (raw 53.6% H)<br>Tot `6.0` vs 5.5 | *VAN -1.5 (29¢ KAL)* `+2.4%`<br>*UNDER 5.5 (38¢ KAL)* `+3.2%`<br>**VAN ML (49¢ PMUS)** `0.80u` `+5.5% EV` [skip KAL 51¢: -2.0%] |
-| **TOR@LAK** (TOR B2B)<br>🟡Bobrovsky / 🟡Forsberg<br>`DK +145/-175` | **LAK 63%** *(KAL+PMUS)* (raw 63.1% H)<br>Tot `6.3` vs 6.5 | *TOR +1.5 (59¢ KAL)* `+1.0%`<br>*UNDER 6.5 (52¢ KAL)* `+1.2%`<br>*LAK ML (61¢ PMUS)* `+2.6%` |
+| **WSH@NYI**<br>✅Thompson / ✅Sorokin<br>`DK -148/+124` | **WSH 59%** *(KAL+PMUS)* (raw 40.9% H)<br>Tot `6.2` vs 6.5 | *WSH -1.5 (35¢ KAL)* `+1.6%`<br>*OVER 6.5 (43¢ KAL)* `+1.5%`<br>*WSH ML (57¢ KAL)* `+2.0%` |
+| **BUF@FLA**<br>✅Luukkonen / ✅Markstrom<br>`DK +154/-185` | **FLA 62%** *(KAL+PMUS)* (raw 60.4% H)<br>Tot `6.4` vs 5.5 | *BUF +1.5 (59¢ KAL)* `+1.6%`<br>*UNDER 5.5 (37¢ KAL)* `+2.0%` |
+| **EDM@BOS**<br>🟡Levi / ✅DiPietro<br>`DK -135/+114` | **EDM 53%** *(KAL+PMUS)* (raw 51.7% H)<br>Tot `6.2` vs 5.5 | *BOS +1.5 (66¢ KAL)* `+2.3%`<br>*UNDER 5.5 (42¢ KAL)* `+1.2%`<br>**BOS ML (44¢ KAL)** `0.45u` `+3.5% EV` |
+| **SEA@VAN** (SEA B2B)<br>🟡Daccord / 🟡Merilainen<br>`DK -112/-108` | **VAN 51%** *(KAL+PMUS)* (raw 53.8% H)<br>Tot `6.0` vs 5.5 | *VAN +1.5 (69¢ KAL)* `+2.0%`<br>*UNDER 5.5 (38¢ KAL)* `+3.2%`<br>**VAN ML (48¢ PMUS)** `0.85u` `+6.0% EV` [skip KAL 49¢: +0.3%] |
+| **TOR@LAK** (TOR B2B)<br>🟡Bobrovsky / ✅Forsberg<br>`DK +130/-155` | **LAK 61%** *(KAL+PMUS)* (raw 63.2% H)<br>Tot `6.3` vs 5.5 | *LAK -1.5 (38¢ KAL)* `+1.9%`<br>*UNDER 5.5 (40¢ KAL)* `+1.3%`<br>**LAK ML (59¢ PMUS)** `0.80u` `+3.7% EV` [skip KAL 60¢: -0.8%] |
 
 </details>
 
@@ -71,7 +74,7 @@
 | Matchup | Impact |
 | :--- | :--- |
 | **WSH@NYI** | **WSH** **[-0.12 Off]**: Boone Jenner (-0.12) (5GP)<br>**NYI** **[-0.04 Off]** |
-| **BUF@FLA** | **BUF** **[-0.13 Off, -0.02 Def]**: Josh Norris (-0.09) (1GP) |
+| **BUF@FLA** | **BUF** **[-0.18 Off, -0.02 Def]**: Josh Norris (-0.09) (1GP), Jack Quinn (-0.09) (0GP) |
 | **EDM@BOS** | **BOS** **[-0.01 Def]** |
 | **SEA@VAN** | **SEA** **[-0.05 Def]**: Ryker Evans (-0.05) (1GP)<br>**VAN** **[-0.09 Off, -0.02 Def]**: Elias Pettersson (-0.06) (4GP) |
 | **TOR@LAK** | **LAK** **[-0.05 Def]**: Mikey Anderson (-0.05) (1GP) |
@@ -83,14 +86,14 @@
 
 | Matchup | Tip / G | Best Signal |
 | :--- | :---: | :--- |
-| **STL @ VGK** | 2:00p 🟡 | **`STL 38¢ (+8.8%)`** |
-| **MTL @ TBL** | 1:00p 🟡 | **`MTL 46¢ (+8.5%)`** |
-| **WPG @ CGY** | 7:00p 🟡 | **`CGY 42¢ (+4.4%)`** |
-| **CAR @ DET** | 1:00p 🟡 | **`CAR 70¢ (+3.4%)`** |
-| **PIT @ OTT** | 1:00p 🟡 | **`PIT +1.5 57¢ (+3.3%)`** |
-| **WSH @ CBJ** | 1:00p 🟡 | CBJ 46¢ (+2.0%) |
-| **COL @ UTA** | 5:00p 🟡 | COL -1.5 33¢ (+2.6%) |
-| **NYR @ DAL** | 8:00p 🟡 | NYR 38¢ (+8.6%) |
+| **NYR @ DAL** | 8:00p 🟡 | **`NYR 39¢ (+8.4%)`** |
+| **MTL @ TBL** | 1:00p 🟡 | **`MTL 47¢ (+8.1%)`** |
+| **STL @ VGK** | 2:00p 🟡 | **`STL 39¢ (+7.4%)`** |
+| **PIT @ OTT** | 1:00p 🟡 | PIT +1.5 57¢ (+2.6%) |
+| **CAR @ DET** | 1:00p 🟡 | CAR 71¢ (+2.7%) |
+| **WSH @ CBJ** | 1:00p 🟡 | WSH 51¢ (+2.4%) |
+| **COL @ UTA** | 5:00p 🟡 | COL -1.5 31¢ (+2.3%) |
+| **WPG @ CGY** | 7:00p 🟡 | O6.5 45¢ (+3.3%) |
 
 </details>
 
@@ -196,10 +199,10 @@ xychart-beta
 | Matchup | Prior | 5v5 xG% (A/H) | Goalies (SV%, GSAx, Adj) | Inj O/D | Raw λ → Final λ |
 | :--- | :---: | :---: | :--- | :---: | :---: |
 | **WSH@NYI** | KAL+PMUS | 56.9/48.2% | Thompson (0.897,+0.04,+0.00) vs Sorokin (0.910,+0.36,-0.07) | `-0.12/-0.00` vs `-0.04/-0.00` | `3.3-2.8`(6.4)→`3.2-2.7`(6.2) |
-| **BUF@FLA** | KAL+PMUS | 52.6/52.1% | Luukkonen (0.896,+0.04,-0.00) vs Markstrom (0.902,+0.17,-0.02) | `-0.13/-0.02` vs `-0.00/-0.00` | `2.9-3.3`(6.6)→`2.8-3.3`(6.5) |
+| **BUF@FLA** | KAL+PMUS | 52.6/52.1% | Luukkonen (0.896,+0.04,-0.00) vs Markstrom (0.902,+0.17,-0.02) | `-0.18/-0.02` vs `-0.00/-0.00` | `2.9-3.3`(6.6)→`2.7-3.3`(6.4) |
 | **EDM@BOS** | KAL+PMUS | 47.9/49.1% | Levi (0.904,+0.14,-0.00) vs DiPietro (0.909,+0.34,-0.13) | `-0.00/-0.00` vs `-0.00/-0.01` | `3.0-3.0`(6.3)→`2.9-3.0`(6.2) |
-| **SEA@VAN** | KAL+PMUS | 44.1/41.5% | Daccord (0.891,-0.18,+0.02) vs Merilainen (0.893,-0.27,-0.07) | `-0.00/-0.05` vs `-0.09/-0.02` | `2.8-3.0`(6.1)→`2.7-2.9`(6.0) |
-| **TOR@LAK** | KAL+PMUS | 49.7/50.1% | Bobrovsky (0.893,-0.10,+0.06) vs Forsberg (0.904,+0.04,-0.07) | `-0.00/-0.00` vs `-0.00/-0.05` | `2.7-3.3`(6.3)→`2.6-3.4`(6.3) |
+| **SEA@VAN** | KAL+PMUS | 44.1/41.5% | Daccord (0.891,-0.18,+0.03) vs Merilainen (0.893,-0.27,-0.07) | `-0.00/-0.05` vs `-0.09/-0.02` | `2.8-3.0`(6.1)→`2.7-3.0`(6.0) |
+| **TOR@LAK** | KAL+PMUS | 49.7/50.1% | Bobrovsky (0.893,-0.10,+0.07) vs Forsberg (0.904,+0.04,-0.07) | `-0.00/-0.00` vs `-0.00/-0.05` | `2.7-3.3`(6.3)→`2.6-3.4`(6.3) |
 
 </details>
 
