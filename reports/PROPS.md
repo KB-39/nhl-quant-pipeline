@@ -1,8 +1,8 @@
 # 🎯 NHL Props Desk (Polymarket US · `$0` Maker Fee)
 
-**Last Sync:** Dec 30, 2026 · 8:53 PM CT | **Mode:** `PAPER TRACK` *(separate from `v20`)* | **Gate:** 🟡 `94 / 150` graded props
-**Paper P&L:** **`56W–38L`** (`+7.20u` · `0.10×` Kelly, `2.50u / 2.50u` heat) · **CLV:** `94` · Avg **`+0.85pp`** · Beat **`16%`**
-**Shields:** `Edge vs Mid ≥ +2.0pp` · `Sp ≤ 4¢` (`OT ≤ 6¢`) · `Px ≥ 12¢` · `Top 10` · *(Dropped: `21` scratch, `14` spread-only)*
+**Last Sync:** Dec 31, 2026 · 11:57 AM CT | **Mode:** `PAPER TRACK` *(separate from `v20`)* | **Gate:** 🟡 `121 / 150` graded props
+**Paper P&L:** **`71W–50L`** (`+8.52u` · `0.10×` Kelly, `2.50u / 2.50u` heat) · **CLV:** `121` · Avg **`+1.95pp`** · Beat **`21%`**
+**Shields:** `Edge vs Mid ≥ +2.0pp` · `Sp ≤ 4¢` (`OT ≤ 6¢`) · `Px ≥ 12¢` · `Top 10` · *(Dropped: `3` scratch, `125` spread-only)*
 
 ---
 
@@ -10,16 +10,16 @@
 
 | Type | Pick (`Game`) | Bid/Mid/Ask | Edge vs Mid | Maker EV (Taker) | Size (`Max`) |
 | :---: | :--- | :---: | :---: | :---: | :---: |
-| `OT` | **YES SEA@VAN** ⚠️<br>*SEA@VAN (8:30 PM CT)* | `11/14/17¢` | **`+4.7pp`** | **`+56.0%`** (`+0.9%`) | `0.30u` (`≤18¢`) |
-| `PTS` | **YES Erik Haula 1+**<br>*TOR@LAK (9:00 PM CT)* | `34/35/36¢` | **`+3.7pp`** | **`+13.9%`** (`+0.5%`) | `0.30u` (`≤37¢`) |
-| `PTS` | **NO Auston Matthews 1+**<br>*TOR@LAK (9:00 PM CT)* | `35/36/36¢` | **`+3.5pp`** | **`+11.3%`** (`+1.1%`) | `0.25u` (`≤37¢`) |
-| `AST` | **YES Konsta Helenius 1+** ⚠️<br>*BUF@FLA (6:00 PM CT)* | `13/14/14¢` | **`+2.8pp`** | **`+25.1%`** (`+6.1%`) | `0.15u` (`≤15¢`) |
-| `AST` | **NO Chandler Stephenson 1+**<br>*SEA@VAN (8:30 PM CT)* | `62/62/63¢` | **`+2.7pp`** | **`+5.2%`** (`-0.5%`) | `0.30u` (`≤63¢`) |
-| `PTS` | **NO William Nylander 1+**<br>*TOR@LAK (9:00 PM CT)* | `45/45/46¢` | **`+2.7pp`** | **`+7.1%`** (`-1.1%`) | `0.25u` (`≤46¢`) |
-| `PTS` | **NO Artemi Panarin 1+**<br>*TOR@LAK (9:00 PM CT)* | `26/26/27¢` | **`+2.5pp`** | **`+11.5%`** (`-0.6%`) | `0.15u` (`≤28¢`) |
-| `PTS` | **NO Kirill Marchenko 1+**<br>*TOR@LAK (9:00 PM CT)* | `47/48/48¢` | **`+2.4pp`** | **`+6.2%`** (`-1.6%`) | `0.25u` (`≤48¢`) |
-| `GOAL` | **NO Marco Rossi 1+**<br>*SEA@VAN (8:30 PM CT)* | `69/70/70¢` | **`+2.3pp`** | **`+4.1%`** (`-0.7%`) | `0.30u` (`≤69¢`) |
-| `PTS` | **NO Jack Roslovic 1+**<br>*TOR@LAK (9:00 PM CT)* | `57/57/58¢` | **`+2.0pp`** | **`+4.4%`** (`-1.9%`) | `0.25u` (`≤57¢`) |
+| `PTS` | **NO Joel Kiviranta 1+**<br>*NYR@DAL (8:00 PM CT)* | `67/69/71¢` | **`+5.1pp`** | **`+8.9%`** (`+1.1%`) | `0.25u` (`≤71¢`) |
+| `AST` | **NO Andre Burakovsky 1+**<br>*PIT@OTT (1:00 PM CT)* | `68/68/69¢` | **`+4.9pp`** | **`+8.0%`** (`+2.9%`) | `0.25u` (`≤70¢`) |
+| `AST` | **NO Gage Goncalves 1+**<br>*MTL@TBL (1:00 PM CT)* | `65/66/66¢` | **`+4.9pp`** | **`+8.3%`** (`+2.8%`) | `0.25u` (`≤67¢`) |
+| `AST` | **NO Clayton Keller 1+**<br>*COL@UTA (5:00 PM CT)* | `49/50/50¢` | **`+4.6pp`** | **`+10.3%`** (`+2.5%`) | `0.25u` (`≤52¢`) |
+| `AST` | **NO Jamie Benn 1+**<br>*NYR@DAL (8:00 PM CT)* | `60/60/61¢` | **`+4.4pp`** | **`+8.2%`** (`+2.1%`) | `0.25u` (`≤62¢`) |
+| `PTS` | **NO Anthony Cirelli 1+**<br>*MTL@TBL (1:00 PM CT)* | `47/48/48¢` | **`+3.9pp`** | **`+9.4%`** (`+1.3%`) | `0.25u` (`≤49¢`) |
+| `AST` | **NO Mikhail Sergachev 1+**<br>*COL@UTA (5:00 PM CT)* | `54/54/55¢` | **`+3.9pp`** | **`+8.2%`** (`+1.2%`) | `0.25u` (`≤56¢`) |
+| `AST` | **NO Zach Werenski 1+**<br>*WSH@CBJ (1:00 PM CT)* | `45/45/46¢` | **`+3.8pp`** | **`+9.6%`** (`+1.2%`) | `0.25u` (`≤47¢`) |
+| `GOAL` | **NO Roope Hintz 1+**<br>*NYR@DAL (8:00 PM CT)* | `67/68/69¢` | **`+3.8pp`** | **`+7.1%`** (`+0.6%`) | `0.25u` (`≤69¢`) |
+| `GOAL` | **NO Wyatt Johnston 1+**<br>*NYR@DAL (8:00 PM CT)* | `53/54/55¢` | **`+3.6pp`** | **`+6.7%`** (`-0.2%`) | `0.25u` (`≤55¢`) |
 
 *(Before ever risking real money on `OT`, confirm inside PMUS app rules that tied-after-60-min incl. shootout resolves **YES**.)*
 
@@ -29,24 +29,24 @@
 
 | Type | W–L | Net (u) | Avg CLV |
 | :---: | :---: | :---: | :---: |
-| `AST` | 18-12 | `+2.10u` | `+0.48pp` |
-| `GOAL` | 14-11 | `+0.93u` | `+1.84pp` |
-| `OT` | 0-1 | `-0.10u` | `+0.00pp` |
-| `PTS` | 24-14 | `+4.27u` | `+0.50pp` |
+| `AST` | 22-16 | `+2.12u` | `+1.41pp` |
+| `GOAL` | 19-12 | `+2.26u` | `+2.85pp` |
+| `OT` | 0-2 | `-0.40u` | `+0.00pp` |
+| `PTS` | 30-20 | `+4.54u` | `+1.89pp` |
 
 ### Recent Graded Props (Last 12)
 
 | Date | Type | Pick | Entry | Res | Net | CLV |
 | :---: | :---: | :--- | :---: | :---: | :---: | :---: |
-| 12-29 | `AST` | NO Andre Burakovsky | 72¢ | W | `+0.10u` | `+0.0pp` |
-| 12-29 | `AST` | YES Brock Nelson | 33¢ | L | `-0.25u` | `+0.0pp` |
-| 12-29 | `AST` | NO Clayton Keller | 50¢ | L | `-0.25u` | `+1.5pp` |
-| 12-29 | `AST` | YES Filip Forsberg | 38¢ | W | `+0.33u` | `-0.5pp` |
-| 12-29 | `AST` | NO Jesper Bratt | 61¢ | W | `+0.16u` | `-2.0pp` |
-| 12-29 | `AST` | NO John Carlson | 54¢ | W | `+0.21u` | `+0.0pp` |
-| 12-29 | `AST` | YES Nick Suzuki | 34¢ | W | `+0.49u` | `+16.0pp` |
-| 12-29 | `AST` | NO Nikita Kucherov | 39¢ | L | `-0.25u` | `+0.5pp` |
-| 12-29 | `GOAL` | YES Artturi Lehkonen | 22¢ | L | `-0.20u` | `+8.5pp` |
-| 12-29 | `GOAL` | YES Filip Forsberg | 24¢ | W | `+0.63u` | `+9.0pp` |
-| 12-29 | `GOAL` | NO Gage Goncalves | 74¢ | W | `+0.09u` | `+4.0pp` |
-| 12-29 | `GOAL` | NO Jesper Bratt | 74¢ | W | `+0.09u` | `+5.0pp` |
+| 12-30 | `AST` | YES Alex Ovechkin | 14¢ | L | `-0.20u` | `+0.0pp` |
+| 12-30 | `AST` | NO Chandler Stephenson | 61¢ | W | `+0.19u` | `+1.0pp` |
+| 12-30 | `AST` | NO Connor McDavid | 31¢ | L | `-0.25u` | `-1.0pp` |
+| 12-30 | `AST` | NO David Pastrnak | 49¢ | W | `+0.26u` | `+32.5pp` |
+| 12-30 | `AST` | NO Filip Hronek | 48¢ | W | `+0.27u` | `+6.5pp` |
+| 12-30 | `AST` | YES Jakob Chychrun | 26¢ | L | `-0.20u` | `+0.0pp` |
+| 12-30 | `AST` | YES Konsta Helenius | 13¢ | L | `-0.15u` | `+0.0pp` |
+| 12-30 | `AST` | NO Peyton Krebs | 73¢ | W | `+0.09u` | `+0.0pp` |
+| 12-30 | `GOAL` | YES Alex Tuch | 22¢ | W | `+0.89u` | `+0.0pp` |
+| 12-30 | `GOAL` | NO Brock Boeser | 63¢ | W | `+0.15u` | `+9.0pp` |
+| 12-30 | `GOAL` | YES Ilya Protas | 14¢ | L | `-0.20u` | `+0.0pp` |
+| 12-30 | `GOAL` | NO Jonathan Lekkerimaki | 67¢ | W | `+0.12u` | `+8.5pp` |
