@@ -1,8 +1,8 @@
 # 🎯 NHL Props Desk (Polymarket US · `$0` Maker Fee)
 
-**Last Sync:** Dec 31, 2026 · 12:18 PM CT | **Mode:** `PAPER TRACK` *(separate from `v20`)* | **Gate:** 🟡 `114 / 150` graded props
-**Paper P&L:** **`69W–45L`** (`+8.54u` · `0.10×` Kelly, `2.50u / 2.50u` heat) · **CLV:** Arming (strict pre-tip `close_utc` verified)
-**Shields:** `Edge vs Mid ≥ +2.0pp` · `Sp ≤ 4¢` (`OT ≤ 6¢`) · `Px ≥ 12¢` · `Top 10` · *(Dropped: `4` scratch, `122` spread-only)*
+**Last Sync:** Dec 31, 2026 · 2:44 PM CT | **Mode:** `PAPER TRACK` *(separate from `v20`)* | **Gate:** 🟡 `114 / 150` graded props
+**Paper P&L:** **`69W–45L`** (`+8.54u` · `0.10×` Kelly, `2.35u / 2.50u` heat) · **CLV:** Arming (strict pre-tip `close_utc` verified)
+**Shields:** `Edge vs Mid ≥ +2.0pp` · `Sp ≤ 4¢` (`OT ≤ 6¢`) · `Px ≥ 12¢` · `Top 10` · *(Dropped: `1` scratch, `51` spread-only)*
 
 ---
 
@@ -10,16 +10,16 @@
 
 | Type | Pick (`Game`) | Bid/Mid/Ask | Edge vs Mid | Maker EV (Taker) | Size (`Max`) |
 | :---: | :--- | :---: | :---: | :---: | :---: |
-| `AST` | **NO Victor Hedman 1+**<br>*MTL@TBL (1:00 PM CT)* | `71/72/74¢` | **`+5.3pp`** | **`+8.0%`** (`+2.2%`) | `0.25u` (`≤75¢`) |
-| `PTS` | **NO Joel Kiviranta 1+**<br>*NYR@DAL (8:00 PM CT)* | `67/69/71¢` | **`+5.1pp`** | **`+8.9%`** (`+1.1%`) | `0.25u` (`≤71¢`) |
+| `AST` | **NO Jamie Benn 1+**<br>*NYR@DAL (8:00 PM CT)* | `59/60/60¢` | **`+4.9pp`** | **`+9.1%`** (`+2.7%`) | `0.25u` (`≤62¢`) |
+| `PTS` | **NO Joel Kiviranta 1+**<br>*NYR@DAL (8:00 PM CT)* | `69/70/70¢` | **`+4.9pp`** | **`+7.8%`** (`+2.8%`) | `0.25u` (`≤71¢`) |
 | `AST` | **NO Clayton Keller 1+**<br>*COL@UTA (5:00 PM CT)* | `49/50/50¢` | **`+4.6pp`** | **`+10.3%`** (`+2.5%`) | `0.25u` (`≤52¢`) |
-| `AST` | **NO Jamie Benn 1+**<br>*NYR@DAL (8:00 PM CT)* | `60/60/61¢` | **`+4.4pp`** | **`+8.2%`** (`+2.1%`) | `0.25u` (`≤62¢`) |
-| `PTS` | **NO Anthony Cirelli 1+**<br>*MTL@TBL (1:00 PM CT)* | `47/48/48¢` | **`+4.4pp`** | **`+10.4%`** (`+2.3%`) | `0.25u` (`≤50¢`) |
-| `PTS` | **NO Gage Goncalves 1+**<br>*MTL@TBL (1:00 PM CT)* | `54/54/55¢` | **`+4.4pp`** | **`+9.1%`** (`+2.1%`) | `0.25u` (`≤56¢`) |
-| `AST` | **NO Andre Burakovsky 1+**<br>*PIT@OTT (1:00 PM CT)* | `69/70/71¢` | **`+4.2pp`** | **`+6.1%`** (`+1.3%`) | `0.25u` (`≤71¢`) |
-| `AST` | **NO John Carlson 1+**<br>*MTL@TBL (1:00 PM CT)* | `54/54/55¢` | **`+3.9pp`** | **`+8.2%`** (`+1.2%`) | `0.25u` (`≤56¢`) |
 | `AST` | **NO Mikhail Sergachev 1+**<br>*COL@UTA (5:00 PM CT)* | `54/54/55¢` | **`+3.9pp`** | **`+8.2%`** (`+1.2%`) | `0.25u` (`≤56¢`) |
-| `AST` | **NO Zach Werenski 1+**<br>*WSH@CBJ (1:00 PM CT)* | `45/45/46¢` | **`+3.8pp`** | **`+9.6%`** (`+1.2%`) | `0.25u` (`≤47¢`) |
+| `GOAL` | **NO Wyatt Johnston 1+**<br>*NYR@DAL (8:00 PM CT)* | `53/53/54¢` | **`+3.8pp`** | **`+8.2%`** (`+1.1%`) | `0.25u` (`≤55¢`) |
+| `GOAL` | **NO Roope Hintz 1+**<br>*NYR@DAL (8:00 PM CT)* | `68/68/69¢` | **`+3.6pp`** | **`+6.0%`** (`+1.0%`) | `0.25u` (`≤69¢`) |
+| `AST` | **YES Brock Nelson 1+**<br>*COL@UTA (5:00 PM CT)* | `31/32/32¢` | **`+3.5pp`** | **`+12.8%`** (`+1.7%`) | `0.20u` (`≤33¢`) |
+| `PTS` | **NO Arttu Hyry 1+**<br>*NYR@DAL (8:00 PM CT)* | `57/57/58¢` | **`+3.4pp`** | **`+6.8%`** (`+0.3%`) | `0.25u` (`≤58¢`) |
+| `PTS` | **YES Yegor Sharangovich 1+**<br>*WPG@CGY (7:00 PM CT)* | `36/36/37¢` | **`+3.2pp`** | **`+10.3%`** (`+0.3%`) | `0.20u` (`≤38¢`) |
+| `PTS` | **YES Devon Toews 1+**<br>*COL@UTA (5:00 PM CT)* | `39/40/40¢` | **`+3.0pp`** | **`+9.0%`** (`-0.3%`) | `0.20u` (`≤41¢`) |
 
 *(Before ever risking real money on `OT`, confirm inside PMUS app rules that tied-after-60-min incl. shootout resolves **YES**.)*
 
