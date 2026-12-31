@@ -10222,3 +10222,5 @@ game_id,season,game_date_et,team,opponent,home_away,athlete_id,player_name,start
 401893028,2027,2026-12-29,SEA,PHI,home,5657,Philipp Grubauer,0,59.233,25.0,1.0,24.0,0.96
 401893029,2027,2026-12-29,ANA,TOR,home,4588165,Lukas Dostal,0,58.65,28.0,4.0,24.0,0.857
 401893029,2027,2026-12-29,TOR,ANA,away,3067313,Anthony Stolarz,0,60.0,33.0,2.0,31.0,0.939
+401893030,2027,2026-12-30,NYI,WSH,home,3151981,Ilya Sorokin,0,59.567,38.0,3.0,35.0,0.921
+401893030,2027,2026-12-30,WSH,NYI,away,4272888,Logan Thompson,0,59.317,20.0,2.0,18.0,0.9
