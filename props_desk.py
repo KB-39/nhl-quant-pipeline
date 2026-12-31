@@ -4,7 +4,7 @@ import re
 import time
 import unicodedata
 from concurrent.futures import ThreadPoolExecutor, as_completed
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from typing import Any, Dict, List, Optional, Tuple
 from zoneinfo import ZoneInfo
 
@@ -45,6 +45,7 @@ MAX_TEAM_GAMES_MISSED = 1   # Skip AHL/inactive players
 MIN_SKATER_MKT_MID = 0.10
 MAX_SKATER_PROB_GAP = 0.12
 NAIVE_UNPEN_SCALE = 5.0
+PRE_TIP_LOCK_MINUTES = 2
 
 PROP_KELLY_FRAC = 0.10
 PROP_MIN_U = 0.15
@@ -62,7 +63,7 @@ _FEAT_COLS_NH = [
 
 _STR_LOG_COLS = (
     "game_id", "game_date_et", "away_team", "home_team", "market_type",
-    "entity", "side", "slug", "logged_utc", "final_state", "result",
+    "entity", "side", "slug", "logged_utc", "close_utc", "final_state", "result",
 )
 _NUM_LOG_COLS = (
     "line", "model_raw_prob", "mkt_mid", "shrunk_prob", "edge_vs_mid",
@@ -74,9 +75,22 @@ PROPS_LOG_COLS = [
     "entity", "line", "side", "slug", "logged_utc",
     "model_raw_prob", "mkt_mid", "shrunk_prob", "edge_vs_mid",
     "bid_px", "ask_px", "entry_px", "entry_mid", "max_px", "stake_u",
-    "ev_maker", "ev_taker", "close_mid", "clv_prob",
+    "ev_maker", "ev_taker", "close_mid", "close_utc", "clv_prob",
     "final_state", "actual_val", "result", "pnl_u", "pnl_1u",
 ]
+
+
+def _parse_utc(ts_val: Any) -> Optional[datetime]:
+    s = espn_client.clean_str(ts_val)
+    if not s:
+        return None
+    try:
+        dt = datetime.fromisoformat(s.replace("Z", "+00:00"))
+        if dt.tzinfo is None:
+            dt = dt.replace(tzinfo=timezone.utc)
+        return dt.astimezone(timezone.utc)
+    except Exception:
+        return None
 
 
 def _coerce_log_dtypes(df: pd.DataFrame) -> pd.DataFrame:
@@ -99,6 +113,53 @@ def _norm_name(s: Any) -> str:
 
 def _get_json(url: str, params: Optional[Dict[str, Any]] = None) -> Optional[Dict[str, Any]]:
     return exchanges._http_get_json(url, params=params, tag="")
+
+
+def _fetch_live_slate_guard(today_et: str, games_df: pd.DataFrame) -> Tuple[Dict[str, str], Dict[str, datetime]]:
+    """
+    Build real-time game_state and commence_time_utc from live ESPN scoreboard
+    (falling back to games_df) so stale CSVs never allow post-tip entries or CLV.
+    """
+    state_by_gid: Dict[str, str] = {}
+    commence_by_gid: Dict[str, datetime] = {}
+
+    if games_df is not None and not games_df.empty:
+        for _, r in games_df.iterrows():
+            gid = espn_client.clean_str(r.get("game_id"))
+            if not gid:
+                continue
+            state_by_gid[gid] = espn_client.clean_str(r.get("game_state") or "pre").lower()
+            dt_u = _parse_utc(r.get("commence_time_utc"))
+            if dt_u is not None:
+                commence_by_gid[gid] = dt_u
+
+    sb = espn_client.fetch_scoreboard_date(today_et.replace("-", ""))
+    if sb and isinstance(sb.get("events"), list):
+        for ev in sb["events"]:
+            parsed = espn_client.parse_scoreboard_event(ev)
+            if not parsed or not parsed.get("game_id"):
+                continue
+            gid = str(parsed["game_id"])
+            state_by_gid[gid] = str(parsed.get("game_state") or "pre").lower()
+            dt_u = _parse_utc(parsed.get("commence_time_utc"))
+            if dt_u is not None:
+                commence_by_gid[gid] = dt_u
+
+    return state_by_gid, commence_by_gid
+
+
+def _is_strictly_pre_tip(
+    gid: str,
+    now_utc: datetime,
+    state_by_gid: Dict[str, str],
+    commence_by_gid: Dict[str, datetime],
+) -> bool:
+    if state_by_gid.get(gid, "pre") != "pre":
+        return False
+    c_dt = commence_by_gid.get(gid)
+    if c_dt is None:
+        return False
+    return c_dt > (now_utc + timedelta(minutes=PRE_TIP_LOCK_MINUTES))
 
 
 def _predict_skater_bundle(bundle: Dict[str, Any], X_df: pd.DataFrame, logit_naive: np.ndarray) -> np.ndarray:
@@ -289,21 +350,36 @@ def _bayes_shrink(p_mod: float, p_mkt: float, w_mkt: float) -> float:
     return float(np.clip(expit((1.0 - w_mkt) * logit(np.clip(p_mod, 0.005, 0.995)) + w_mkt * logit(np.clip(p_mkt, 0.005, 0.995))), 0.01, 0.99))
 
 
-def _load_props_log() -> pd.DataFrame:
+def _load_props_log(commence_by_gid: Dict[str, datetime]) -> Tuple[pd.DataFrame, int]:
     if not PROPS_LOG_CSV.exists():
-        return _coerce_log_dtypes(pd.DataFrame(columns=PROPS_LOG_COLS))
+        return _coerce_log_dtypes(pd.DataFrame(columns=PROPS_LOG_COLS)), 0
     try:
         df = _coerce_log_dtypes(pd.read_csv(PROPS_LOG_CSV, dtype={c: str for c in _STR_LOG_COLS}))
-        # Enforce real-money filter across ALL rows so v1 pre-shield 1c-10c morning tests don't pollute live paper P&L
         e_px = pd.to_numeric(df["entry_px"], errors="coerce")
         ed_m = pd.to_numeric(df["edge_vs_mid"], errors="coerce")
         valid_row = e_px.notna() & (e_px >= MIN_ENTRY_PX) & ed_m.notna() & (ed_m >= MIN_EDGE_VS_MID)
-        return df[valid_row].reset_index(drop=True)
+        df = df[valid_row].reset_index(drop=True)
+
+        # Retroactively purge any post-tip entries (logged_utc >= commence_time_utc)
+        keep_mask: List[bool] = []
+        purged = 0
+        for _, r in df.iterrows():
+            gid = espn_client.clean_str(r.get("game_id"))
+            c_dt = commence_by_gid.get(gid)
+            l_dt = _parse_utc(r.get("logged_utc"))
+            if c_dt is not None and l_dt is not None and l_dt >= c_dt:
+                keep_mask.append(False)
+                purged += 1
+            else:
+                keep_mask.append(True)
+        return df[keep_mask].reset_index(drop=True), purged
     except Exception:
-        return _coerce_log_dtypes(pd.DataFrame(columns=PROPS_LOG_COLS))
+        return _coerce_log_dtypes(pd.DataFrame(columns=PROPS_LOG_COLS)), 0
 
 
-def _grade_props_log(log_df: pd.DataFrame, games_df: pd.DataFrame) -> pd.DataFrame:
+def _grade_props_log(
+    log_df: pd.DataFrame, games_df: pd.DataFrame, commence_by_gid: Dict[str, datetime]
+) -> pd.DataFrame:
     if log_df.empty:
         return _coerce_log_dtypes(log_df)
     out = _coerce_log_dtypes(log_df)
@@ -353,9 +429,24 @@ def _grade_props_log(log_df: pd.DataFrame, games_df: pd.DataFrame) -> pd.DataFra
         out.at[idx, "result"] = "W" if hit else "L"
         out.at[idx, "pnl_1u"] = round(float(pnl_1), 4)
         out.at[idx, "pnl_u"] = round(float(st_u * pnl_1), 4)
-        e_mid, c_mid = espn_client.safe_float(r.get("entry_mid")), espn_client.safe_float(r.get("close_mid"))
-        if e_mid is not None and c_mid is not None:
+
+        # Strictly require logged_utc <= close_utc < commence_time_utc (blocks polluted live CLV)
+        e_mid = espn_client.safe_float(r.get("entry_mid"))
+        c_mid = espn_client.safe_float(r.get("close_mid"))
+        c_dt = commence_by_gid.get(gid)
+        l_dt = _parse_utc(r.get("logged_utc"))
+        cl_dt = _parse_utc(r.get("close_utc"))
+        if (
+            e_mid is not None
+            and c_mid is not None
+            and c_dt is not None
+            and l_dt is not None
+            and cl_dt is not None
+            and l_dt <= cl_dt < c_dt
+        ):
             out.at[idx, "clv_prob"] = round(float((c_mid - e_mid) if side == "YES" else (e_mid - c_mid)), 4)
+        else:
+            out.at[idx, "clv_prob"] = np.nan
     return out
 
 
@@ -376,16 +467,25 @@ def _apply_prop_heat_cap(picks: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
 
 def main() -> None:
     config.ensure_directories()
-    now_ct = datetime.now(CT_ZONE).strftime("%b %d, %Y · %I:%M %p CT").replace(" 0", " ")
-    now_utc = datetime.now(timezone.utc).isoformat()
-    today_et = datetime.now(ET_ZONE).strftime("%Y-%m-%d")
+    now_utc_dt = datetime.now(timezone.utc)
+    now_ct = now_utc_dt.astimezone(CT_ZONE).strftime("%b %d, %Y · %I:%M %p CT").replace(" 0", " ")
+    now_utc = now_utc_dt.isoformat()
+    today_et = now_utc_dt.astimezone(ET_ZONE).strftime("%Y-%m-%d")
 
     games_df = pd.read_csv(config.GAMES_CSV, dtype={"game_id": str})
+    state_by_gid, commence_by_gid = _fetch_live_slate_guard(today_et, games_df)
+
     mp_df = features._load_moneypuck_games()
     feat_df = features.build_feature_table(games_df, mp_df=mp_df)
     sk_models, snaps = _fit_skater_models(feat_df)
 
-    slate = feat_df[(feat_df["game_date_et"].astype(str) == today_et) & (feat_df["game_state"].astype(str).str.lower() == "pre")].copy()
+    slate = feat_df[feat_df["game_date_et"].astype(str) == today_et].copy()
+    if not slate.empty:
+        pre_mask = slate["game_id"].astype(str).apply(
+            lambda gid: _is_strictly_pre_tip(gid, now_utc_dt, state_by_gid, commence_by_gid)
+        )
+        slate = slate[pre_mask].copy()
+
     inj_report = injuries.compute_team_injury_report(today_et) if not slate.empty else {}
     out_names = {_norm_name(it["player_name"]) for rep in inj_report.values() for it in rep.get("items", []) if it.get("is_out")}
 
@@ -547,15 +647,19 @@ def main() -> None:
         deduped.append(pk)
     picks = _apply_prop_heat_cap(deduped[:PROP_MAX_TICKETS])
 
-    log_df = _load_props_log()
+    log_df, purged_post_tip = _load_props_log(commence_by_gid)
     log_map = {(espn_client.clean_str(r["game_id"]), str(r["slug"]), str(r["side"])): r.to_dict() for _, r in log_df.iterrows()}
 
-    # Refresh close_mid for ALL still-open logged props (even if steamed off Top 10 before lock!)
+    # Refresh close_mid ONLY for strictly pre-tip games using fresh wall-clock guard
+    now_refresh_dt = datetime.now(timezone.utc)
+    now_refresh_iso = now_refresh_dt.isoformat()
     for key, row_d in list(log_map.items()):
-        if str(row_d.get("final_state") or "pre").lower() == "pre":
+        gid = espn_client.clean_str(row_d.get("game_id"))
+        if str(row_d.get("final_state") or "pre").lower() == "pre" and _is_strictly_pre_tip(gid, now_refresh_dt, state_by_gid, commence_by_gid):
             bk = bbo_map.get(str(row_d.get("slug") or ""))
             if bk:
                 row_d["close_mid"] = bk["yes_mid"]
+                row_d["close_utc"] = now_refresh_iso
 
     for pk in picks:
         key = (pk["game_id"], pk["slug"], pk["side"])
@@ -572,12 +676,12 @@ def main() -> None:
             "entry_px": prev["entry_px"] if (prev and espn_client.safe_float(prev.get("entry_px")) is not None) else pk["entry_px"],
             "entry_mid": prev["entry_mid"] if (prev and espn_client.safe_float(prev.get("entry_mid")) is not None) else pk["entry_mid"],
             "max_px": pk["max_px"], "stake_u": pk["stake_u"], "ev_maker": round(pk["ev_mk"], 4), "ev_taker": round(pk["ev_tk"], 4),
-            "close_mid": pk["mkt_mid"], "final_state": "pre",
+            "close_mid": pk["mkt_mid"], "close_utc": now_refresh_iso, "final_state": "pre",
         })
         log_map[key] = row_d
 
     out_log = _coerce_log_dtypes(pd.DataFrame(list(log_map.values())) if log_map else pd.DataFrame(columns=PROPS_LOG_COLS))
-    out_log = _grade_props_log(out_log, games_df)
+    out_log = _grade_props_log(out_log, games_df, commence_by_gid)
     if not out_log.empty:
         out_log = out_log.sort_values(["game_date_et", "market_type", "entity"]).reset_index(drop=True)
     out_log.to_csv(PROPS_LOG_CSV, index=False)
@@ -587,7 +691,7 @@ def main() -> None:
     pl_n = int((gr["result"] == "L").sum()) if not gr.empty else 0
     ppnl_u = float(pd.to_numeric(gr["pnl_u"], errors="coerce").fillna(0).sum()) if not gr.empty else 0.0
     clvs = pd.to_numeric(gr["clv_prob"], errors="coerce").dropna() if not gr.empty else pd.Series(dtype=float)
-    clv_s = f"`{len(clvs)}` · Avg **`{clvs.mean()*100:+.2f}pp`** · Beat **`{(clvs>0).mean()*100:.0f}%`**" if not clvs.empty else "Collecting first clean slate."
+    clv_s = f"`{len(clvs)}` · Avg **`{clvs.mean()*100:+.2f}pp`** · Beat **`{(clvs>0).mean()*100:.0f}%`**" if not clvs.empty else "Arming (strict pre-tip `close_utc` verified)"
     tot_u = sum(p["stake_u"] for p in picks)
     g_ic = "🟢" if len(gr) >= PROP_READY_N and not clvs.empty and float(clvs.mean()) > 0.0 else "🟡"
 
@@ -641,7 +745,7 @@ def main() -> None:
             lines.append(f"| {ds} | `{rr['market_type']}` | {rr['side']} {rr['entity']} | {epx_s} | {rr['result']} | `{pv:+.2f}u` | `{cv_s}` |")
 
     PROPS_MD.write_text("\n".join(lines) + "\n", encoding="utf-8")
-    print(f"[props_desk] Saved {len(picks)} signals to {PROPS_MD} ({len(out_log)} total paper rows; dropped {filtered_scratches} scratch, {filtered_spread_illusions} spread-only).")
+    print(f"[props_desk] Saved {len(picks)} signals to {PROPS_MD} ({len(out_log)} total paper rows; purged {purged_post_tip} post-tip; dropped {filtered_scratches} scratch, {filtered_spread_illusions} spread-only).")
 
 
 if __name__ == "__main__":
