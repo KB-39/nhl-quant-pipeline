@@ -1,8 +1,8 @@
 # 🎯 NHL Props Desk (Polymarket US · `$0` Maker Fee)
 
-**Last Sync:** Dec 30, 2026 · 5:26 PM CT | **Mode:** `PAPER TRACK` *(separate from `v20`)* | **Gate:** 🟡 `94 / 150` graded props
-**Paper P&L:** **`56W–38L`** (`+7.20u` · `0.10×` Kelly, `2.35u / 2.50u` heat) · **CLV:** `94` · Avg **`+0.85pp`** · Beat **`16%`**
-**Shields:** `Edge vs Mid ≥ +2.0pp` · `Sp ≤ 4¢` (`OT ≤ 6¢`) · `Px ≥ 12¢` · `Top 10` · *(Dropped: `1` scratch, `51` spread-only)*
+**Last Sync:** Dec 30, 2026 · 8:53 PM CT | **Mode:** `PAPER TRACK` *(separate from `v20`)* | **Gate:** 🟡 `94 / 150` graded props
+**Paper P&L:** **`56W–38L`** (`+7.20u` · `0.10×` Kelly, `2.50u / 2.50u` heat) · **CLV:** `94` · Avg **`+0.85pp`** · Beat **`16%`**
+**Shields:** `Edge vs Mid ≥ +2.0pp` · `Sp ≤ 4¢` (`OT ≤ 6¢`) · `Px ≥ 12¢` · `Top 10` · *(Dropped: `21` scratch, `14` spread-only)*
 
 ---
 
@@ -10,16 +10,16 @@
 
 | Type | Pick (`Game`) | Bid/Mid/Ask | Edge vs Mid | Maker EV (Taker) | Size (`Max`) |
 | :---: | :--- | :---: | :---: | :---: | :---: |
-| `AST` | **NO Connor McDavid 1+** ⚠️<br>*EDM@BOS (6:30 PM CT)* | `29/31/32¢` | **`+4.3pp`** | **`+15.9%`** (`+1.1%`) | `0.25u` (`≤33¢`) |
-| `AST` | **NO Peyton Krebs 1+**<br>*BUF@FLA (6:00 PM CT)* | `73/74/74¢` | **`+4.0pp`** | **`+6.1%`** (`+1.8%`) | `0.25u` (`≤74¢`) |
-| `GOAL` | **NO Leon Draisaitl 1+**<br>*EDM@BOS (6:30 PM CT)* | `50/50/51¢` | **`+4.0pp`** | **`+8.9%`** (`+1.3%`) | `0.25u` (`≤52¢`) |
-| `GOAL` | **NO Brock Boeser 1+**<br>*SEA@VAN (8:30 PM CT)* | `63/64/64¢` | **`+3.9pp`** | **`+7.0%`** (`+1.3%`) | `0.25u` (`≤65¢`) |
-| `PTS` | **NO Vince Dunn 1+**<br>*SEA@VAN (8:30 PM CT)* | `49/50/50¢` | **`+3.7pp`** | **`+8.6%`** (`+0.9%`) | `0.25u` (`≤51¢`) |
-| `PTS` | **NO Chandler Stephenson 1+**<br>*SEA@VAN (8:30 PM CT)* | `49/50/50¢` | **`+3.6pp`** | **`+8.4%`** (`+0.7%`) | `0.25u` (`≤51¢`) |
-| `PTS` | **NO Jonathan Lekkerimaki 1+**<br>*SEA@VAN (8:30 PM CT)* | `47/48/48¢` | **`+3.5pp`** | **`+8.5%`** (`+0.5%`) | `0.25u` (`≤49¢`) |
-| `PTS` | **NO Auston Matthews 1+**<br>*TOR@LAK (9:00 PM CT)* | `35/36/36¢` | **`+3.5pp`** | **`+11.3%`** (`+1.1%`) | `0.20u` (`≤37¢`) |
-| `PTS` | **NO David Pastrnak 1+**<br>*EDM@BOS (6:30 PM CT)* | `31/32/34¢` | **`+3.5pp`** | **`+12.4%`** (`-1.4%`) | `0.20u` (`≤34¢`) |
-| `PTS` | **NO Marco Rossi 1+**<br>*SEA@VAN (8:30 PM CT)* | `38/38/39¢` | **`+3.3pp`** | **`+10.0%`** (`+0.4%`) | `0.20u` (`≤40¢`) |
+| `OT` | **YES SEA@VAN** ⚠️<br>*SEA@VAN (8:30 PM CT)* | `11/14/17¢` | **`+4.7pp`** | **`+56.0%`** (`+0.9%`) | `0.30u` (`≤18¢`) |
+| `PTS` | **YES Erik Haula 1+**<br>*TOR@LAK (9:00 PM CT)* | `34/35/36¢` | **`+3.7pp`** | **`+13.9%`** (`+0.5%`) | `0.30u` (`≤37¢`) |
+| `PTS` | **NO Auston Matthews 1+**<br>*TOR@LAK (9:00 PM CT)* | `35/36/36¢` | **`+3.5pp`** | **`+11.3%`** (`+1.1%`) | `0.25u` (`≤37¢`) |
+| `AST` | **YES Konsta Helenius 1+** ⚠️<br>*BUF@FLA (6:00 PM CT)* | `13/14/14¢` | **`+2.8pp`** | **`+25.1%`** (`+6.1%`) | `0.15u` (`≤15¢`) |
+| `AST` | **NO Chandler Stephenson 1+**<br>*SEA@VAN (8:30 PM CT)* | `62/62/63¢` | **`+2.7pp`** | **`+5.2%`** (`-0.5%`) | `0.30u` (`≤63¢`) |
+| `PTS` | **NO William Nylander 1+**<br>*TOR@LAK (9:00 PM CT)* | `45/45/46¢` | **`+2.7pp`** | **`+7.1%`** (`-1.1%`) | `0.25u` (`≤46¢`) |
+| `PTS` | **NO Artemi Panarin 1+**<br>*TOR@LAK (9:00 PM CT)* | `26/26/27¢` | **`+2.5pp`** | **`+11.5%`** (`-0.6%`) | `0.15u` (`≤28¢`) |
+| `PTS` | **NO Kirill Marchenko 1+**<br>*TOR@LAK (9:00 PM CT)* | `47/48/48¢` | **`+2.4pp`** | **`+6.2%`** (`-1.6%`) | `0.25u` (`≤48¢`) |
+| `GOAL` | **NO Marco Rossi 1+**<br>*SEA@VAN (8:30 PM CT)* | `69/70/70¢` | **`+2.3pp`** | **`+4.1%`** (`-0.7%`) | `0.30u` (`≤69¢`) |
+| `PTS` | **NO Jack Roslovic 1+**<br>*TOR@LAK (9:00 PM CT)* | `57/57/58¢` | **`+2.0pp`** | **`+4.4%`** (`-1.9%`) | `0.25u` (`≤57¢`) |
 
 *(Before ever risking real money on `OT`, confirm inside PMUS app rules that tied-after-60-min incl. shootout resolves **YES**.)*
 
