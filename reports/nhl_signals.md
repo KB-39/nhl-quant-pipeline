@@ -2,11 +2,11 @@
 
 ![Engine](https://img.shields.io/badge/Engine-v20-0284c7?style=flat-square) ![v20 P&L](https://img.shields.io/badge/v20%20P%26L---1.63u-red?style=flat-square) ![Slate](https://img.shields.io/badge/Slate-12--31-334155?style=flat-square)
 
-`Dec 31 · 2:40 PM CT` · 3 Open · 5 Live · **1 Plays** · Heat **`0.85u / 8.0u`**
+`Dec 31 · 2:57 PM CT` · 3 Open · 5 Live · **1 Plays** · Heat **`0.80u / 8.0u`**
 
 ### Action Card
 > **`NYR ML`** · PMUS **`YES NYR` @ `44¢`** *(Max `45¢` · $0 fee)*
-> **`+7.3% EV`** · `0.85u → +1.08u` · Limit Only · 8:00p · 🟡 Korpisalo / DeSmith
+> **`+6.9% EV`** · `0.80u → +1.02u` · Limit Only · 8:00p · 🟡 Korpisalo / DeSmith
 > *News: DAL -0.48O*
 
 ### Scorecard
@@ -21,14 +21,14 @@
 ### Slate
 | Matchup | Tip / G | Best Signal |
 | :--- | :---: | :--- |
-| **NYR @ DAL** | 8:00p 🟡 | **`NYR 44¢ (+7.3%)`** |
+| **NYR @ DAL** | 8:00p 🟡 | **`NYR 44¢ (+6.9%)`** |
 | **COL @ UTA** | 5:00p ✅ | U6.5 47¢ (+2.1%) |
 | **WPG @ CGY** | 7:00p 🟡 | CGY 43¢ (+3.1%) |
-| PIT @ OTT | Live 0:32 2nd | Pass |
-| CAR @ DET | Live 4:39 2nd | 🔒 CAR 71¢ |
-| MTL @ TBL | Live 4:43 2nd | 🔒 MTL 51¢ |
-| WSH @ CBJ | Live 2:17 2nd | Pass |
-| STL @ VGK | Live 3:49 1st | 🔒 STL 42¢ |
+| PIT @ OTT | Live End 2nd | Pass |
+| CAR @ DET | Live End 2nd | 🔒 CAR 71¢ |
+| MTL @ TBL | Live End 2nd | 🔒 MTL 51¢ |
+| WSH @ CBJ | Live End 2nd | Pass |
+| STL @ VGK | Live End 1st | 🔒 STL 42¢ |
 
 **Yesterday (12-30):** **`2W–1L`** (`+1.24u`) — ❌ BOS · ✅ VAN · ✅ LAK
 
@@ -40,13 +40,13 @@
 | Matchup / Goalies | Model (Prior) | Plays, Leans & Taker Skip |
 | :--- | :---: | :--- |
 | **PIT@OTT**<br>✅Silovs / ✅Ullmark<br>`DK +170/-205` | **OTT 62%** *(DK)* (raw 58.9% H)<br>Tot `6.2` vs 5.5 | Pass |
-| **CAR@DET**<br>✅Kochetkov / ✅Postava<br>`DK -290/+235` | **CAR 80%** *(KAL+PMUS)* (raw 25.0% H)<br>Tot `6.1` vs 5.5 | 🔒 CAR 71¢ |
-| **MTL@TBL**<br>✅Fowler / ✅Vasilevskiy<br>`DK -112/-108` | **MTL 64%** *(KAL+PMUS)* (raw 45.2% H)<br>Tot `5.7` vs 6.5 | 🔒 MTL 51¢ |
-| **WSH@CBJ** (WSH B2B)<br>✅Lindgren / ✅Talbot<br>`DK -112/-108` | **WSH 86%** *(KAL+PMUS)* (raw 48.6% H)<br>Tot `6.3` vs 6.5 | Pass |
-| **STL@VGK**<br>✅Binnington / ✅Hart<br>`DK +130/-155` | **VGK 58%** *(KAL+PMUS)* (raw 56.1% H)<br>Tot `6.9` vs 5.5 | 🔒 STL 42¢ |
+| **CAR@DET**<br>✅Kochetkov / ✅Postava<br>`DK -290/+235` | **CAR 81%** *(KAL+PMUS)* (raw 25.0% H)<br>Tot `6.1` vs 5.5 | 🔒 CAR 71¢ |
+| **MTL@TBL**<br>✅Fowler / ✅Vasilevskiy<br>`DK -112/-108` | **MTL 79%** *(KAL+PMUS)* (raw 45.2% H)<br>Tot `5.7` vs 5.5 | 🔒 MTL 51¢ |
+| **WSH@CBJ** (WSH B2B)<br>✅Lindgren / ✅Talbot<br>`DK -112/-108` | **WSH 88%** *(KAL+PMUS)* (raw 48.6% H)<br>Tot `6.3` vs 6.5 | Pass |
+| **STL@VGK**<br>✅Binnington / ✅Hart<br>`DK +130/-155` | **VGK 67%** *(KAL+PMUS)* (raw 56.1% H)<br>Tot `6.9` vs 5.5 | 🔒 STL 42¢ |
 | **COL@UTA**<br>✅Wedgewood / ✅Vejmelka<br>`DK -130/+110` | **COL 55%** *(KAL+PMUS)* (raw 44.6% H)<br>Tot `6.4` vs 6.5 | *COL -1.5 (32¢ KAL)* `+1.8%`<br>*UNDER 6.5 (47¢ KAL)* `+2.1%`<br>*COL ML (54¢ PMUS)* `+1.7%` |
 | **WPG@CGY**<br>🟡Skinner / ✅Wolf<br>`DK -135/+114` | **WPG 55%** *(KAL+PMUS)* (raw 45.5% H)<br>Tot `6.6` vs 6.5 | *OVER 6.5 (46¢ KAL)* `+2.0%`<br>*CGY ML (43¢ KAL)* `+3.1%` |
-| **NYR@DAL**<br>🟡Korpisalo / ✅DeSmith<br>`DK +114/-135` | **DAL 53%** *(KAL+PMUS)* (raw 50.1% H)<br>Tot `6.0` vs 5.5 | *NYR +1.5 (66¢ KAL)* `+2.1%`<br>*UNDER 5.5 (44¢ KAL)* `+1.5%`<br>**NYR ML (44¢ PMUS)** `0.85u` `+7.3% EV` [skip PMUS 45¢: -1.1%] |
+| **NYR@DAL**<br>🟡Korpisalo / ✅DeSmith<br>`DK +114/-135` | **DAL 53%** *(KAL+PMUS)* (raw 50.1% H)<br>Tot `6.0` vs 5.5 | *NYR +1.5 (66¢ KAL)* `+2.1%`<br>*UNDER 5.5 (43¢ KAL)* `+1.8%`<br>**NYR ML (44¢ PMUS)** `0.80u` `+6.9% EV` [skip KAL 45¢: +0.6%] |
 
 </details>
 
