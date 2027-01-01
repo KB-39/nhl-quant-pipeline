@@ -10252,3 +10252,5 @@ game_id,season,game_date_et,team,opponent,home_away,athlete_id,player_name,start
 401893041,2027,2026-12-31,NYR,DAL,away,3069266,Joonas Korpisalo,0,60.0,32.0,4.0,28.0,0.875
 401893042,2027,2027-01-01,FLA,NSH,away,4587845,Akira Schmid,0,64.617,26.0,3.0,23.0,0.885
 401893042,2027,2027-01-01,NSH,FLA,home,4393408,Justus Annunen,0,65.0,38.0,3.0,35.0,0.921
+401893043,2027,2027-01-01,BOS,CHI,away,4712036,Jeremy Swayman,0,58.467,28.0,3.0,25.0,0.893
+401893043,2027,2027-01-01,CHI,BOS,home,4697450,Drew Commesso,0,60.0,30.0,2.0,28.0,0.933
