@@ -10242,3 +10242,5 @@ game_id,season,game_date_et,team,opponent,home_away,athlete_id,player_name,start
 401893038,2027,2026-12-31,CBJ,WSH,home,4894366,Jet Greaves,0,33.317,21.0,3.0,18.0,0.857
 401893038,2027,2026-12-31,CBJ,WSH,home,5734,Cam Talbot,0,26.683,13.0,5.0,8.0,0.615
 401893038,2027,2026-12-31,WSH,CBJ,away,3095975,Charlie Lindgren,0,59.433,16.0,3.0,13.0,0.813
+401893039,2027,2026-12-31,STL,VGK,away,2590874,Jordan Binnington,0,60.0,22.0,2.0,20.0,0.909
+401893039,2027,2026-12-31,VGK,STL,home,4064582,Carter Hart,0,57.167,30.0,4.0,26.0,0.867
