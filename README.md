@@ -2,18 +2,11 @@
 
 ![Engine](https://img.shields.io/badge/Engine-v20-0284c7?style=flat-square) ![v20 P&L](https://img.shields.io/badge/v20%20P%26L-%2B1.76u-brightgreen?style=flat-square) ![Slate](https://img.shields.io/badge/Slate-01--01-334155?style=flat-square)
 
-`Jan 1 · 12:37 PM CT` · 5 Open · **3 Plays** · Heat **`2.20u / 8.0u`**
+`Jan 1 · 1:25 PM CT` · 4 Open · 1 Live · **1 Play** · Heat **`1.50u / 8.0u`**
 
 ### Action Card
 > **`MIN ML`** · PMUS **`YES MIN` @ `68¢`** *(Max `69¢` · $0 fee)*
-> **`+5.2% EV`** · `1.35u → +0.64u` · Limit Only · 5:00p · ✅Wallstedt / 🟡Murashov
-
-> **`CHI ML`** · PMUS **`NO BOS` @ `45¢`** *(Max `45¢` · $0 fee)*
-> **`+3.7% EV`** · `0.45u → +0.55u` · Limit Only · 2:00p · 🟡Swayman / 🟡Knight
-> *News: DTD Kane*
-
-> **`MIN/PIT UNDER 6.5`** · KAL **`NO O6.5` @ `48¢`** *(Max `48¢` · $0 fee)*
-> **`+3.3% EV`** · `0.40u → +0.43u` · Limit Only · 5:00p · ✅Wallstedt / 🟡Murashov
+> **`+5.2% EV`** · `1.50u → +0.71u` · Limit Only · 5:00p · ✅Wallstedt / 🟡Murashov
 
 ### Scorecard
 | Metric | Live `v20` | Gate / Bench |
@@ -27,11 +20,11 @@
 ### Slate
 | Matchup | Tip / G | Status |
 | :--- | :---: | :--- |
-| **MIN @ PIT** | 5:00p 🟡 | **`MIN 68¢ (+5.2%)`** · **`U6.5 48¢ (+3.3%)`** |
-| **BOS @ CHI** | 2:00p 🟡 | **`CHI 45¢ (+3.7%)`** |
-| **FLA @ NSH** | 1:00p ✅ | Pass |
-| **NJD @ ANA** | 3:00p 🟡 | Pass |
+| **MIN @ PIT** | 5:00p 🟡 | **`MIN 68¢ (+5.2%)`** |
+| **BOS @ CHI** | 2:00p 🟡 | Pass |
+| **NJD @ ANA** | 3:00p ✅ | Pass |
 | **PHI @ SJS** | 3:00p 🟡 | Pass |
+| FLA @ NSH | Live 11:24 1st | Pass |
 
 **Yesterday (12-31):** **`4W–0L`** (`+3.40u`) — ✅ CAR · ✅ MTL · ✅ STL · ✅ NYR
 
@@ -42,11 +35,11 @@
 
 | Matchup / Goalies | Model (Prior) | Plays, Leans & Taker Skip |
 | :--- | :---: | :--- |
-| **FLA@NSH**<br>✅Schmid / ✅Annunen<br>`DK -142/+120` | **FLA 59%** *(KAL+PMUS)* (raw 39.9% H)<br>Tot `6.8` vs 6.5 | *FLA -1.5 (35¢ KAL)* `+2.5%`<br>*OVER 6.5 (50¢ KAL)* `+1.6%`<br>*FLA ML (57¢ PMUS)* `+2.9%` |
-| **BOS@CHI**<br>🟡Swayman / 🟡Knight<br>`DK -135/+114` | **BOS 53%** *(KAL+PMUS)* (raw 48.1% H)<br>Tot `6.7` vs 6.5 | *CHI +1.5 (66¢ KAL)* `+1.4%`<br>*OVER 6.5 (46¢ KAL)* `+2.3%`<br>**CHI ML (45¢ PMUS)** `0.45u` `+3.7% EV` [skip KAL 46¢: -2.3%] |
-| **NJD@ANA**<br>🟡Hellebuyck / ✅Brossoit<br>`DK -148/+124` | **NJD 57%** *(KAL+PMUS)* (raw 43.5% H)<br>Tot `6.3` vs 5.5 | *ANA +1.5 (64¢ KAL)* `+1.2%`<br>*UNDER 5.5 (33¢ KAL)* `+3.8%`<br>*ANA ML (42¢ KAL)* `+2.1%` |
-| **PHI@SJS**<br>🟡Woll / 🟡Nedeljkovic<br>`DK -102/-118` | **SJS 53%** *(KAL+PMUS)* (raw 53.5% H)<br>Tot `6.1` vs 5.5 | *UNDER 5.5 (42¢ KAL)* `+1.7%`<br>*SJS ML (52¢ PMUS)* `+1.8%` |
-| **MIN@PIT** (PIT B2B)<br>✅Wallstedt / 🟡Murashov<br>`DK -218/+180` | **MIN 72%** *(KAL+PMUS)* (raw 25.0% H)<br>Tot `6.0` vs 6.5 | *MIN -1.5 (46¢ KAL)* `+2.8%`<br>**UNDER 6.5 (48¢ KAL)** `0.40u` `+3.3% EV` [skip KAL 49¢: -2.3%]<br>**MIN ML (68¢ PMUS)** `1.35u` `+5.2% EV` [skip KAL 69¢: +1.5%] |
+| **FLA@NSH**<br>✅Schmid / ✅Annunen<br>`DK -142/+120` | **FLA 51%** *(KAL+PMUS)* (raw 39.9% H)<br>Tot `6.8` vs 5.5 | Pass |
+| **BOS@CHI**<br>✅Swayman / 🟡Knight<br>`DK -135/+114` | **BOS 53%** *(KAL+PMUS)* (raw 48.1% H)<br>Tot `6.7` vs 6.5 | *CHI +1.5 (67¢ KAL)* `+1.2%`<br>*OVER 6.5 (47¢ KAL)* `+2.0%`<br>*CHI ML (46¢ KAL)* `+2.0%` |
+| **NJD@ANA**<br>✅Hellebuyck / ✅Brossoit<br>`DK -148/+124` | **NJD 57%** *(KAL+PMUS)* (raw 43.5% H)<br>Tot `6.3` vs 5.5 | *ANA +1.5 (64¢ KAL)* `+1.2%`<br>*UNDER 5.5 (33¢ KAL)* `+3.8%`<br>*ANA ML (42¢ KAL)* `+2.1%` |
+| **PHI@SJS**<br>🟡Woll / ✅Nedeljkovic<br>`DK -102/-118` | **SJS 53%** *(KAL+PMUS)* (raw 53.5% H)<br>Tot `6.1` vs 5.5 | *UNDER 5.5 (42¢ KAL)* `+1.7%`<br>*SJS ML (52¢ PMUS)* `+1.8%` |
+| **MIN@PIT** (PIT B2B)<br>✅Wallstedt / 🟡Murashov<br>`DK -230/+190` | **MIN 72%** *(KAL+PMUS)* (raw 25.0% H)<br>Tot `6.0` vs 5.5 | *MIN -1.5 (46¢ KAL)* `+2.8%`<br>*UNDER 5.5 (38¢ KAL)* `+3.3%`<br>**MIN ML (68¢ PMUS)** `1.50u` `+5.2% EV` [skip KAL 69¢: +1.5%] |
 
 </details>
 
@@ -72,7 +65,7 @@
 | Matchup | Impact |
 | :--- | :--- |
 | **FLA@NSH** | None |
-| **BOS@CHI** | **BOS** **[-0.01 Def]**<br>**CHI**: DTD: Patrick Kane (1GP) |
+| **BOS@CHI** | **BOS** **[-0.01 Def]** |
 | **NJD@ANA** | **NJD** **[-0.01 Def]**: DTD: Luke Hughes (1GP)<br>**ANA** **[-0.00 Off]**: Ville Husso (-0.40 G) (1GP) |
 | **PHI@SJS** | **PHI** **[-0.08 Off]**: Owen Tippett (-0.08) (4GP) |
 | **MIN@PIT** | **MIN** **[-0.03 Off]**<br>**PIT** **[-0.04 Off]** |
@@ -84,16 +77,16 @@
 
 | Matchup | Tip / G | Status |
 | :--- | :---: | :--- |
-| **MTL @ FLA** | 12:00p 🟡 | **`FLA 54¢ (+6.4%)`** |
-| **BUF @ TBL** | 6:00p 🟡 | **`BUF 46¢ (+5.7%)`** |
-| **COL @ VGK** | 9:00p 🟡 | **`COL 54¢ (+5.6%)`** |
-| **BOS @ CBJ** | 6:00p 🟡 | **`BOS 44¢ (+5.2%)`** |
+| **MTL @ FLA** | 12:00p 🟡 | **`FLA 54¢ (+6.6%)`** |
+| **COL @ VGK** | 9:00p 🟡 | **`COL 54¢ (+6.3%)`** |
+| **EDM @ DET** | 2:30p 🟡 | **`DET 42¢ (+5.4%)`** |
 | **NYI @ SEA** | 9:00p 🟡 | **`NYI 54¢ (+5.1%)`** |
-| **NJD @ LAK** | 8:00p 🟡 | **`LAK 50¢ (+5.0%)`** |
-| **EDM @ DET** | 2:30p 🟡 | **`DET 42¢ (+4.9%)`** |
-| **CHI @ DAL** | 7:00p 🟡 | **`CHI +1.5 48¢ (+4.6%)`** |
+| **CHI @ DAL** | 7:00p 🟡 | **`CHI +1.5 47¢ (+5.0%)`** |
+| **BOS @ CBJ** | 6:00p 🟡 | **`BOS 44¢ (+4.8%)`** |
 | **VAN @ UTA** | 9:00p 🟡 | **`U5.5 40¢ (+4.1%)`** |
-| **NSH @ CAR** | 6:00p 🟡 | **`CAR 74¢ (+3.3%)`** |
+| **BUF @ TBL** | 6:00p 🟡 | **`BUF 47¢ (+3.6%)`** |
+| **NSH @ CAR** | 6:00p 🟡 | **`CAR 74¢ (+3.2%)`** |
+| **NJD @ LAK** | 8:00p 🟡 | **`LAK 51¢ (+3.1%)`** |
 | **OTT @ WSH** | 6:00p 🟡 | Pass |
 | **STL @ MIN** | 6:00p 🟡 | Pass |
 | **CGY @ WPG** | 6:00p 🟡 | Pass |
@@ -179,7 +172,7 @@ xychart-beta
 - **All Posted True Mid→Close-Mid:** `8` tickets · Avg **`+0.29pp`** · Beat **`25.0%`** *(zero spread credit)*
 - **Graded-Bet Only (excl. steamed-off):** EntryPx `24`: `+1.08pp` (58.3% beat) · True Mid `7`: `+0.33pp` (28.6% beat)
 
-**Forward Log Integrity:** `156` rows (`54` v20 · `5` pending · `151` graded · `0` stale) · **Today Prior Mix:** `KAL+PMUS:5`
+**Forward Log Integrity:** `156` rows (`54` v20 · `4` pending · `151` graded · `0` stale) · **Today Prior Mix:** `KAL+PMUS:5`
 
 ### 4. Recent Graded `v20` Tickets (Last 12)
 
