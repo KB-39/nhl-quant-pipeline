@@ -214,9 +214,9 @@ def _active_action_cards(
     for _, r in pool.iterrows():
         away, home = _cs(r.get("away_team")), _cs(r.get("home_team"))
         tip = _short_tip(r.get("commence_time_ct"))
-        g_ready = int(espn_client.safe_int(r.get("goalies_ready")) or 0)
-        g_ic = "✅" if g_ready == 1 else "🟡"
-        g_txt = f"{g_ic} {_goalie_last(r.get('away_goalie'))} / {_goalie_last(r.get('home_goalie'))}"
+        ag_ic = _cs(r.get("away_goalie_icon"))
+        hg_ic = _cs(r.get("home_goalie_icon"))
+        g_txt = f"{ag_ic}{_goalie_last(r.get('away_goalie'))} / {hg_ic}{_goalie_last(r.get('home_goalie'))}"
         news_cue = _matchup_news_cue(away, home, inj_use)
 
         for prefix, lbl_fn in (
@@ -313,28 +313,20 @@ def _scorecard_section(perf_cur: Dict[str, Any], perf_all: Dict[str, Any], cl_au
     ]
 
 
-def _best_row_signal(r: pd.Series) -> Tuple[int, float, str]:
-    """Return (has_active_play, sort_ev, compact_display_text)."""
+def _compact_row_status(r: pd.Series) -> Tuple[int, float, str]:
+    """Return (has_active_play, top_ev, status_text) showing ALL official plays or plain Pass."""
     plays: List[Tuple[float, str]] = []
-    leans: List[Tuple[float, str]] = []
     for pfx in ("ml", "pl", "total"):
         pk = _cs(r.get(f"{pfx}_pick")) or "PASS"
-        if pk != "PASS":
-            ev = float(r.get(f"{pfx}_ev") or 0.0)
-            ol = int(espn_client.safe_int(r.get(f"{pfx}_outlier")) or 0)
-            warn = " ⚠️" if ol == 1 else ""
-            plays.append((ev, f"**`{_compact_signal_label(pk)} ({ev * 100:+.1f}%)`**{warn}"))
-        else:
-            ln = _cs(r.get(f"{pfx}_lean"))
-            if ln:
-                lev = float(r.get(f"{pfx}_lean_ev") or 0.0)
-                leans.append((lev, f"{_compact_signal_label(ln)} ({lev * 100:+.1f}%)"))
+        if pk == "PASS":
+            continue
+        ev = float(r.get(f"{pfx}_ev") or 0.0)
+        ol = int(espn_client.safe_int(r.get(f"{pfx}_outlier")) or 0)
+        warn = " ⚠️" if ol == 1 else ""
+        plays.append((ev, f"**`{_compact_signal_label(pk)} ({ev * 100:+.1f}%)`**{warn}"))
     if plays:
         plays.sort(key=lambda x: x[0], reverse=True)
-        return (1, plays[0][0], plays[0][1])
-    if leans:
-        leans.sort(key=lambda x: x[0], reverse=True)
-        return (0, leans[0][0], leans[0][1])
+        return (1, plays[0][0], " · ".join(p[1] for p in plays))
     return (0, -1.0, "Pass")
 
 
@@ -365,7 +357,7 @@ def _compact_slate_rows(proj_df: pd.DataFrame, log_lookup: Optional[Dict[str, Di
         state = str(r.get("game_state") or "pre").lower()
         t_key = _cs(r.get("commence_time_utc")) or gid
         if state == "pre":
-            has_p, ev_v, sig_s = _best_row_signal(r)
+            has_p, ev_v, sig_s = _compact_row_status(r)
             g_ic = "✅" if int(espn_client.safe_int(r.get("goalies_ready")) or 0) == 1 else "🟡"
             mid = f"{_short_tip(r.get('commence_time_ct'))} {g_ic}"
             rank = 0 if has_p == 1 else 1
@@ -754,7 +746,8 @@ def render_dashboard(
         sp.append(f"{pulse['live']} Live")
     if pulse["final"]:
         sp.append(f"{pulse['final']} Final")
-    pulse_s = "Off-Day · 0 Games" if pulse["games"] == 0 else f"{' · '.join(sp)} · **{pulse['open_plays']} Plays** · Heat **`{heat_u:.2f}u / {config.MAX_DAILY_EXPOSURE_UNITS:.1f}u`**"
+    play_lbl = "Play" if pulse["open_plays"] == 1 else "Plays"
+    pulse_s = "Off-Day · 0 Games" if pulse["games"] == 0 else f"{' · '.join(sp)} · **{pulse['open_plays']} {play_lbl}** · Heat **`{heat_u:.2f}u / {config.MAX_DAILY_EXPOSURE_UNITS:.1f}u`**"
 
     lines: List[str] = [
         "# NHL Quant Desk",
@@ -773,7 +766,7 @@ def render_dashboard(
     if pulse["games"] > 0:
         lines.extend([
             "### Slate",
-            "| Matchup | Tip / G | Best Signal |",
+            "| Matchup | Tip / G | Status |",
             "| :--- | :---: | :--- |",
             *_compact_slate_rows(proj_df, log_lookup=log_lookup),
             "",
@@ -803,7 +796,7 @@ def render_dashboard(
             "<details>",
             f"<summary><b>Tomorrow · {len(tomorrow_df)} Games ({tomorrow_et or ''})</b></summary>",
             "",
-            "| Matchup | Tip / G | Best Signal |",
+            "| Matchup | Tip / G | Status |",
             "| :--- | :---: | :--- |",
             *_compact_slate_rows(tomorrow_df),
             "",
