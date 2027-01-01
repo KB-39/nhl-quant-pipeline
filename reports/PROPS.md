@@ -1,27 +1,14 @@
 # 🎯 NHL Props Desk (Polymarket US · `$0` Maker Fee)
 
-**Last Sync:** Dec 31, 2026 · 4:02 PM CT | **Mode:** `PAPER TRACK` *(separate from `v20`)* | **Gate:** 🟡 `114 / 150` graded props
-**Paper P&L:** **`69W–45L`** (`+8.54u` · `0.10×` Kelly, `2.35u / 2.50u` heat) · **CLV:** Arming (strict pre-tip `close_utc` verified)
-**Shields:** `Edge vs Mid ≥ +2.0pp` · `Sp ≤ 4¢` (`OT ≤ 6¢`) · `Px ≥ 12¢` · `Top 10` · *(Dropped: `0` scratch, `47` spread-only)*
+**Last Sync:** Dec 31, 2026 · 9:00 PM CT | **Mode:** `PAPER TRACK` *(separate from `v20`)* | **Gate:** 🟡 `121 / 150` graded props
+**Paper P&L:** **`76W–45L`** (`+9.91u` · `0.10×` Kelly, `0.00u / 2.50u` heat) · **CLV:** `7` · Avg **`+0.21pp`** · Beat **`14%`**
+**Shields:** `Edge vs Mid ≥ +2.0pp` · `Sp ≤ 4¢` (`OT ≤ 6¢`) · `Px ≥ 12¢` · `Top 10` · *(Dropped: `0` scratch, `0` spread-only)*
 
 ---
 
 ### Top 10 Actionable Limit Tickets (`$0`-Fee Maker · Chosen-Side Bid/Mid/Ask)
 
-| Type | Pick (`Game`) | Bid/Mid/Ask | Edge vs Mid | Maker EV (Taker) | Size (`Max`) |
-| :---: | :--- | :---: | :---: | :---: | :---: |
-| `AST` | **NO Jamie Benn 1+**<br>*NYR@DAL (8:00 PM CT)* | `59/60/60¢` | **`+4.9pp`** | **`+9.1%`** (`+2.7%`) | `0.25u` (`≤62¢`) |
-| `PTS` | **NO Joel Kiviranta 1+**<br>*NYR@DAL (8:00 PM CT)* | `69/70/70¢` | **`+4.9pp`** | **`+7.8%`** (`+2.8%`) | `0.25u` (`≤71¢`) |
-| `AST` | **NO Clayton Keller 1+**<br>*COL@UTA (5:00 PM CT)* | `49/50/50¢` | **`+4.6pp`** | **`+10.3%`** (`+2.5%`) | `0.25u` (`≤52¢`) |
-| `GOAL` | **NO Wyatt Johnston 1+**<br>*NYR@DAL (8:00 PM CT)* | `52/53/54¢` | **`+4.0pp`** | **`+7.6%`** (`+0.5%`) | `0.25u` (`≤55¢`) |
-| `AST` | **NO Mikhail Sergachev 1+**<br>*COL@UTA (5:00 PM CT)* | `54/54/55¢` | **`+3.9pp`** | **`+8.2%`** (`+1.2%`) | `0.25u` (`≤56¢`) |
-| `GOAL` | **NO Roope Hintz 1+**<br>*NYR@DAL (8:00 PM CT)* | `67/68/69¢` | **`+3.8pp`** | **`+7.1%`** (`+0.6%`) | `0.25u` (`≤69¢`) |
-| `AST` | **YES Brock Nelson 1+**<br>*COL@UTA (5:00 PM CT)* | `31/32/32¢` | **`+3.5pp`** | **`+12.8%`** (`+1.7%`) | `0.20u` (`≤33¢`) |
-| `PTS` | **NO Arttu Hyry 1+**<br>*NYR@DAL (8:00 PM CT)* | `57/57/58¢` | **`+3.4pp`** | **`+6.8%`** (`+0.3%`) | `0.25u` (`≤58¢`) |
-| `PTS` | **YES Will Cuylle 1+**<br>*NYR@DAL (8:00 PM CT)* | `36/36/37¢` | **`+3.0pp`** | **`+9.7%`** (`-0.2%`) | `0.20u` (`≤38¢`) |
-| `AST` | **YES Artturi Lehkonen 1+**<br>*COL@UTA (5:00 PM CT)* | `30/30/31¢` | **`+2.9pp`** | **`+11.3%`** (`+0.1%`) | `0.20u` (`≤32¢`) |
-
-*(Before ever risking real money on `OT`, confirm inside PMUS app rules that tied-after-60-min incl. shootout resolves **YES**.)*
+No open tight-spread props right now — waiting for tomorrow's slate.
 
 ---
 
@@ -29,24 +16,24 @@
 
 | Type | W–L | Net (u) | Avg CLV |
 | :---: | :---: | :---: | :---: |
-| `AST` | 22-13 | `+2.67u` | `—` |
+| `AST` | 27-13 | `+3.53u` | `+0.30pp` |
 | `GOAL` | 17-11 | `+1.44u` | `—` |
 | `OT` | 0-1 | `-0.10u` | `—` |
-| `PTS` | 30-20 | `+4.54u` | `—` |
+| `PTS` | 32-20 | `+5.03u` | `+0.00pp` |
 
 ### Recent Graded Props (Last 12)
 
 | Date | Type | Pick | Entry | Res | Net | CLV |
 | :---: | :---: | :--- | :---: | :---: | :---: | :---: |
+| 12-31 | `AST` | NO Andre Burakovsky | 68¢ | W | `+0.12u` | `+1.5pp` |
+| 12-31 | `AST` | NO Gage Goncalves | 65¢ | W | `+0.13u` | `+0.0pp` |
+| 12-31 | `AST` | NO John Carlson | 54¢ | W | `+0.21u` | `+0.0pp` |
+| 12-31 | `AST` | NO Victor Hedman | 72¢ | W | `+0.10u` | `+0.0pp` |
+| 12-31 | `AST` | NO Zach Werenski | 45¢ | W | `+0.31u` | `+0.0pp` |
+| 12-31 | `PTS` | NO Anthony Cirelli | 47¢ | W | `+0.28u` | `+0.0pp` |
+| 12-31 | `PTS` | NO Gage Goncalves | 54¢ | W | `+0.21u` | `+0.0pp` |
 | 12-30 | `AST` | NO Chandler Stephenson | 61¢ | W | `+0.19u` | `—` |
 | 12-30 | `AST` | NO Connor McDavid | 31¢ | L | `-0.25u` | `—` |
 | 12-30 | `AST` | NO David Pastrnak | 49¢ | W | `+0.26u` | `—` |
 | 12-30 | `AST` | NO Filip Hronek | 48¢ | W | `+0.27u` | `—` |
 | 12-30 | `AST` | NO Peyton Krebs | 73¢ | W | `+0.09u` | `—` |
-| 12-30 | `GOAL` | NO Brock Boeser | 63¢ | W | `+0.15u` | `—` |
-| 12-30 | `GOAL` | NO Jonathan Lekkerimaki | 67¢ | W | `+0.12u` | `—` |
-| 12-30 | `GOAL` | NO Leon Draisaitl | 51¢ | W | `+0.24u` | `—` |
-| 12-30 | `PTS` | NO Artemi Panarin | 26¢ | L | `-0.15u` | `—` |
-| 12-30 | `PTS` | NO Auston Matthews | 35¢ | L | `-0.25u` | `—` |
-| 12-30 | `PTS` | NO Chandler Stephenson | 49¢ | W | `+0.26u` | `—` |
-| 12-30 | `PTS` | NO David Pastrnak | 32¢ | W | `+0.42u` | `—` |
